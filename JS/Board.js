@@ -556,7 +556,7 @@ class BoardView {
         Cell.classList.add(Occupied ? 'CaptureHint' : 'Dot');
     }
 
-    // Computes all geometric premove destination squares for the piece on FromSquare.
+    // Computes realistic premove destination squares respecting board occupancy.
     ComputePremoveTargets(FromSquare) {
         // Parses the piece type, color, file index, and rank index on FromSquare.
         const PieceChar = this.PieceAt(FromSquare);
@@ -564,61 +564,96 @@ class BoardView {
             return [];
         }
         const IsWhite = PieceChar === PieceChar.toUpperCase();
+        const ColorCode = IsWhite ? 'w' : 'b';
         const Kind = PieceChar.toUpperCase();
         const FileIdx = FileLetters.indexOf(FromSquare[Zero]);
         const RankNum = Number(FromSquare[One]);
         const Targets = [];
-        const AddIfInBounds = (NextFile, NextRank) => {
-            if (NextFile >= Zero && NextFile < Eight && NextRank >= One && NextRank <= Eight) {
-                Targets.push(FileLetters[NextFile] + String(NextRank));
+        const IsEnemyAt = (Sq) => {
+            const Occupant = this.PieceAt(Sq);
+            return Occupant !== '' && !this.IsPieceOfColor(Occupant, ColorCode);
+        };
+        const IsFriendlyAt = (Sq) => {
+            const Occupant = this.PieceAt(Sq);
+            return Occupant !== '' && this.IsPieceOfColor(Occupant, ColorCode);
+        };
+        const SquareAt = (NextFile, NextRank) => {
+            if (NextFile < Zero || NextFile >= Eight || NextRank < One || NextRank > Eight) {
+                return '';
+            }
+            return FileLetters[NextFile] + String(NextRank);
+        };
+        const AddStepIfAvailable = (NextFile, NextRank) => {
+            const Sq = SquareAt(NextFile, NextRank);
+            if (Sq !== '' && !IsFriendlyAt(Sq)) {
+                Targets.push(Sq);
             }
         };
-        const AddRays = (Directions) => {
+        const AddBlockedRays = (Directions) => {
             for (let DirIndex = Zero; DirIndex < Directions.length; DirIndex += One) {
                 const StepF = Directions[DirIndex][Zero];
                 const StepR = Directions[DirIndex][One];
                 let CursorF = FileIdx + StepF;
                 let CursorR = RankNum + StepR;
                 while (CursorF >= Zero && CursorF < Eight && CursorR >= One && CursorR <= Eight) {
-                    Targets.push(FileLetters[CursorF] + String(CursorR));
+                    const Sq = FileLetters[CursorF] + String(CursorR);
+                    if (IsFriendlyAt(Sq)) {
+                        break;
+                    }
+                    Targets.push(Sq);
+                    if (IsEnemyAt(Sq)) {
+                        break;
+                    }
                     CursorF += StepF;
                     CursorR += StepR;
                 }
             }
         };
 
-        // Generates full-board premove geometry for Pawn, Knight, Bishop, Rook, Queen, and King.
+        // Generates clean occupancy-aware premove moves for each piece type.
         if (Kind === 'P') {
             const Step = IsWhite ? One : NegativeOne;
             const StartRank = IsWhite ? Two : Seven;
-            AddIfInBounds(FileIdx, RankNum + Step);
-            if (RankNum === StartRank) {
-                AddIfInBounds(FileIdx, RankNum + Step + Step);
+            const OneAhead = SquareAt(FileIdx, RankNum + Step);
+            if (OneAhead !== '' && this.PieceAt(OneAhead) === '') {
+                Targets.push(OneAhead);
+                if (RankNum === StartRank) {
+                    const TwoAhead = SquareAt(FileIdx, RankNum + Step + Step);
+                    if (TwoAhead !== '' && this.PieceAt(TwoAhead) === '') {
+                        Targets.push(TwoAhead);
+                    }
+                }
             }
-            AddIfInBounds(FileIdx - One, RankNum + Step);
-            AddIfInBounds(FileIdx + One, RankNum + Step);
+            const LeftDiag = SquareAt(FileIdx - One, RankNum + Step);
+            if (LeftDiag !== '' && IsEnemyAt(LeftDiag)) {
+                Targets.push(LeftDiag);
+            }
+            const RightDiag = SquareAt(FileIdx + One, RankNum + Step);
+            if (RightDiag !== '' && IsEnemyAt(RightDiag)) {
+                Targets.push(RightDiag);
+            }
             return Targets;
         }
         if (Kind === 'N') {
             const Jumps = [
-                [One, Two], [Two, One], [Two, -One], [One, -Two],
-                [-One, -Two], [-Two, -One], [-Two, One], [-One, Two]
+                [One, Two], [Two, One], [Two, NegativeOne], [One, -Two],
+                [NegativeOne, -Two], [-Two, NegativeOne], [-Two, One], [NegativeOne, Two]
             ];
             for (let Index = Zero; Index < Jumps.length; Index += One) {
-                AddIfInBounds(FileIdx + Jumps[Index][Zero], RankNum + Jumps[Index][One]);
+                AddStepIfAvailable(FileIdx + Jumps[Index][Zero], RankNum + Jumps[Index][One]);
             }
             return Targets;
         }
         if (Kind === 'B') {
-            AddRays([[One, One], [One, NegativeOne], [NegativeOne, One], [NegativeOne, NegativeOne]]);
+            AddBlockedRays([[One, One], [One, NegativeOne], [NegativeOne, One], [NegativeOne, NegativeOne]]);
             return Targets;
         }
         if (Kind === 'R') {
-            AddRays([[One, Zero], [NegativeOne, Zero], [Zero, One], [Zero, NegativeOne]]);
+            AddBlockedRays([[One, Zero], [NegativeOne, Zero], [Zero, One], [Zero, NegativeOne]]);
             return Targets;
         }
         if (Kind === 'Q') {
-            AddRays([
+            AddBlockedRays([
                 [One, One], [One, NegativeOne], [NegativeOne, One], [NegativeOne, NegativeOne],
                 [One, Zero], [NegativeOne, Zero], [Zero, One], [Zero, NegativeOne]
             ]);
@@ -630,12 +665,22 @@ class BoardView {
                 [Zero, NegativeOne], [NegativeOne, One], [NegativeOne, Zero], [NegativeOne, NegativeOne]
             ];
             for (let Index = Zero; Index < KingSteps.length; Index += One) {
-                AddIfInBounds(FileIdx + KingSteps[Index][Zero], RankNum + KingSteps[Index][One]);
+                AddStepIfAvailable(FileIdx + KingSteps[Index][Zero], RankNum + KingSteps[Index][One]);
             }
             if (IsWhite && FromSquare === 'e1') {
-                Targets.push('g1', 'c1');
+                if (this.PieceAt('f1') === '' && this.PieceAt('g1') === '' && this.PieceAt('h1') === 'R') {
+                    Targets.push('g1');
+                }
+                if (this.PieceAt('d1') === '' && this.PieceAt('c1') === '' && this.PieceAt('b1') === '' && this.PieceAt('a1') === 'R') {
+                    Targets.push('c1');
+                }
             } else if (!IsWhite && FromSquare === 'e8') {
-                Targets.push('g8', 'c8');
+                if (this.PieceAt('f8') === '' && this.PieceAt('g8') === '' && this.PieceAt('h8') === 'r') {
+                    Targets.push('g8');
+                }
+                if (this.PieceAt('d8') === '' && this.PieceAt('c8') === '' && this.PieceAt('b8') === '' && this.PieceAt('a8') === 'r') {
+                    Targets.push('c8');
+                }
             }
         }
         return Targets;
