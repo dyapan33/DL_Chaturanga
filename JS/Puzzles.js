@@ -148,26 +148,41 @@ class PuzzleManager {
         this.Stats = this.LoadStats();
     }
 
+    // Builds a fresh stats object with zeroed counters and the default tier.
+    BuildDefaultStats() {
+        // Returns the baseline puzzle stats used when nothing is stored yet.
+        return {
+            Streak: Zero,
+            BestStreak: Zero,
+            Solved: Zero,
+            Failed: Zero,
+            TierOffset: Zero,
+            EloTier: DefaultPuzzleEloTier
+        };
+    }
+
     // Reads saved puzzle stats and preferred Elo tier from localStorage.
     LoadStats() {
         // Safely parses stored JSON stats or returns defaults.
         if (typeof localStorage === 'undefined' || typeof localStorage.getItem !== 'function') {
-            return { Streak: Zero, BestStreak: Zero, Solved: Zero, EloTier: DefaultPuzzleEloTier };
+            return this.BuildDefaultStats();
         }
         try {
             const Raw = localStorage.getItem(PuzzleStatsStorageKey);
             if (!Raw) {
-                return { Streak: Zero, BestStreak: Zero, Solved: Zero, EloTier: DefaultPuzzleEloTier };
+                return this.BuildDefaultStats();
             }
             const Parsed = JSON.parse(Raw);
             return {
                 Streak: Number(Parsed.Streak) || Zero,
                 BestStreak: Number(Parsed.BestStreak) || Zero,
                 Solved: Number(Parsed.Solved) || Zero,
+                Failed: Number(Parsed.Failed) || Zero,
+                TierOffset: this.ClampOffset(Number(Parsed.TierOffset) || Zero),
                 EloTier: typeof Parsed.EloTier === 'string' ? Parsed.EloTier : DefaultPuzzleEloTier
             };
         } catch (Error) {
-            return { Streak: Zero, BestStreak: Zero, Solved: Zero, EloTier: DefaultPuzzleEloTier };
+            return this.BuildDefaultStats();
         }
     }
 
@@ -184,24 +199,54 @@ class PuzzleManager {
         }
     }
 
+    // Constrains the silent tier offset to a single tier-step in either direction.
+    ClampOffset(Value) {
+        // Limbs the offset to the inclusive range [-1, 1].
+        return Math.max(-One, Math.min(One, Value));
+    }
+
+    // Resolves the tier actually served, applying the silent offset to the chosen tier.
+    GetEffectiveTier() {
+        // Shifts the chosen tier index by TierOffset, clamped to the tier list bounds.
+        const BaseKey = this.Stats.EloTier || DefaultPuzzleEloTier;
+        const BaseIndex = PuzzleEloTiers.findIndex((Item) => Item.Key === BaseKey);
+        const SafeIndex = BaseIndex < Zero ? Zero : BaseIndex;
+        const Shifted = SafeIndex + this.ClampOffset(this.Stats.TierOffset);
+        const Clamped = Math.max(Zero, Math.min(PuzzleEloTiers.length - One, Shifted));
+        return PuzzleEloTiers[Clamped].Key;
+    }
+
     // Updates and persists the selected puzzle Elo tier key.
     SetEloTier(TierKey) {
-        // Validates TierKey against PuzzleEloTiers before saving.
+        // Validates TierKey, saves it, and clears any offset from the previous tier.
         const Valid = PuzzleEloTiers.some((Item) => Item.Key === TierKey);
         this.Stats.EloTier = Valid ? TierKey : DefaultPuzzleEloTier;
+        this.Stats.TierOffset = Zero;
         this.SaveStats();
     }
 
-    // Increments solved count and streak when a puzzle is completed cleanly.
-    RecordSolved(UsedHintOrMistake) {
-        // Increments Solved always and updates Streak when solved without mistakes.
+    // Increments solved count and nudges difficulty up on a clean solve.
+    RecordSolved(IsClean) {
+        // Counts the solve, extends the streak, and raises the tier offet when clean.
         this.Stats.Solved += One;
-        if (!UsedHintOrMistake) {
+        if (IsClean) {
             this.Stats.Streak += One;
             if (this.Stats.Streak > this.Stats.BestStreak) {
                 this.Stats.BestStreak = this.Stats.Streak;
             }
+            this.Stats.TierOffset = this.ClampOffset(this.Stats.TierOffset + One);
+        } else {
+            this.Stats.Streak = Zero;
         }
+        this.SaveStats();
+    }
+
+    // Records a failed puzzle and nudges difficulty down one tier-step.
+    RecordFailed() {
+        // Counts the failure, breaks the streak, and lowers the tier offset.
+        this.Stats.Failed += One;
+        this.Stats.Streak = Zero;
+        this.Stats.TierOffset = this.ClampOffset(this.Stats.TierOffset - One);
         this.SaveStats();
     }
 
@@ -214,8 +259,8 @@ class PuzzleManager {
 
     // Selects and parses either today's Daily Puzzle or a Random Puzzle for EloTier.
     FetchPuzzle(IsDaily, EloTier) {
-        // Filters PuzzleBank to the active Elo tier and picks Daily or Random.
-        const TargetTier = EloTier || this.Stats.EloTier || DefaultPuzzleEloTier;
+        // Pins the Daily to the chosen tier so it stays identical for everyone; Random uses the silent offset.
+        const TargetTier = EloTier || (IsDaily ? (this.Stats.EloTier || DefaultPuzzleEloTier) : this.GetEffectiveTier());
         const Pool = PuzzleBank.filter((Item) => Item.Tier === TargetTier);
         const ActivePool = Pool.length > Zero ? Pool : PuzzleBank;
         if (IsDaily) {

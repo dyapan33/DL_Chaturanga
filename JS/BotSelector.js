@@ -1,4 +1,5 @@
 // Defines material odds presets and multi-move handicap choices.
+
 const OddsOptions = [
     { Value: '', Label: 'Even (no odds)' },
     { Value: 'pawnb1', Label: 'Knight b8 (~500 Elo feel)' },
