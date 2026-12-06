@@ -28,6 +28,10 @@ const StockfishDepthScale = 230;
 const StockfishMaxDepth = 15;
 const StockfishBaseTimeMs = 250;
 const StockfishMaxTimeMs = 1550;
+const TailoredAnalysisDepth = 9;
+const TailoredAnalysisTimeMs = 190;
+const TailoredMateCpValue = 9500;
+const TailoredFallbackDepth = Three;
 
 // Maps piece types to their centipawn material scores.
 const PieceMaterialMap = {
@@ -48,6 +52,8 @@ class ChessBot {
         this.EngineReady = false;
         this.PendingCallback = null;
         this.PendingTimeoutId = null;
+        this.LastSearchScoreCp = Zero;
+        this.LastSearchPv = [];
         this.InitStockfishWorker();
     }
 
@@ -80,7 +86,7 @@ class ChessBot {
 
     // Processes UCI output lines emitted by the Stockfish Web Worker.
     HandleStockfishLine(Line) {
-        // Marks the engine ready on uciok and resolves pending searches on bestmove.
+        // Marks the engine ready on uciok, tracks eval/PV info, and resolves on bestmove.
         if (!Line) {
             return;
         }
@@ -88,14 +94,113 @@ class ChessBot {
             this.EngineReady = true;
             return;
         }
+        if (Line.startsWith('info ') && Line.includes(' score ')) {
+            this.ParseStockfishInfoLine(Line);
+            return;
+        }
         if (Line.startsWith('bestmove ')) {
             const Parts = Line.trim().split(/\s+/);
             const BestMove = Parts.length > One ? Parts[One] : '';
             const Callback = this.PendingCallback;
+            const Analysis = {
+                BestMove: BestMove,
+                ScoreCp: this.LastSearchScoreCp,
+                PvMoves: this.LastSearchPv.slice()
+            };
             this.ClearPendingSearch();
             if (Callback) {
-                Callback(BestMove);
+                Callback(BestMove, Analysis);
             }
+        }
+    }
+
+    // Parses centipawn/mate evaluation and principal variation moves from a UCI info line.
+    ParseStockfishInfoLine(Line) {
+        // Extracts score cp or score mate and any trailing pv move list.
+        const CpMatch = Line.match(/score cp (-?\d+)/);
+        const MateMatch = Line.match(/score mate (-?\d+)/);
+        if (CpMatch) {
+            this.LastSearchScoreCp = Number(CpMatch[One]) || Zero;
+        } else if (MateMatch) {
+            const MatePlies = Number(MateMatch[One]) || One;
+            this.LastSearchScoreCp = MatePlies > Zero ? TailoredMateCpValue : -TailoredMateCpValue;
+        }
+        const PvIndex = Line.indexOf(' pv ');
+        if (PvIndex >= Zero) {
+            const PvTail = Line.slice(PvIndex + Four).trim();
+            this.LastSearchPv = PvTail === '' ? [] : PvTail.split(/\s+/);
+        }
+    }
+
+    // Evaluates a FEN position via Stockfish (or local fallback) and returns BestMove, ScoreCp, and PvMoves.
+    AnalyzePositionAsync(FenString, OnResult) {
+        // Prepares a scratch game to validate moves and support offline fallback.
+        const Scratch = new ChessGame();
+        Scratch.Initialize();
+        Scratch.Start(DefaultBotElo, '', One, 'w', false, true);
+        if (!Scratch.LoadFen(FenString)) {
+            OnResult(null);
+            return;
+        }
+        const ForWhite = Scratch.WhiteTurn;
+        const LegalMoves = Scratch.GenerateLegalMoves(ForWhite);
+        if (LegalMoves.length === Zero) {
+            OnResult(null);
+            return;
+        }
+        if (!this.EngineWorker || !this.EngineReady) {
+            const FallbackMove = this.ChooseMove(Scratch, BotLastElo, ForWhite);
+            const NextBoard = FallbackMove ? Scratch.SimulateMoveOnBoard(Scratch.Board, FallbackMove) : Scratch.Board;
+            const RawEval = this.EvaluateBoard(NextBoard);
+            const SideEval = ForWhite ? RawEval : -RawEval;
+            OnResult({
+                BestMove: FallbackMove || LegalMoves[Zero],
+                ScoreCp: SideEval,
+                PvMoves: FallbackMove ? [FallbackMove] : [LegalMoves[Zero]]
+            });
+            return;
+        }
+
+        // Sends full-strength Stockfish analysis commands for the requested FEN position.
+        this.ClearPendingSearch();
+        this.LastSearchScoreCp = Zero;
+        this.LastSearchPv = [];
+        this.PendingCallback = (BestMove, Analysis) => {
+            if (BestMove && LegalMoves.includes(BestMove)) {
+                OnResult({
+                    BestMove: BestMove,
+                    ScoreCp: Analysis ? Analysis.ScoreCp : Zero,
+                    PvMoves: (Analysis && Analysis.PvMoves.length > Zero) ? Analysis.PvMoves : [BestMove]
+                });
+                return;
+            }
+            const FallbackMove = this.ChooseMove(Scratch, BotLastElo, ForWhite);
+            OnResult({
+                BestMove: FallbackMove || LegalMoves[Zero],
+                ScoreCp: Zero,
+                PvMoves: FallbackMove ? [FallbackMove] : [LegalMoves[Zero]]
+            });
+        };
+        this.PendingTimeoutId = setTimeout(() => {
+            const Callback = this.PendingCallback;
+            this.ClearPendingSearch();
+            if (Callback) {
+                Callback('', null);
+            }
+        }, StockfishTimeoutMs);
+        try {
+            this.EngineWorker.postMessage('stop');
+            this.EngineWorker.postMessage(`setoption name Skill Level value ${MaxStockfishSkill}`);
+            this.EngineWorker.postMessage(`position fen ${FenString}`);
+            this.EngineWorker.postMessage(`go depth ${TailoredAnalysisDepth} movetime ${TailoredAnalysisTimeMs}`);
+        } catch (Error) {
+            this.ClearPendingSearch();
+            const FallbackMove = this.ChooseMove(Scratch, BotLastElo, ForWhite);
+            OnResult({
+                BestMove: FallbackMove || LegalMoves[Zero],
+                ScoreCp: Zero,
+                PvMoves: FallbackMove ? [FallbackMove] : [LegalMoves[Zero]]
+            });
         }
     }
 

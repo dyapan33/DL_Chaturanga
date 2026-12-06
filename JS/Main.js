@@ -75,11 +75,16 @@ class Controller {
         this.PremoveOrigin = null;
         this.PremoveTimerId = null;
         this.InPuzzleMode = false;
+        this.InTailoredPuzzleMode = false;
+        this.TailoredScanning = false;
         this.ActivePuzzle = null;
         this.PuzzleStepIndex = Zero;
         this.PuzzleSolved = false;
         this.PuzzleHadMistake = false;
         this.PuzzleHintLevel = Zero;
+        this.InTailoredPuzzleMode = false;
+        this.TailoredPuzzleList = [];
+        this.TailoredScanning = false;
         this.PuzzleReplyTimerId = null;
         this.GameFilterIndex = Zero;
         this.ViewedFrameIndex = Zero;
@@ -145,6 +150,7 @@ class Controller {
         this.SidebarGamesLabel = document.getElementById('SidebarGamesLabel');
         this.SidebarDailyPuzzleButton = document.getElementById('SidebarDailyPuzzleButton');
         this.SidebarRandomPuzzleButton = document.getElementById('SidebarRandomPuzzleButton');
+        this.SidebarTailoredPuzzleButton = document.getElementById('SidebarTailoredPuzzleButton');
         this.SavedGamesListBox = document.getElementById('SavedGamesList');
         this.SidebarLogo = document.getElementById('SidebarLogo');
         this.BotSelectorBox = document.getElementById('BotSelector');
@@ -220,6 +226,15 @@ class Controller {
                 this.StartPuzzleSession(false);
             });
         }
+        if (this.SidebarTailoredPuzzleButton) {
+            this.SidebarTailoredPuzzleButton.addEventListener('click', () => {
+                if (this.IsInActiveGame()) {
+                    return;
+                }
+                this.CloseMobileSidebar();
+                this.StartTailoredPuzzleSession(false);
+            });
+        }
         if (this.RematchButton) {
             this.RematchButton.addEventListener('click', () => this.HandleRematchClick());
         }
@@ -266,6 +281,8 @@ class Controller {
         this.Lobby.LeaveQueue();
         this.Network.Disconnect();
         this.InPuzzleMode = false;
+        this.InTailoredPuzzleMode = false;
+        this.TailoredScanning = false;
         this.ActivePuzzle = null;
         this.UpdateSidebarNavActive('');
         this.Board.SetHintSquare(null);
@@ -474,6 +491,8 @@ class Controller {
         this.ResetRequestLimits();
         this.Selector.ResetMultiplayerState();
         this.InPuzzleMode = false;
+        this.InTailoredPuzzleMode = false;
+        this.TailoredScanning = false;
         this.ActivePuzzle = null;
         this.UpdateSidebarNavActive('');
         this.Board.SetHintSquare(null);
@@ -1533,7 +1552,8 @@ class Controller {
         const Entries = [
             { Key: 'home', Button: this.SidebarHomeButton },
             { Key: 'daily', Button: this.SidebarDailyPuzzleButton },
-            { Key: 'random', Button: this.SidebarRandomPuzzleButton }
+            { Key: 'random', Button: this.SidebarRandomPuzzleButton },
+            { Key: 'tailored', Button: this.SidebarTailoredPuzzleButton }
         ];
         for (let Index = Zero; Index < Entries.length; Index += One) {
             const Entry = Entries[Index];
@@ -1670,6 +1690,7 @@ class Controller {
             this.SidebarHomeButton,
             this.SidebarDailyPuzzleButton,
             this.SidebarRandomPuzzleButton,
+            this.SidebarTailoredPuzzleButton,
             this.SidebarFilterButton
         ];
         for (let Index = Zero; Index < LockableButtons.length; Index += One) {
@@ -2240,6 +2261,8 @@ class Controller {
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
         this.InPuzzleMode = true;
+        this.InTailoredPuzzleMode = false;
+        this.TailoredScanning = false;
         this.GameStarted = true;
         this.ReviewingGame = null;
         this.Busy = false;
@@ -2280,6 +2303,90 @@ class Controller {
         this.LoadActivePuzzle(Puzzle);
     }
 
+    // Scans the player's archived localStorage games with Stockfish to generate tailored puzzles.
+    async StartTailoredPuzzleSession(ForceRescan) {
+        // Prepares puzzle mode UI and runs Stockfish game scanning on saved matches.
+        this.ClearBotTimer();
+        this.ClearPublicGuestTimer();
+        this.ClearPremove();
+        this.ClearPuzzleTimer();
+        this.StopClockTimer();
+        this.Lobby.LeaveQueue();
+        this.Network.Disconnect();
+        this.Physics.Reset();
+        this.HidePromotionPicker();
+        this.HideDrawOfferPrompt();
+        this.InPuzzleMode = true;
+        this.InTailoredPuzzleMode = true;
+        this.TailoredScanning = true;
+        this.GameStarted = true;
+        this.ReviewingGame = null;
+        this.Busy = true;
+        this.PuzzleSolved = false;
+        this.PuzzleHadMistake = false;
+        this.PuzzleHintLevel = Zero;
+        this.PuzzleStepIndex = Zero;
+        this.ActivePuzzle = null;
+        this.Board.SetHintSquare(null);
+        this.Board.ClearArrows();
+        if (this.BoardColumnBox) {
+            this.BoardColumnBox.classList.remove('Hidden');
+        }
+        if (this.WorkspaceLayout) {
+            this.WorkspaceLayout.classList.remove('PreGameLayout');
+        }
+        this.BotSelectorBox.classList.add('Hidden');
+        if (this.SandboxBox) {
+            this.SandboxBox.classList.add('Hidden');
+        }
+        if (this.OpponentBannerBox) {
+            this.OpponentBannerBox.classList.add('Hidden');
+        }
+        this.GameControlsBox.classList.add('Hidden');
+        this.MoveListBox.classList.add('Hidden');
+        this.PostGameControlsBox.classList.remove('Hidden');
+        if (this.RematchButton) {
+            this.RematchButton.classList.add('Hidden');
+        }
+        this.StatusBox.classList.remove('Hidden');
+        if (this.PuzzleBox) {
+            this.PuzzleBox.classList.remove('Hidden');
+        }
+        this.Status.SetRoomCode('');
+        this.UpdateSidebarNavActive('tailored');
+        this.Status.SetMessage('Stockfish is scanning your saved games for missed tactics...');
+        this.Status.Render(this.State);
+        this.RenderPuzzlePanel();
+
+        // Runs the Stockfish scanner across archived games and loads the next tailored puzzle.
+        const SavedGames = this.Store.LoadGames();
+        const Found = await this.Puzzles.ScanGamesForTailoredPuzzles(
+            SavedGames,
+            this.Bot,
+            (DoneCount, TotalCount) => {
+                if (this.InTailoredPuzzleMode) {
+                    this.Status.SetMessage(`Stockfish scanning your games... (${DoneCount}/${TotalCount})`);
+                    this.Status.Render(this.State);
+                }
+            },
+            Boolean(ForceRescan)
+        );
+        if (!this.InTailoredPuzzleMode) {
+            return;
+        }
+        this.TailoredScanning = false;
+        this.TailoredPuzzleList = Found || [];
+        const NextPuzzle = this.Puzzles.PickNextTailoredPuzzle(this.TailoredPuzzleList);
+        if (!NextPuzzle) {
+            this.Busy = false;
+            this.Status.SetMessage('No missed tactics found yet — play a Bot or Multiplayer game first!');
+            this.Status.Render(this.State);
+            this.RenderPuzzlePanel();
+            return;
+        }
+        this.LoadActivePuzzle(NextPuzzle);
+    }
+
     // Loads a parsed local puzzle onto the board ready for the player's first move.
     LoadActivePuzzle(Puzzle) {
         // Configures ChessGame with the puzzle FEN and sets board orientation to SideToMove.
@@ -2296,7 +2403,11 @@ class Controller {
         this.Game.LoadFen(Puzzle.Fen);
         this.Board.SetFlipped(Puzzle.SideToMove === 'b');
         const SideLabel = Puzzle.SideToMove === 'w' ? 'White' : 'Black';
-        this.Status.SetMessage(`${SideLabel} to move (${Puzzle.Theme}) — find the winning tactic!`);
+        if (Puzzle.IsTailored && Puzzle.PlayedSan) {
+            this.Status.SetMessage(`${SideLabel} to move — you played ${Puzzle.PlayedSan} here. Find Stockfish's better move!`);
+        } else {
+            this.Status.SetMessage(`${SideLabel} to move (${Puzzle.Theme}) — find the winning tactic!`);
+        }
         this.ApplyState(this.Game.GetState());
         this.GameControlsBox.classList.add('Hidden');
         this.MoveListBox.classList.add('Hidden');
@@ -2449,30 +2560,43 @@ class Controller {
         StatsRow.appendChild(SolvedBadge);
         Panel.appendChild(StatsRow);
 
-        // Builds the Elo tier dropdown for Daily and Random puzzles.
-        const EloRow = document.createElement('div');
-        EloRow.className = 'SelectorRow';
-        const EloLabel = document.createElement('label');
-        EloLabel.textContent = 'Puzzle Elo Difficulty:';
-        const EloSelect = document.createElement('select');
-        for (let Index = Zero; Index < PuzzleEloTiers.length; Index += One) {
-            const Tier = PuzzleEloTiers[Index];
-            const Option = document.createElement('option');
-            Option.value = Tier.Key;
-            Option.textContent = Tier.Label;
-            if (Tier.Key === this.Puzzles.Stats.EloTier) {
-                Option.selected = true;
+        // Builds the Elo tier dropdown for Daily and Random puzzles, or tailored rescan info.
+        if (!this.InTailoredPuzzleMode) {
+            const EloRow = document.createElement('div');
+            EloRow.className = 'SelectorRow';
+            const EloLabel = document.createElement('label');
+            EloLabel.textContent = 'Puzzle Elo Difficulty:';
+            const EloSelect = document.createElement('select');
+            for (let Index = Zero; Index < PuzzleEloTiers.length; Index += One) {
+                const Tier = PuzzleEloTiers[Index];
+                const Option = document.createElement('option');
+                Option.value = Tier.Key;
+                Option.textContent = Tier.Label;
+                if (Tier.Key === this.Puzzles.Stats.EloTier) {
+                    Option.selected = true;
+                }
+                EloSelect.appendChild(Option);
             }
-            EloSelect.appendChild(Option);
+            EloSelect.addEventListener('change', () => {
+                this.Puzzles.SetEloTier(EloSelect.value);
+                const KeepDaily = this.ActivePuzzle ? this.ActivePuzzle.IsDaily : true;
+                this.StartPuzzleSession(KeepDaily);
+            });
+            EloRow.appendChild(EloLabel);
+            EloRow.appendChild(EloSelect);
+            Panel.appendChild(EloRow);
+        } else {
+            const TailoredInfo = document.createElement('div');
+            TailoredInfo.className = 'HistoryStatus';
+            if (this.TailoredScanning) {
+                TailoredInfo.textContent = 'Scanning your archived games with Stockfish...';
+            } else if (this.TailoredPuzzleList.length === Zero) {
+                TailoredInfo.textContent = 'No tailored puzzles found yet. Play a game to generate puzzles from your mistakes!';
+            } else {
+                TailoredInfo.textContent = `${this.TailoredPuzzleList.length} tailored puzzle(s) extracted from your games.`;
+            }
+            Panel.appendChild(TailoredInfo);
         }
-        EloSelect.addEventListener('change', () => {
-            this.Puzzles.SetEloTier(EloSelect.value);
-            const KeepDaily = this.ActivePuzzle ? this.ActivePuzzle.IsDaily : true;
-            this.StartPuzzleSession(KeepDaily);
-        });
-        EloRow.appendChild(EloLabel);
-        EloRow.appendChild(EloSelect);
-        Panel.appendChild(EloRow);
 
         // Displays Hint and Retry buttons for the active puzzle.
         const ActionRow = document.createElement('div');
@@ -2481,13 +2605,13 @@ class Controller {
         HintBtn.type = 'button';
         HintBtn.className = 'HistoryButton';
         HintBtn.textContent = 'Hint';
-        HintBtn.disabled = !this.ActivePuzzle || this.PuzzleSolved;
+        HintBtn.disabled = !this.ActivePuzzle || this.PuzzleSolved || this.TailoredScanning;
         HintBtn.addEventListener('click', () => this.ShowPuzzleHint());
         const RetryBtn = document.createElement('button');
         RetryBtn.type = 'button';
         RetryBtn.className = 'HistoryButton';
         RetryBtn.textContent = 'Retry';
-        RetryBtn.disabled = !this.ActivePuzzle;
+        RetryBtn.disabled = !this.ActivePuzzle || this.TailoredScanning;
         RetryBtn.addEventListener('click', () => {
             if (this.ActivePuzzle) {
                 this.LoadActivePuzzle(this.ActivePuzzle);
@@ -2497,21 +2621,42 @@ class Controller {
         ActionRow.appendChild(RetryBtn);
         Panel.appendChild(ActionRow);
 
-        // Displays Next Random and Daily Puzzle switcher buttons.
+        // Displays Next Puzzle and Daily/Re-Scan switcher buttons.
         const NextRow = document.createElement('div');
         NextRow.className = 'Controls';
         const NextBtn = document.createElement('button');
         NextBtn.type = 'button';
         NextBtn.className = 'PrimaryButton';
-        NextBtn.textContent = 'Next Puzzle';
-        NextBtn.addEventListener('click', () => this.StartPuzzleSession(false));
-        const DailyBtn = document.createElement('button');
-        DailyBtn.type = 'button';
-        DailyBtn.className = 'SecondaryButton';
-        DailyBtn.textContent = 'Daily';
-        DailyBtn.addEventListener('click', () => this.StartPuzzleSession(true));
-        NextRow.appendChild(NextBtn);
-        NextRow.appendChild(DailyBtn);
+        NextBtn.disabled = this.TailoredScanning;
+        if (this.InTailoredPuzzleMode) {
+            NextBtn.textContent = 'Next Tailored';
+            NextBtn.addEventListener('click', () => {
+                const NextItem = this.Puzzles.PickNextTailoredPuzzle(this.TailoredPuzzleList);
+                if (NextItem) {
+                    this.LoadActivePuzzle(NextItem);
+                } else {
+                    this.StartTailoredPuzzleSession(true);
+                }
+            });
+            const RescanBtn = document.createElement('button');
+            RescanBtn.type = 'button';
+            RescanBtn.className = 'SecondaryButton';
+            RescanBtn.disabled = this.TailoredScanning;
+            RescanBtn.textContent = 'Re-Scan';
+            RescanBtn.addEventListener('click', () => this.StartTailoredPuzzleSession(true));
+            NextRow.appendChild(NextBtn);
+            NextRow.appendChild(RescanBtn);
+        } else {
+            NextBtn.textContent = 'Next Puzzle';
+            NextBtn.addEventListener('click', () => this.StartPuzzleSession(false));
+            const DailyBtn = document.createElement('button');
+            DailyBtn.type = 'button';
+            DailyBtn.className = 'SecondaryButton';
+            DailyBtn.textContent = 'Daily';
+            DailyBtn.addEventListener('click', () => this.StartPuzzleSession(true));
+            NextRow.appendChild(NextBtn);
+            NextRow.appendChild(DailyBtn);
+        }
         Panel.appendChild(NextRow);
         this.PuzzleBox.appendChild(Panel);
         this.RefreshIcons();

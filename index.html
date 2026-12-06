@@ -15,8 +15,8 @@
         <button id="MobileMenuButton" class="MobileMenuButton" type="button" aria-label="Open menu">
             <i data-lucide="menu"></i>
         </button>
-        <div id="SidebarBackdrop" class="SidebarBackdrop">
-		</div>
+        <div id="SidebarBackdrop" class="SidebarBackdrop"></div>
+
         <aside id="AppSidebar" class="AppSidebar">
             <div class="SidebarHeader">
                 <h1 id="SidebarLogo" class="SidebarLogo">Valex Chess</h1>
@@ -54,33 +54,44 @@
                         <span>Random Puzzle</span>
                     </span>
                 </button>
+                <button id="SidebarTailoredPuzzleButton" class="SecondaryButton SidebarActionBtn" type="button">
+                    <span class="SidebarActionInner">
+                        <i data-lucide="brain"></i>
+                        <span>Tailored Puzzles</span>
+                    </span>
+                </button>
             </div>
             <div class="SidebarDivider"></div>
             <div class="SidebarGamesHeader">
                 <span id="SidebarGamesLabel" class="SidebarSectionLabel">Your Games</span>
             </div>
             <div id="SavedGamesList" class="SavedGamesList"></div>
-        </aside>
+        </aside>
+
         <main id="WorkspaceLayout" class="Layout PreGameLayout">
             <section id="BoardColumn" class="BoardColumn Hidden">
                 <div id="BoardPanel"></div>
                 <div id="PromotionPanel" class="Hidden"></div>
                 <div id="DrawOfferPanel" class="Hidden"></div>
-            </section>
+            </section>
+
             <aside id="SideColumn" class="SideColumn">
                 <div id="BotSelector"></div>
                 <div id="PuzzlePanel" class="Hidden"></div>
                 <div id="SandboxPanel" class="Hidden"></div>
-                <div id="MoveList" class="Hidden"></div>
+                <div id="MoveList" class="Hidden"></div>
+
                 <div id="GameControls" class="Controls Hidden">
                     <button id="UndoButton" class="PrimaryButton" type="button">
                         <i data-lucide="rotate-ccw"></i>
                         <span id="UndoButtonText">Undo</span>
-                    </button>
+                    </button>
+
                     <button id="DrawButton" class="SecondaryButton" type="button">
                         <i data-lucide="handshake"></i>
                         <span id="DrawButtonText">Draw Request</span>
-                    </button>
+                    </button>
+
                     <button id="ResignButton" class="DangerButton" type="button">
                         <i data-lucide="flag"></i>
                         <span>Resign</span>
@@ -91,7 +102,8 @@
                     <button id="RematchButton" class="SecondaryButton Hidden" type="button">
                         <i data-lucide="repeat"></i>
                         <span>Rematch</span>
-                    </button>
+                    </button>
+
                     <button id="NewGameButton" class="PrimaryButton" type="button">
                         <i data-lucide="refresh-cw"></i>
                         <span>New Game</span>
@@ -101,7 +113,8 @@
                 <div id="OpponentBanner" class="Hidden"></div>
             </aside>
         </main>
-    </div>
+    </div>
+
     <script src="JS/ChessGame.js"></script>
     <script src="JS/ChessBot.js"></script>
     <script src="JS/Multiplayer.js"></script>
@@ -116,5 +129,6 @@
     <script src="JS/Status.js"></script>
     <script src="JS/Main.js"></script>
 </body>
-</html>
+</html>
+
 

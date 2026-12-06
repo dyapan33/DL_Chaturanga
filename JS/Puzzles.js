@@ -1,5 +1,6 @@
 // Defines Elo-tiered local tactical puzzles, storage keys, and reply timings.
 const PuzzleStatsStorageKey = 'ValexChessPuzzleStats_v1';
+const TailoredStorageKey = 'ValexChessTailoredPuzzles_v1';
 const PuzzleReplyDelayMs = 450;
 const MsPerDay = 86400000;
 const DefaultPuzzleEloTier = 'auto';
@@ -12,6 +13,15 @@ const MinPuzzleEloDelta = 5;
 const TierBeginnerMax = 1050;
 const TierIntermediateMax = 1550;
 const TierAdvancedMax = 2050;
+const TailoredBlunderThresholdCp = 150;
+const TailoredMajorTacticCp = 500;
+const TailoredMateThresholdCp = 9000;
+const MaxTailoredScanGames = Five;
+const MaxTailoredScanPositions = 25;
+const MaxTailoredSolutionPlies = Three;
+const MinGameFramesForTailored = Five;
+const MaxTailoredCachedPuzzles = 35;
+const TailoredSkipOpeningPlies = Three;
 const PuzzleEloTiers = [
     { Key: 'auto', Label: 'Auto (Matches Your Puzzle Elo)' },
     { Key: '800', Label: 'Beginner (600 - 1000 Elo)' },
@@ -153,8 +163,9 @@ const PuzzleBank = [
 // Manages Elo-tiered local tactical puzzles, daily rotation, and streak statistics.
 class PuzzleManager {
     Initialize() {
-        // Loads persisted puzzle streak, solved count, and selected Elo tier.
+        // Loads persisted puzzle streak, solved count, selected tier, and tailored cache.
         this.LastRandomKey = '';
+        this.LastTailoredIndex = NegativeOne;
         this.Stats = this.LoadStats();
     }
 
@@ -381,5 +392,192 @@ class PuzzleManager {
             }
         }
         return '';
+    }
+
+    // Loads previously discovered tailored puzzles and scanned game signatures from localStorage.
+    LoadTailoredCache() {
+        // Safely parses the tailored puzzle cache or returns an empty structure.
+        const EmptyCache = { ScannedKeys: {}, Puzzles: [] };
+        if (typeof localStorage === 'undefined' || typeof localStorage.getItem !== 'function') {
+            return EmptyCache;
+        }
+        try {
+            const Raw = localStorage.getItem(TailoredStorageKey);
+            if (!Raw) {
+                return EmptyCache;
+            }
+            const Parsed = JSON.parse(Raw);
+            return {
+                ScannedKeys: (Parsed && Parsed.ScannedKeys && typeof Parsed.ScannedKeys === 'object') ? Parsed.ScannedKeys : {},
+                Puzzles: (Parsed && Array.isArray(Parsed.Puzzles)) ? Parsed.Puzzles : []
+            };
+        } catch (Error) {
+            return EmptyCache;
+        }
+    }
+
+    // Persists discovered tailored puzzles and scanned game keys to localStorage.
+    SaveTailoredCache(CacheObj) {
+        // Trims stored tailored puzzles to MaxTailoredCachedPuzzles before writing.
+        if (typeof localStorage === 'undefined' || typeof localStorage.setItem !== 'function') {
+            return;
+        }
+        const Trimmed = {
+            ScannedKeys: CacheObj.ScannedKeys || {},
+            Puzzles: (CacheObj.Puzzles || []).slice(Zero, MaxTailoredCachedPuzzles)
+        };
+        try {
+            localStorage.setItem(TailoredStorageKey, JSON.stringify(Trimmed));
+        } catch (Error) {
+            // Ignores storage quota errors.
+        }
+    }
+
+    // Wraps ChessBot.AnalyzePositionAsync in a Promise for sequential game scanning.
+    AnalyzeSinglePosition(BotInstance, FenString) {
+        // Resolves with Stockfish's BestMove, ScoreCp, and PvMoves for FenString.
+        return new Promise((Resolve) => {
+            if (!BotInstance || typeof BotInstance.AnalyzePositionAsync !== 'function') {
+                Resolve(null);
+                return;
+            }
+            BotInstance.AnalyzePositionAsync(FenString, (Result) => Resolve(Result));
+        });
+    }
+
+    // Validates a Stockfish principal variation line into an odd-length legal UCI sequence.
+    BuildValidatedPvLine(FenString, PvMoves, BestMove) {
+        // Steps through PvMoves on a scratch ChessGame so every reply is guaranteed legal.
+        const Scratch = new ChessGame();
+        Scratch.Initialize();
+        Scratch.Start(DefaultBotElo, '', One, 'w', false, true);
+        if (!Scratch.LoadFen(FenString)) {
+            return [];
+        }
+        const Candidates = (Array.isArray(PvMoves) && PvMoves.length > Zero) ? PvMoves : [BestMove];
+        const Validated = [];
+        for (let Index = Zero; Index < Candidates.length && Validated.length < MaxTailoredSolutionPlies; Index += One) {
+            const MoveUci = Candidates[Index];
+            const Legal = Scratch.GetState().LegalMoves;
+            if (!MoveUci || !Legal.includes(MoveUci)) {
+                break;
+            }
+            Validated.push(MoveUci);
+            Scratch.PlayerMove(MoveUci);
+            if (Scratch.GetState().GameOver) {
+                break;
+            }
+        }
+        if (Validated.length > One && (Validated.length % Two) === Zero) {
+            Validated.pop();
+        }
+        return Validated;
+    }
+
+    // Scans saved games with Stockfish to generate tailored puzzles from the player's mistakes.
+    async ScanGamesForTailoredPuzzles(GamesArray, BotInstance, OnProgress, ForceRescan) {
+        // Loads cached tailored puzzles and collects unanalyzed player-turn positions.
+        const Cache = ForceRescan ? { ScannedKeys: {}, Puzzles: [] } : this.LoadTailoredCache();
+        const EligibleGames = (GamesArray || []).filter(
+            (Item) => Item && !Item.IsSandbox && Array.isArray(Item.Frames) && Item.Frames.length >= MinGameFramesForTailored
+        ).slice(Zero, MaxTailoredScanGames);
+
+        // Builds a bounded queue of unanalyzed player moves across recent saved games.
+        const ScanQueue = [];
+        for (let GameIdx = Zero; GameIdx < EligibleGames.length; GameIdx += One) {
+            const GameRec = EligibleGames[GameIdx];
+            const SigKey = `${GameRec.Id}_${GameRec.History ? GameRec.History.length : Zero}`;
+            if (Cache.ScannedKeys[SigKey]) {
+                continue;
+            }
+            const PlayerColor = GameRec.PlayerColor === 'b' ? 'b' : 'w';
+            const HistoryArr = GameRec.History || [];
+            const SanArr = GameRec.SanHistory || [];
+            for (let MoveIdx = TailoredSkipOpeningPlies; MoveIdx < HistoryArr.length && ScanQueue.length < MaxTailoredScanPositions; MoveIdx += One) {
+                const BeforeFrame = GameRec.Frames[MoveIdx];
+                const AfterFrame = GameRec.Frames[MoveIdx + One];
+                if (!BeforeFrame || !AfterFrame || typeof BeforeFrame.Fen !== 'string') {
+                    continue;
+                }
+                const FenParts = BeforeFrame.Fen.split(' ');
+                const SideAtFrame = FenParts.length > One ? FenParts[One] : 'w';
+                if (SideAtFrame !== PlayerColor) {
+                    continue;
+                }
+                ScanQueue.push({
+                    GameRec: GameRec,
+                    SigKey: SigKey,
+                    BeforeFen: BeforeFrame.Fen,
+                    AfterFen: AfterFrame.Fen,
+                    PlayedUci: HistoryArr[MoveIdx],
+                    PlayedSan: SanArr[MoveIdx] || HistoryArr[MoveIdx],
+                    PlayerColor: PlayerColor
+                });
+            }
+            Cache.ScannedKeys[SigKey] = true;
+        }
+
+        // Evaluates each candidate turn with Stockfish to find missed tactics and blunders.
+        for (let Index = Zero; Index < ScanQueue.length; Index += One) {
+            if (OnProgress) {
+                OnProgress(Index + One, ScanQueue.length);
+            }
+            const Task = ScanQueue[Index];
+            const BestEval = await this.AnalyzeSinglePosition(BotInstance, Task.BeforeFen);
+            if (!BestEval || !BestEval.BestMove || BestEval.BestMove === Task.PlayedUci) {
+                continue;
+            }
+            const AfterEval = await this.AnalyzeSinglePosition(BotInstance, Task.AfterFen);
+            if (!AfterEval) {
+                continue;
+            }
+            const PlayedScoreCp = -AfterEval.ScoreCp;
+            const SwingCp = BestEval.ScoreCp - PlayedScoreCp;
+            if (SwingCp < TailoredBlunderThresholdCp) {
+                continue;
+            }
+            const SolutionUci = this.BuildValidatedPvLine(Task.BeforeFen, BestEval.PvMoves, BestEval.BestMove);
+            if (SolutionUci.length === Zero) {
+                continue;
+            }
+            let ThemeLabel = 'Missed Advantage';
+            if (BestEval.ScoreCp >= TailoredMateThresholdCp) {
+                ThemeLabel = 'Missed Checkmate';
+            } else if (SwingCp >= TailoredMajorTacticCp) {
+                ThemeLabel = 'Missed Winning Tactic';
+            }
+            const PuzzleEntry = {
+                Title: `Missed Tactic vs ${Task.GameRec.OpponentLabel || 'Opponent'}`,
+                Rating: Number(Task.GameRec.BotElo) || this.Stats.PuzzleElo || DefaultPlayerPuzzleElo,
+                Theme: ThemeLabel,
+                Tier: 'tailored',
+                Fen: Task.BeforeFen,
+                SideToMove: Task.PlayerColor,
+                PlayedSan: Task.PlayedSan,
+                SolutionUci: SolutionUci,
+                IsDaily: false,
+                IsTailored: true,
+                SourceGameId: Task.GameRec.Id
+            };
+            const AlreadyExists = Cache.Puzzles.some(
+                (Existing) => Existing.Fen === PuzzleEntry.Fen && Existing.SolutionUci[Zero] === PuzzleEntry.SolutionUci[Zero]
+            );
+            if (!AlreadyExists) {
+                Cache.Puzzles.unshift(PuzzleEntry);
+            }
+        }
+        this.SaveTailoredCache(Cache);
+        return Cache.Puzzles;
+    }
+
+    // Picks the next tailored puzzle from the discovered list without immediate repeats.
+    PickNextTailoredPuzzle(TailoredList) {
+        // Cycles through TailoredList and returns null when empty.
+        if (!Array.isArray(TailoredList) || TailoredList.length === Zero) {
+            return null;
+        }
+        const NextIndex = (this.LastTailoredIndex + One) % TailoredList.length;
+        this.LastTailoredIndex = NextIndex;
+        return TailoredList[NextIndex];
     }
 }
