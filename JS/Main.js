@@ -79,6 +79,7 @@ class Controller {
         this.PuzzleStepIndex = Zero;
         this.PuzzleSolved = false;
         this.PuzzleHadMistake = false;
+        this.PuzzleHintLevel = Zero;
         this.PuzzleReplyTimerId = null;
         this.GameFilterIndex = Zero;
         this.ViewedFrameIndex = Zero;
@@ -2287,13 +2288,15 @@ class Controller {
         this.PuzzleStepIndex = Zero;
         this.PuzzleSolved = false;
         this.PuzzleHadMistake = false;
+        this.PuzzleHintLevel = Zero;
         this.Busy = false;
         this.Board.SetHintSquare(null);
+        this.Board.ClearArrows();
         this.Game.Start(DefaultBotElo, '', One, Puzzle.SideToMove, false, false);
         this.Game.LoadFen(Puzzle.Fen);
         this.Board.SetFlipped(Puzzle.SideToMove === 'b');
         const SideLabel = Puzzle.SideToMove === 'w' ? 'White' : 'Black';
-        this.Status.SetMessage(`Find the best move for ${SideLabel}!`);
+        this.Status.SetMessage(`${SideLabel} to move (${Puzzle.Theme}) — find the winning tactic!`);
         this.ApplyState(this.Game.GetState());
         this.GameControlsBox.classList.add('Hidden');
         this.MoveListBox.classList.add('Hidden');
@@ -2313,18 +2316,24 @@ class Controller {
         const ExpectedUci = this.ActivePuzzle.SolutionUci[this.PuzzleStepIndex];
         const IsCorrect = MoveUci === ExpectedUci;
         if (!IsCorrect) {
-            this.PuzzleHadMistake = true;
-            this.Puzzles.ResetStreak();
+            if (!this.PuzzleHadMistake) {
+                this.PuzzleHadMistake = true;
+                const Delta = this.Puzzles.RecordFailure(this.ActivePuzzle.Rating);
+                this.Status.SetMessage(`Wrong move (${Delta} Elo) — try again or click Hint!`);
+            } else {
+                this.Status.SetMessage('Not quite — try another move or click Hint!');
+            }
             this.Board.TriggerBoardShake();
             this.Feedback.PlayIllegal();
-            this.Status.SetMessage('Not quite — try another move or click Hint!');
             this.Status.Render(this.State);
             this.RenderPuzzlePanel();
             return;
         }
 
         // Applies the correct tactical move and checks if the puzzle is complete.
+        this.PuzzleHintLevel = Zero;
         this.Board.SetHintSquare(null);
+        this.Board.ClearArrows();
         this.Game.PlayerMove(MoveUci);
         this.PuzzleStepIndex += One;
         this.ApplyState(this.Game.GetState());
@@ -2333,8 +2342,11 @@ class Controller {
         this.PostGameControlsBox.classList.remove('Hidden');
         if (this.PuzzleStepIndex >= this.ActivePuzzle.SolutionUci.length || this.State.GameOver) {
             this.PuzzleSolved = true;
-            this.Puzzles.RecordSolved(this.PuzzleHadMistake);
-            this.Status.SetMessage('Puzzle solved! Brilliant tactic!');
+            this.Puzzles.RecordSolved(this.PuzzleHadMistake, this.ActivePuzzle.Rating);
+            const GainText = !this.PuzzleHadMistake && this.Puzzles.Stats.LastEloDelta > Zero
+                ? ` (+${this.Puzzles.Stats.LastEloDelta} Elo)`
+                : '';
+            this.Status.SetMessage(`Puzzle solved!${GainText}`);
             this.Status.Render(this.State);
             this.Board.SetMood('MoodVictory');
             this.Board.SpawnVictorySparks();
@@ -2366,27 +2378,41 @@ class Controller {
         }, PuzzleReplyDelayMs);
     }
 
-    // Highlights the source square of the expected move as a tactical hint.
+    // Reveals a two-stage tactical hint: first the piece to move, then a gold move arrow.
     ShowPuzzleHint() {
-        // Marks the puzzle as assisted and highlights the piece to move.
-        if (!this.InPuzzleMode || !this.ActivePuzzle || this.PuzzleSolved) {
+        // Deducts Puzzle Elo once if unassisted, then highlights source square or full move arrow.
+        if (!this.InPuzzleMode || !this.ActivePuzzle || this.PuzzleSolved || this.Busy) {
             return;
         }
         const ExpectedUci = this.ActivePuzzle.SolutionUci[this.PuzzleStepIndex];
         if (!ExpectedUci) {
             return;
         }
-        this.PuzzleHadMistake = true;
-        const HintSq = ExpectedUci.slice(Zero, Two);
-        this.Board.SetHintSquare(HintSq);
+        if (!this.PuzzleHadMistake) {
+            this.PuzzleHadMistake = true;
+            this.Puzzles.RecordFailure(this.ActivePuzzle.Rating);
+        }
+        const HintFrom = ExpectedUci.slice(Zero, Two);
+        const HintTo = ExpectedUci.slice(Two, Four);
+        this.PuzzleHintLevel += One;
+        this.Selected = HintFrom;
+        this.Board.ApplySelection(HintFrom);
+        this.Board.SetHintSquare(HintFrom);
         this.Board.Render(this.State.LegalMoves, this.State.LastMove);
-        this.Status.SetMessage(`Hint: look closely at the piece on ${HintSq.toUpperCase()}.`);
+        if (this.PuzzleHintLevel >= Two) {
+            this.Board.Arrows = [{ From: HintFrom, To: HintTo }];
+            this.Board.RenderArrows();
+            this.Status.SetMessage(`Hint: play ${HintFrom.toUpperCase()} → ${HintTo.toUpperCase()}.`);
+        } else {
+            this.Status.SetMessage(`Hint: move the piece on ${HintFrom.toUpperCase()} (click Hint again for the exact move).`);
+        }
         this.Status.Render(this.State);
+        this.RenderPuzzlePanel();
     }
 
-    // Renders the tactical puzzle panel with streak stats and Hint/Retry/Next controls.
+    // Renders the tactical puzzle panel with Puzzle Elo, streak, difficulty, and Hint/Retry/Next.
     RenderPuzzlePanel() {
-        // Builds the puzzle header, streak badges, Hint/Retry/Next controls, and link.
+        // Builds the puzzle header, Elo/streak badges, difficulty selector, and action controls.
         if (!this.PuzzleBox || !this.InPuzzleMode) {
             return;
         }
@@ -2404,15 +2430,21 @@ class Controller {
         Title.appendChild(TitleText);
         Panel.appendChild(Title);
 
-        // Displays live streak, total solved badges, and puzzle Elo selector.
+        // Displays live Puzzle Elo (with last delta), streak, and total solved badges.
         const StatsRow = document.createElement('div');
         StatsRow.className = 'PuzzleStatsRow';
+        const EloBadge = document.createElement('span');
+        EloBadge.className = 'Badge BadgeYourTurn';
+        const Delta = this.Puzzles.Stats.LastEloDelta;
+        const DeltaSuffix = Delta > Zero ? ` (+${Delta})` : (Delta < Zero ? ` (${Delta})` : '');
+        EloBadge.textContent = `Elo: ${this.Puzzles.Stats.PuzzleElo}${DeltaSuffix}`;
         const StreakBadge = document.createElement('span');
         StreakBadge.className = 'Badge';
         StreakBadge.textContent = `Streak: ${this.Puzzles.Stats.Streak}`;
         const SolvedBadge = document.createElement('span');
         SolvedBadge.className = 'Badge';
         SolvedBadge.textContent = `Solved: ${this.Puzzles.Stats.Solved}`;
+        StatsRow.appendChild(EloBadge);
         StatsRow.appendChild(StreakBadge);
         StatsRow.appendChild(SolvedBadge);
         Panel.appendChild(StatsRow);

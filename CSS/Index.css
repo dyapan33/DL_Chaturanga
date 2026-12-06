@@ -473,7 +473,8 @@
 }
 
 .PuzzleHintSquare {
-    background: var(--HintSquareColor) !important;
+    background: var(--VictoryGlowColor) !important;
+    box-shadow: inset var(--Zero) var(--Zero) var(--Zero) var(--OutlineWidth) var(--VictoryColor);
 }
 
 .KingInCheck {

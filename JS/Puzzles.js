@@ -2,8 +2,18 @@
 const PuzzleStatsStorageKey = 'ValexChessPuzzleStats_v1';
 const PuzzleReplyDelayMs = 450;
 const MsPerDay = 86400000;
-const DefaultPuzzleEloTier = '1300';
+const DefaultPuzzleEloTier = 'auto';
+const DefaultPlayerPuzzleElo = 1000;
+const MinPlayerPuzzleElo = 400;
+const MaxPlayerPuzzleElo = 2700;
+const PuzzleEloKFactor = 35;
+const PuzzleEloScaleDivisor = 400;
+const MinPuzzleEloDelta = 5;
+const TierBeginnerMax = 1050;
+const TierIntermediateMax = 1550;
+const TierAdvancedMax = 2050;
 const PuzzleEloTiers = [
+    { Key: 'auto', Label: 'Auto (Matches Your Puzzle Elo)' },
     { Key: '800', Label: 'Beginner (600 - 1000 Elo)' },
     { Key: '1300', Label: 'Intermediate (1100 - 1500 Elo)' },
     { Key: '1800', Label: 'Advanced (1600 - 2000 Elo)' },
@@ -148,7 +158,7 @@ class PuzzleManager {
         this.Stats = this.LoadStats();
     }
 
-    // Builds a fresh stats object with zeroed counters and the default tier.
+    // Builds a fresh stats object with default Puzzle Elo and zeroed counters.
     BuildDefaultStats() {
         // Returns the baseline puzzle stats used when nothing is stored yet.
         return {
@@ -156,12 +166,13 @@ class PuzzleManager {
             BestStreak: Zero,
             Solved: Zero,
             Failed: Zero,
-            TierOffset: Zero,
+            PuzzleElo: DefaultPlayerPuzzleElo,
+            LastEloDelta: Zero,
             EloTier: DefaultPuzzleEloTier
         };
     }
 
-    // Reads saved puzzle stats and preferred Elo tier from localStorage.
+    // Reads saved puzzle stats, player Puzzle Elo, and preferred difficulty tier.
     LoadStats() {
         // Safely parses stored JSON stats or returns defaults.
         if (typeof localStorage === 'undefined' || typeof localStorage.getItem !== 'function') {
@@ -178,7 +189,8 @@ class PuzzleManager {
                 BestStreak: Number(Parsed.BestStreak) || Zero,
                 Solved: Number(Parsed.Solved) || Zero,
                 Failed: Number(Parsed.Failed) || Zero,
-                TierOffset: this.ClampOffset(Number(Parsed.TierOffset) || Zero),
+                PuzzleElo: Number(Parsed.PuzzleElo) || DefaultPlayerPuzzleElo,
+                LastEloDelta: Number(Parsed.LastEloDelta) || Zero,
                 EloTier: typeof Parsed.EloTier === 'string' ? Parsed.EloTier : DefaultPuzzleEloTier
             };
         } catch (Error) {
@@ -199,68 +211,79 @@ class PuzzleManager {
         }
     }
 
-    // Constrains the silent tier offset to a single tier-step in either direction.
-    ClampOffset(Value) {
-        // Limbs the offset to the inclusive range [-1, 1].
-        return Math.max(-One, Math.min(One, Value));
+    // Maps the player's current Puzzle Elo to the closest difficulty tier key.
+    ResolveAutoTier() {
+        // Selects Beginner, Intermediate, Advanced, or Master based on Stats.PuzzleElo.
+        const Rating = this.Stats.PuzzleElo || DefaultPlayerPuzzleElo;
+        if (Rating <= TierBeginnerMax) {
+            return '800';
+        }
+        if (Rating <= TierIntermediateMax) {
+            return '1300';
+        }
+        if (Rating <= TierAdvancedMax) {
+            return '1800';
+        }
+        return '2300';
     }
 
-    // Resolves the tier actually served, applying the silent offset to the chosen tier.
-    GetEffectiveTier() {
-        // Shifts the chosen tier index by TierOffset, clamped to the tier list bounds.
-        const BaseKey = this.Stats.EloTier || DefaultPuzzleEloTier;
-        const BaseIndex = PuzzleEloTiers.findIndex((Item) => Item.Key === BaseKey);
-        const SafeIndex = BaseIndex < Zero ? Zero : BaseIndex;
-        const Shifted = SafeIndex + this.ClampOffset(this.Stats.TierOffset);
-        const Clamped = Math.max(Zero, Math.min(PuzzleEloTiers.length - One, Shifted));
-        return PuzzleEloTiers[Clamped].Key;
-    }
-
-    // Updates and persists the selected puzzle Elo tier key.
+    // Updates and persists the selected puzzle difficulty tier key.
     SetEloTier(TierKey) {
-        // Validates TierKey, saves it, and clears any offset from the previous tier.
+        // Validates TierKey against PuzzleEloTiers before saving.
         const Valid = PuzzleEloTiers.some((Item) => Item.Key === TierKey);
         this.Stats.EloTier = Valid ? TierKey : DefaultPuzzleEloTier;
-        this.Stats.TierOffset = Zero;
         this.SaveStats();
     }
 
-    // Increments solved count and nudges difficulty up on a clean solve.
-    RecordSolved(IsClean) {
-        // Counts the solve, extends the streak, and raises the tier offet when clean.
+    // Adjusts the player's Puzzle Elo up on a clean solve or down on a mistake/hint.
+    ApplyEloResult(PuzzleRating, DidWin) {
+        // Computes standard Elo delta clamped to MinPuzzleEloDelta and bounds PuzzleElo.
+        const Current = this.Stats.PuzzleElo || DefaultPlayerPuzzleElo;
+        const Target = Number(PuzzleRating) || DefaultPlayerPuzzleElo;
+        const Expected = One / (One + Math.pow(Ten, (Target - Current) / PuzzleEloScaleDivisor));
+        const Score = DidWin ? One : Zero;
+        const RawDelta = Math.round(PuzzleEloKFactor * (Score - Expected));
+        let Delta = RawDelta;
+        if (DidWin && Delta < MinPuzzleEloDelta) {
+            Delta = MinPuzzleEloDelta;
+        } else if (!DidWin && Delta > -MinPuzzleEloDelta) {
+            Delta = -MinPuzzleEloDelta;
+        }
+        const NextElo = Math.max(MinPlayerPuzzleElo, Math.min(MaxPlayerPuzzleElo, Current + Delta));
+        this.Stats.LastEloDelta = NextElo - Current;
+        this.Stats.PuzzleElo = NextElo;
+        this.SaveStats();
+        return this.Stats.LastEloDelta;
+    }
+
+    // Increments solved count, streak, and Puzzle Elo when a puzzle is completed.
+    RecordSolved(UsedHintOrMistake, PuzzleRating) {
+        // Awards Elo gain and streak increment when solved cleanly without hints or mistakes.
         this.Stats.Solved += One;
-        if (IsClean) {
+        if (!UsedHintOrMistake) {
             this.Stats.Streak += One;
             if (this.Stats.Streak > this.Stats.BestStreak) {
                 this.Stats.BestStreak = this.Stats.Streak;
             }
-            this.Stats.TierOffset = this.ClampOffset(this.Stats.TierOffset + One);
-        } else {
-            this.Stats.Streak = Zero;
+            this.ApplyEloResult(PuzzleRating, true);
+            return;
         }
         this.SaveStats();
     }
 
-    // Records a failed puzzle and nudges difficulty down one tier-step.
-    RecordFailed() {
-        // Counts the failure, breaks the streak, and lowers the tier offset.
+    // Records a failed move or hint use and lowers Puzzle Elo once per puzzle.
+    RecordFailure(PuzzleRating) {
+        // Counts the failure, resets Streak, and lowers PuzzleElo.
         this.Stats.Failed += One;
         this.Stats.Streak = Zero;
-        this.Stats.TierOffset = this.ClampOffset(this.Stats.TierOffset - One);
-        this.SaveStats();
-    }
-
-    // Resets the active puzzle streak after a wrong move.
-    ResetStreak() {
-        // Sets current Streak to zero while preserving BestStreak and Solved.
-        this.Stats.Streak = Zero;
-        this.SaveStats();
+        return this.ApplyEloResult(PuzzleRating, false);
     }
 
     // Selects and parses either today's Daily Puzzle or a Random Puzzle for EloTier.
     FetchPuzzle(IsDaily, EloTier) {
-        // Pins the Daily to the chosen tier so it stays identical for everyone; Random uses the silent offset.
-        const TargetTier = EloTier || (IsDaily ? (this.Stats.EloTier || DefaultPuzzleEloTier) : this.GetEffectiveTier());
+        // Resolves Auto mode from player PuzzleElo or uses the manually chosen tier.
+        const Requested = EloTier || this.Stats.EloTier || DefaultPuzzleEloTier;
+        const TargetTier = Requested === 'auto' ? this.ResolveAutoTier() : Requested;
         const Pool = PuzzleBank.filter((Item) => Item.Tier === TargetTier);
         const ActivePool = Pool.length > Zero ? Pool : PuzzleBank;
         if (IsDaily) {
