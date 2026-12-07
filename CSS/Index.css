@@ -777,7 +777,7 @@
     color: var(--MutedText);
 }
 
-#StatusPanel .Line + .Line {
+#StatusPanel .Line+.Line {
     margin-top: var(--LineMarginTop);
 }
 

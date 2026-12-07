@@ -1,0 +1,19 @@
+{
+    "name": "Valex Chess",
+    "short_name": "Valex Chess",
+    "description": "Play chess against Stockfish bots, friends, random public opponents, and tailored puzzles.",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "portrait-primary",
+    "background_color": "#0f1113",
+    "theme_color": "#059BFA",
+    "icons": [
+        {
+            "src": "Assets/ChessKnightWhite.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any maskable"
+        }
+    ]
+}

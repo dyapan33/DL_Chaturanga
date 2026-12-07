@@ -28,21 +28,23 @@ const ChordGain = 0.19;
 const UiTapFreq = 510;
 const UiTapDurationSec = 0.03;
 const UiTapGain = 0.09;
-const VibrateTapMs = 10;
-const VibrateMoveMs = 15;
-const VibrateCaptureMs = 35;
-const VibrateCheckPattern = [35, 45, 55];
-const VibrateIllegalPattern = [15, 35, 15];
-const VibrateVictoryPattern = [35, 55, 35, 55, 75];
-const VibrateDefeatMs = 75;
-const VibrateDrawMs = 35;
+const VibrateTapMs = 25;
+const VibrateMoveMs = 35;
+const VibrateCaptureMs = 65;
+const VibrateCheckPattern = [55, 45, 75];
+const VibrateIllegalPattern = [35, 35, 35];
+const VibrateVictoryPattern = [55, 55, 55, 55, 110];
+const VibrateDefeatMs = 115;
+const VibrateDrawMs = 55;
+const IosHapticOffscreenPx = -9999;
 
-// Synthesizes tactile Web Audio sound effects and triggers mobile haptic vibrations.
+// Synthesizes tactile Web Audio sound effects and triggers Android + iOS mobile haptics.
 class FeedbackManager {
     Initialize() {
-        // Initializes lazy AudioContext state and binds early pointer unlock listeners.
+        // Initializes lazy AudioContext state, iOS haptic switch, and early unlock listeners.
         this.AudioCtx = null;
         this.Enabled = true;
+        this.IosHapticLabel = null;
         this.BindEarlyUnlock();
     }
 
@@ -83,16 +85,49 @@ class FeedbackManager {
         return this.AudioCtx;
     }
 
-    // Triggers a mobile haptic vibration pattern when supported by the device.
+    // Triggers mobile haptics via navigator.vibrate (Android) or switch Taptic (iOS 17.4+).
     Vibrate(Pattern) {
-        // Calls navigator.vibrate safely without throwing on desktop browsers.
-        if (!this.Enabled || typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') {
+        // Uses navigator.vibrate when supported, otherwise falls back to iOS switch Taptic.
+        if (!this.Enabled) {
+            return;
+        }
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            try {
+                const Accepted = navigator.vibrate(Pattern);
+                if (Accepted) {
+                    return;
+                }
+            } catch (Error) {
+                // Falls through to iOS switch haptic fallback.
+            }
+        }
+        this.TriggerIosHaptic();
+    }
+
+    // Triggers a native iOS Safari 17.4+ Taptic pulse via an off-screen checkbox switch.
+    TriggerIosHaptic() {
+        // Lazily mounts a hidden <label><input type="checkbox" switch></label> and clicks it.
+        if (typeof document === 'undefined' || !document.body || typeof document.createElement !== 'function') {
             return;
         }
         try {
-            navigator.vibrate(Pattern);
+            if (!this.IosHapticLabel) {
+                const Label = document.createElement('label');
+                Label.style.position = 'fixed';
+                Label.style.left = `${IosHapticOffscreenPx}px`;
+                Label.style.top = `${IosHapticOffscreenPx}px`;
+                Label.style.opacity = String(Zero);
+                Label.style.pointerEvents = 'none';
+                const Input = document.createElement('input');
+                Input.type = 'checkbox';
+                Input.setAttribute('switch', '');
+                Label.appendChild(Input);
+                document.body.appendChild(Label);
+                this.IosHapticLabel = Label;
+            }
+            this.IosHapticLabel.click();
         } catch (Error) {
-            // Ignores vibration errors on unsupported platforms.
+            // Ignores DOM errors in non-browser environments.
         }
     }
 

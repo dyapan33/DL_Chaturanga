@@ -212,6 +212,7 @@ body.MoodDraw {
     0% {
         opacity: var(--Zero);
     }
+
     100% {
         opacity: var(--One);
     }
@@ -222,9 +223,11 @@ body.MoodDraw {
         opacity: var(--Zero);
         transform: translateY(var(--ModalSlideY)) scale(var(--ScaleStartModal));
     }
+
     70% {
         transform: translateY(var(--SmallLiftY)) scale(var(--ScaleHoverBtn));
     }
+
     100% {
         opacity: var(--One);
         transform: translateY(var(--Zero)) scale(var(--One));
@@ -236,6 +239,7 @@ body.MoodDraw {
         opacity: var(--Zero);
         transform: translateY(var(--SlideDistanceY)) scale(var(--ScaleStartMedium));
     }
+
     100% {
         opacity: var(--One);
         transform: translateY(var(--Zero)) scale(var(--One));
@@ -246,15 +250,19 @@ body.MoodDraw {
     0% {
         transform: translateX(var(--Zero));
     }
+
     25% {
         transform: translateX(var(--ShakeLeftX));
     }
+
     50% {
         transform: translateX(var(--ShakeRightX));
     }
+
     75% {
         transform: translateX(var(--ShakeLeftX));
     }
+
     100% {
         transform: translateX(var(--Zero));
     }
@@ -264,9 +272,11 @@ body.MoodDraw {
     0% {
         transform: translateY(var(--LandLiftY)) scale(var(--ScaleBouncePeak));
     }
+
     60% {
         transform: translateY(var(--ActivePressY)) scale(var(--ScaleStartMedium));
     }
+
     100% {
         transform: translateY(var(--Zero)) scale(var(--One));
     }
@@ -277,6 +287,7 @@ body.MoodDraw {
         opacity: var(--Zero);
         transform: scale(var(--Zero));
     }
+
     100% {
         opacity: var(--One);
         transform: scale(var(--One));
@@ -288,6 +299,7 @@ body.MoodDraw {
         opacity: var(--LowOpacity);
         transform: scale(var(--ScaleStartSmall));
     }
+
     100% {
         opacity: var(--Zero);
         transform: scale(var(--ScaleBouncePeak));
@@ -298,9 +310,11 @@ body.MoodDraw {
     0% {
         box-shadow: inset var(--Zero) var(--Zero) var(--ShadowBlur) var(--CheckPulseColor);
     }
+
     50% {
         box-shadow: inset var(--Zero) var(--Zero) var(--BoardGlowSpread) var(--PureWhite);
     }
+
     100% {
         box-shadow: inset var(--Zero) var(--Zero) var(--ShadowBlur) var(--CheckPulseColor);
     }
@@ -310,12 +324,15 @@ body.MoodDraw {
     0% {
         transform: rotate(var(--Zero));
     }
+
     30% {
         transform: rotate(var(--FallWobbleAngle));
     }
+
     70% {
         transform: rotate(var(--FallMidAngle));
     }
+
     100% {
         transform: rotate(var(--FallFinalAngle));
     }
@@ -326,10 +343,12 @@ body.MoodDraw {
         opacity: var(--HalfOpacity);
         transform: translateY(var(--Zero));
     }
+
     50% {
         opacity: var(--One);
         transform: translateY(var(--ThinkBounceY));
     }
+
     100% {
         opacity: var(--HalfOpacity);
         transform: translateY(var(--Zero));
@@ -341,6 +360,7 @@ body.MoodDraw {
         opacity: var(--One);
         transform: translateY(var(--Zero)) scale(var(--One));
     }
+
     100% {
         opacity: var(--Zero);
         transform: translateY(var(--SparkTravelY)) scale(var(--Zero));
@@ -352,10 +372,12 @@ body.MoodDraw {
         opacity: var(--HalfOpacity);
         transform: scale(var(--ScalePulseMin));
     }
+
     50% {
         opacity: var(--One);
         transform: scale(var(--ScalePulseMax));
     }
+
     100% {
         opacity: var(--HalfOpacity);
         transform: scale(var(--ScalePulseMin));
@@ -727,6 +749,7 @@ select:focus {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
     *,
     *::before,
     *::after {

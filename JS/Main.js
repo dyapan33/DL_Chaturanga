@@ -2812,4 +2812,10 @@ window.addEventListener('DOMContentLoaded', () => {
     const App = new Controller();
     App.Initialize();
     App.Start();
+
+    // Registers the PWA service worker when running over HTTP or HTTPS.
+    const IsHttp = window.location && (window.location.protocol === 'https:' || window.location.protocol === 'http:');
+    if (IsHttp && typeof navigator !== 'undefined' && navigator.serviceWorker && typeof navigator.serviceWorker.register === 'function') {
+        navigator.serviceWorker.register('ServiceWorker.js').catch(() => {});
+    }
 });
