@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+    <defs>
+        <linearGradient id="ValexBg" x1="0" y1="0" x2="100" y2="100" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#171b1d"/>
+            <stop offset="100%" stop-color="#0f1113"/>
+        </linearGradient>
+        <linearGradient id="ValexBlue" x1="20" y1="25" x2="80" y2="85" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#35b5ff"/>
+            <stop offset="100%" stop-color="#059bfa"/>
+        </linearGradient>
+    </defs>
+    <rect x="3" y="3" width="95" height="95" rx="23" fill="url(#ValexBg)" stroke="#2f3739" stroke-width="3"/>
+    <path d="M23 35 L50 83 L77 35 L63 35 L50 59 L37 35 Z" fill="url(#ValexBlue)"/>
+    <path d="M35 27 L43 31 L50 17 L57 31 L65 27 L61 33 L39 33 Z" fill="#f5f3ef"/>
+    <circle cx="50" cy="13" r="3" fill="#059bfa"/>
+</svg>
