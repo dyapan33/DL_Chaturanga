@@ -34,6 +34,7 @@ const PuzzleBank = [
         Tier: '800',
         Title: 'Back Rank Mate',
         Rating: 750,
+        ToDo: 'Try find mate by going to the back rank.',
         Theme: 'Mate in 1',
         Fen: '6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1',
         Pgn: '1. Re8#'
@@ -42,6 +43,7 @@ const PuzzleBank = [
         Tier: '800',
         Title: 'Queen & King Corner Mate',
         Rating: 750,
+        ToDo: 'Try find mate with your queen.',
         Theme: 'Mate in 1',
         Fen: '7k/5Q2/6K1/8/8/8/8/8 w - - 0 1',
         Pgn: '1. Qg7#'
@@ -50,6 +52,7 @@ const PuzzleBank = [
         Tier: '800',
         Title: 'Black Back Rank Strike',
         Rating: 850,
+        ToDo: 'Find mate with your rook.',
         Theme: 'Mate in 1',
         Fen: '4r1k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1',
         Pgn: '1... Re1#'
@@ -59,8 +62,8 @@ const PuzzleBank = [
         Title: 'Black Queen Battery Mate',
         Rating: 950,
         Theme: 'Mate in 1',
-        Fen: '6k1/5ppp/8/8/2b5/8/5PPP/3q2K1 b - - 0 1',
-        Pgn: '1... Qf1#'
+        Fen: '6k1/5ppp/3q4/8/2b5/8/5PPP/6K1 b - - 1 2',
+        Pgn: '1... Qd1#'
     },
     {
         Tier: '1300',
