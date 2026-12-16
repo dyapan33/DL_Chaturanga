@@ -51,11 +51,12 @@ const KingInitialOmegaRange = 0.9;
 const KingBounceRestitution = 0.37;
 const KingSettleOmega = 0.35;
 const KingImpactPuffOmega = 2.1;
-const KingSlideImpulseMin = 25;
-const KingSlideImpulseRange = 15;
+const KingSlideImpulseMin = 15;
+const KingSlideImpulseRange = 9;
+const KingMaxSlidePx = 3;
 const KingSlideFriction = 0.85;
 const KingSettleSlideVel = 1.5;
-const KingDropOffsetPx = 3;
+const KingDropOffsetPx = 1;
 const KingImpactOffsetNorm = 0.05;
 const KingMaxBounces = 5;
 
@@ -381,7 +382,7 @@ class PhysicsEngine {
             const AngularAcc = Torque - KingAirDamp * Body.Omega;
             Body.Omega += AngularAcc * Dt;
             Body.Angle += Body.Omega * Dt;
-            Body.SlideX += Body.SlideVx * Dt;
+            Body.SlideX = Math.max(-KingMaxSlidePx, Math.min(KingMaxSlidePx, Body.SlideX + Body.SlideVx * Dt));
             Body.SlideVx *= KingSlideFriction;
 
             // Handles hard board impact with restitution bounce, lateral skid, and dust puff.
