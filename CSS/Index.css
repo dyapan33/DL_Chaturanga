@@ -650,6 +650,17 @@
     margin-bottom: var(--RowMarginBottom);
 }
 
+.PuzzleToDoBox {
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-left: var(--OutlineWidth) solid var(--Accent);
+    border-radius: var(--ControlRadius);
+    padding: var(--ControlPadding);
+    margin-bottom: var(--RowMarginBottom);
+    font-size: var(--ControlFontSize);
+    color: var(--PanelText);
+}
+
 .PuzzleAttributionLink {
     display: inline-block;
     margin-top: var(--LineMarginTop);

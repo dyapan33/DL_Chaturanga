@@ -61,6 +61,7 @@ const PuzzleBank = [
         Tier: '800',
         Title: 'Black Queen Battery Mate',
         Rating: 950,
+        ToDo: 'Find mate on the back rank with your queen.',
         Theme: 'Mate in 1',
         Fen: '6k1/5ppp/3q4/8/2b5/8/5PPP/6K1 b - - 1 2',
         Pgn: '1... Qd1#'
@@ -69,6 +70,7 @@ const PuzzleBank = [
         Tier: '1300',
         Title: 'Opera Mate Pattern',
         Rating: 1350,
+        ToDo: 'Sacrifice your queen to clear the back rank for mate.',
         Theme: 'Queen Sacrifice',
         Fen: '4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 1',
         Pgn: '1. Qb8+ Nxb8 2. Rd8#'
@@ -77,6 +79,7 @@ const PuzzleBank = [
         Tier: '1300',
         Title: 'Greek Gift Sacrifice',
         Rating: 1350,
+        ToDo: 'Sacrifice your bishop on h7 to expose the king.',
         Theme: 'King Attack',
         Fen: 'r1bq1rk1/ppp2ppp/2n5/3p4/3P4/2PB1N2/PP3PPP/R2Q1RK1 w - - 0 1',
         Pgn: '1. Bxh7+ Kxh7 2. Ng5+'
@@ -85,6 +88,7 @@ const PuzzleBank = [
         Tier: '1300',
         Title: 'Arabian Corner Finish',
         Rating: 1250,
+        ToDo: 'Deliver mate in the corner using your rook and knight.',
         Theme: 'Mate in 1',
         Fen: '7k/R7/5N2/8/8/8/6PP/6K1 w - - 0 1',
         Pgn: '1. Rh7#'
@@ -93,6 +97,7 @@ const PuzzleBank = [
         Tier: '1300',
         Title: 'Knight Fork Win',
         Rating: 1150,
+        ToDo: 'Win the queen with a checking knight capture.',
         Theme: 'Royal Fork',
         Fen: '6k1/5ppp/8/8/3n4/8/2Q2PPP/4K3 b - - 0 1',
         Pgn: '1... Nxc2+'
@@ -101,6 +106,7 @@ const PuzzleBank = [
         Tier: '1800',
         Title: 'Philidor Smothered Mate',
         Rating: 1850,
+        ToDo: 'Force a smothered checkmate with a queen sacrifice and knight.',
         Theme: 'Smothered Mate',
         Fen: 'r4rk1/ppp2Npp/8/8/8/1Q6/PPP2PPP/R5K1 w - - 0 1',
         Pgn: '1. Nh6+ Kh8 2. Qg8+ Rxg8 3. Nf7#'
@@ -109,6 +115,7 @@ const PuzzleBank = [
         Tier: '1800',
         Title: 'Anastasia Mate Sacrifice',
         Rating: 1750,
+        ToDo: 'Trap the king on the h-file with a knight check and queen sacrifice.',
         Theme: 'Mate in 3',
         Fen: '5rk1/1p3ppp/p7/5N2/8/7Q/PPP2PPP/2K1R3 w - - 0 1',
         Pgn: '1. Ne7+ Kh8 2. Qxh7+ Kxh7 3. Rh1#'
@@ -117,6 +124,7 @@ const PuzzleBank = [
         Tier: '1800',
         Title: 'Boden Crossfire Mate',
         Rating: 1850,
+        ToDo: 'Sacrifice your queen on c6 to open the diagonal for your bishop.',
         Theme: 'Queen Sacrifice',
         Fen: '2kr3r/pp1n1ppp/2p1p3/q7/1b1P4/2NB1Q2/PPP2PPP/2KR3R w - - 0 1',
         Pgn: '1. Qxc6+ bxc6 2. Ba6#'
@@ -125,6 +133,7 @@ const PuzzleBank = [
         Tier: '1800',
         Title: 'Back Rank Deflection',
         Rating: 1650,
+        ToDo: 'Capture on the back rank for immediate checkmate.',
         Theme: 'Deflection',
         Fen: '3r2k1/5ppp/8/8/8/8/1Q3PPP/3R2K1 w - - 0 1',
         Pgn: '1. Rxd8#'
@@ -133,6 +142,7 @@ const PuzzleBank = [
         Tier: '2300',
         Title: 'Damiano Queen Sacrifice',
         Rating: 2250,
+        ToDo: 'Infiltrate with your queen to force mate on g7.',
         Theme: 'Mate in 3',
         Fen: '5rk1/5p1p/5Pp1/8/8/7Q/6PP/4R1K1 w - - 0 1',
         Pgn: '1. Qh6 Kh8 2. Qg7#'
@@ -141,6 +151,7 @@ const PuzzleBank = [
         Tier: '2300',
         Title: 'Double Rook Clearance',
         Rating: 2350,
+        ToDo: 'Break through on e8 using your doubled rooks.',
         Theme: 'Mate in 3',
         Fen: 'r3r1k1/5ppp/8/8/8/6Q1/4RPPP/4R1K1 w - - 0 1',
         Pgn: '1. Rxe8+ Rxe8 2. Rxe8#'
@@ -149,6 +160,7 @@ const PuzzleBank = [
         Tier: '2300',
         Title: 'Back Rank Queen Sacrifice',
         Rating: 2250,
+        ToDo: 'Sacrifice your queen on e8 so your rook can deliver mate.',
         Theme: 'Mate in 2',
         Fen: 'r3r1k1/pp3ppp/8/8/8/4Q3/PPP2PPP/4R1K1 w - - 0 1',
         Pgn: '1. Qxe8+ Rxe8 2. Rxe8#'
@@ -157,6 +169,7 @@ const PuzzleBank = [
         Tier: '2300',
         Title: 'Black Smothered Strike',
         Rating: 2450,
+        ToDo: 'Shatter White\'s kingside with a forcing queen sacrifice on g2.',
         Theme: 'Mate in 3',
         Fen: '6k1/5ppp/8/8/4n3/5q2/5PPP/R4RK1 b - - 0 1',
         Pgn: '1... Qxg2+ 2. Kxg2'
@@ -182,11 +195,12 @@ class PuzzleManager {
             Failed: Zero,
             PuzzleElo: DefaultPlayerPuzzleElo,
             LastEloDelta: Zero,
-            EloTier: DefaultPuzzleEloTier
+            EloTier: DefaultPuzzleEloTier,
+            ThemeFilter: 'all'
         };
     }
 
-    // Reads saved puzzle stats, player Puzzle Elo, and preferred difficulty tier.
+    // Reads saved puzzle stats, player Puzzle Elo, and preferred difficulty/theme filters.
     LoadStats() {
         // Safely parses stored JSON stats or returns defaults.
         if (typeof localStorage === 'undefined' || typeof localStorage.getItem !== 'function') {
@@ -205,7 +219,8 @@ class PuzzleManager {
                 Failed: Number(Parsed.Failed) || Zero,
                 PuzzleElo: Number(Parsed.PuzzleElo) || DefaultPlayerPuzzleElo,
                 LastEloDelta: Number(Parsed.LastEloDelta) || Zero,
-                EloTier: typeof Parsed.EloTier === 'string' ? Parsed.EloTier : DefaultPuzzleEloTier
+                EloTier: typeof Parsed.EloTier === 'string' ? Parsed.EloTier : DefaultPuzzleEloTier,
+                ThemeFilter: typeof Parsed.ThemeFilter === 'string' ? Parsed.ThemeFilter : 'all'
             };
         } catch (Error) {
             return this.BuildDefaultStats();
@@ -293,23 +308,56 @@ class PuzzleManager {
         return this.ApplyEloResult(PuzzleRating, false);
     }
 
-    // Selects and parses either today's Daily Puzzle or a Random Puzzle for EloTier.
-    FetchPuzzle(IsDaily, EloTier) {
-        // Resolves Auto mode from player PuzzleElo or uses the manually chosen tier.
-        const Requested = EloTier || this.Stats.EloTier || DefaultPuzzleEloTier;
-        const TargetTier = Requested === 'auto' ? this.ResolveAutoTier() : Requested;
-        const Pool = PuzzleBank.filter((Item) => Item.Tier === TargetTier);
+    // Returns the sorted list of unique puzzle themes available in PuzzleBank.
+    GetAvailableThemes() {
+        // Collects distinct Theme strings from PuzzleBank and prepends 'all'.
+        const Seen = {};
+        const Themes = [];
+        for (let Index = Zero; Index < PuzzleBank.length; Index += One) {
+            const Theme = PuzzleBank[Index].Theme;
+            if (Theme && !Seen[Theme]) {
+                Seen[Theme] = true;
+                Themes.push(Theme);
+            }
+        }
+        Themes.sort();
+        return ['all'].concat(Themes);
+    }
+
+    // Updates and persists the selected puzzle theme filter.
+    SetThemeFilter(ThemeKey) {
+        // Validates ThemeKey against available themes before saving.
+        const Available = this.GetAvailableThemes();
+        this.Stats.ThemeFilter = Available.includes(ThemeKey) ? ThemeKey : 'all';
+        this.SaveStats();
+    }
+
+    // Selects and parses either today's Daily Puzzle or a Random Puzzle for EloTier and Theme.
+    FetchPuzzle(IsDaily, EloTier, ThemeFilter) {
+        // Resolves Auto mode and applies both Elo tier and optional theme filtering.
+        const RequestedTier = EloTier || this.Stats.EloTier || DefaultPuzzleEloTier;
+        const TargetTier = RequestedTier === 'auto' ? this.ResolveAutoTier() : RequestedTier;
+        const ActiveTheme = ThemeFilter || this.Stats.ThemeFilter || 'all';
+        let Pool = PuzzleBank.filter((Item) => Item.Tier === TargetTier);
+        if (ActiveTheme !== 'all') {
+            const TierAndTheme = Pool.filter((Item) => Item.Theme === ActiveTheme);
+            if (TierAndTheme.length > Zero) {
+                Pool = TierAndTheme;
+            } else {
+                Pool = PuzzleBank.filter((Item) => Item.Theme === ActiveTheme);
+            }
+        }
         const ActivePool = Pool.length > Zero ? Pool : PuzzleBank;
         if (IsDaily) {
             const DayIndex = Math.floor(Date.now() / MsPerDay) % ActivePool.length;
             return this.ParsePuzzlePayload(ActivePool[DayIndex], true);
         }
         let Pick = Math.floor(Math.random() * ActivePool.length);
-        const PickKey = `${TargetTier}_${Pick}`;
+        const PickKey = `${TargetTier}_${ActiveTheme}_${Pick}`;
         if (ActivePool.length > One && PickKey === this.LastRandomKey) {
             Pick = (Pick + One) % ActivePool.length;
         }
-        this.LastRandomKey = `${TargetTier}_${Pick}`;
+        this.LastRandomKey = `${TargetTier}_${ActiveTheme}_${Pick}`;
         return this.ParsePuzzlePayload(ActivePool[Pick], false);
     }
 
@@ -347,6 +395,7 @@ class PuzzleManager {
         return {
             Title: String(RawData.Title || 'Tactical Puzzle').trim(),
             Rating: Number(RawData.Rating) || DefaultBotElo,
+            ToDo: String(RawData.ToDo || 'Find the best winning move.').trim(),
             Theme: String(RawData.Theme || 'Tactics').trim(),
             Tier: String(RawData.Tier || DefaultPuzzleEloTier),
             Fen: RawData.Fen.trim(),
@@ -552,6 +601,7 @@ class PuzzleManager {
             const PuzzleEntry = {
                 Title: `Missed Tactic vs ${Task.GameRec.OpponentLabel || 'Opponent'}`,
                 Rating: Number(Task.GameRec.BotElo) || this.Stats.PuzzleElo || DefaultPlayerPuzzleElo,
+                ToDo: `You played ${Task.PlayedSan} here — find Stockfish's stronger move.`,
                 Theme: ThemeLabel,
                 Tier: 'tailored',
                 Fen: Task.BeforeFen,

@@ -2560,7 +2560,15 @@ class Controller {
         StatsRow.appendChild(SolvedBadge);
         Panel.appendChild(StatsRow);
 
-        // Builds the Elo tier dropdown for Daily and Random puzzles, or tailored rescan info.
+        // Displays the puzzle's objective (ToDo) prompt clearly above the selectors.
+        if (this.ActivePuzzle && this.ActivePuzzle.ToDo) {
+            const ToDoBox = document.createElement('div');
+            ToDoBox.className = 'PuzzleToDoBox';
+            ToDoBox.textContent = this.ActivePuzzle.ToDo;
+            Panel.appendChild(ToDoBox);
+        }
+
+        // Builds the Elo tier and Theme filter dropdowns for Daily and Random puzzles.
         if (!this.InTailoredPuzzleMode) {
             const EloRow = document.createElement('div');
             EloRow.className = 'SelectorRow';
@@ -2585,6 +2593,32 @@ class Controller {
             EloRow.appendChild(EloLabel);
             EloRow.appendChild(EloSelect);
             Panel.appendChild(EloRow);
+
+            // Builds the Theme filter dropdown populated from PuzzleBank themes.
+            const ThemeRow = document.createElement('div');
+            ThemeRow.className = 'SelectorRow';
+            const ThemeLabel = document.createElement('label');
+            ThemeLabel.textContent = 'Puzzle Theme:';
+            const ThemeSelect = document.createElement('select');
+            const Themes = this.Puzzles.GetAvailableThemes();
+            for (let Index = Zero; Index < Themes.length; Index += One) {
+                const ThemeKey = Themes[Index];
+                const Option = document.createElement('option');
+                Option.value = ThemeKey;
+                Option.textContent = ThemeKey === 'all' ? 'All Themes' : ThemeKey;
+                if (ThemeKey === this.Puzzles.Stats.ThemeFilter) {
+                    Option.selected = true;
+                }
+                ThemeSelect.appendChild(Option);
+            }
+            ThemeSelect.addEventListener('change', () => {
+                this.Puzzles.SetThemeFilter(ThemeSelect.value);
+                const KeepDaily = this.ActivePuzzle ? this.ActivePuzzle.IsDaily : true;
+                this.StartPuzzleSession(KeepDaily);
+            });
+            ThemeRow.appendChild(ThemeLabel);
+            ThemeRow.appendChild(ThemeSelect);
+            Panel.appendChild(ThemeRow);
         } else {
             const TailoredInfo = document.createElement('div');
             TailoredInfo.className = 'HistoryStatus';
