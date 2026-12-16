@@ -527,8 +527,12 @@
 }
 
 .CheckmatedKing {
-    transform-origin: center center;
-    animation: KingFall var(--FallDuration) ease-in-out forwards;
+    transform-origin: var(--HalfPercent) var(--KingPivotY);
+    transition: none;
+}
+
+.CheckmatedKingStatic {
+    transform: rotate(var(--FallFinalAngle));
 }
 
 .Dot::after {
@@ -953,6 +957,275 @@
     color: var(--OverColor);
     font-weight: var(--CoordWeight);
     font-size: var(--SmallFontSize);
+}
+
+.BoardWithEvalRow {
+    display: flex;
+    align-items: stretch;
+    gap: var(--RowGap);
+}
+
+.EvalBar {
+    position: relative;
+    width: var(--EvalBarWidth);
+    border-radius: var(--EvalBarRadius);
+    background: var(--EvalBarDarkBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    flex-shrink: var(--Zero);
+}
+
+.EvalBar.EvalBarFlipped {
+    justify-content: flex-start;
+}
+
+.EvalBarFill {
+    width: var(--FullPercent);
+    height: var(--HalfPercent);
+    background: var(--EvalBarLightBg);
+    transition: height var(--SlowTransition) var(--SmoothCurve);
+}
+
+.EvalBarLabel {
+    position: absolute;
+    left: var(--Zero);
+    right: var(--Zero);
+    text-align: center;
+    font-size: var(--CoordFontSize);
+    font-weight: var(--CoordWeight);
+    pointer-events: none;
+    line-height: var(--One);
+}
+
+.EvalBarTopLabel {
+    top: var(--CoordOffsetX);
+    color: var(--PureWhite);
+}
+
+.EvalBarBottomLabel {
+    bottom: var(--CoordOffsetX);
+    color: var(--CanvasBg);
+}
+
+.EvalBar.EvalBarFlipped .EvalBarTopLabel {
+    color: var(--CanvasBg);
+}
+
+.EvalBar.EvalBarFlipped .EvalBarBottomLabel {
+    color: var(--PureWhite);
+}
+
+.ReviewArrowLine {
+    stroke: var(--ReviewArrowColor);
+    stroke-width: var(--ArrowStrokeWidth);
+    stroke-linecap: round;
+}
+
+.ReviewArrowHeadPath {
+    fill: var(--ReviewArrowColor);
+}
+
+.ReviewCoachHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--RowGap);
+    margin-bottom: var(--RowMarginBottom);
+}
+
+.ReviewCoachIdentity {
+    display: flex;
+    align-items: center;
+    gap: var(--RowGap);
+    font-size: var(--SectionTitleSize);
+    font-weight: var(--CoordWeight);
+    color: var(--PanelText);
+}
+
+.ReviewCoachIdentity svg {
+    width: var(--IconSize);
+    height: var(--IconSize);
+    color: var(--AccentHover);
+}
+
+.ReviewProgressTrack {
+    width: var(--FullPercent);
+    height: var(--ReviewProgressHeight);
+    border-radius: var(--BadgeRadius);
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    overflow: hidden;
+    margin: var(--RowGap) var(--Zero) var(--RowMarginBottom);
+}
+
+.ReviewProgressFill {
+    height: var(--FullPercent);
+    width: var(--Zero);
+    background: var(--Accent);
+    transition: width var(--FastTransition) var(--SmoothCurve);
+}
+
+.ReviewAccuracyGrid {
+    display: flex;
+    gap: var(--RowGap);
+    margin-bottom: var(--RowMarginBottom);
+}
+
+.ReviewAccuracyCard {
+    flex: var(--One);
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--ControlRadius);
+    padding: var(--ControlPadding);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: var(--CoordOffsetY);
+}
+
+.ReviewAccuracySide {
+    font-size: var(--SmallFontSize);
+    color: var(--MutedText);
+}
+
+.ReviewAccuracyValue {
+    font-size: var(--ReviewAccuracyFontSize);
+    font-weight: var(--CoordWeight);
+    color: var(--PanelText);
+}
+
+.ReviewCoachBubble {
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-left: var(--OutlineWidth) solid var(--Accent);
+    border-radius: var(--ControlRadius);
+    padding: var(--ControlPadding);
+    margin-bottom: var(--RowMarginBottom);
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowGap);
+}
+
+.ReviewCoachMoveRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--RowGap);
+}
+
+.ReviewCoachText {
+    font-size: var(--ControlFontSize);
+    color: var(--PanelText);
+    line-height: var(--CoachLineHeight);
+}
+
+.ReviewMetaLine {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--CoordOffsetX);
+    font-size: var(--SmallFontSize);
+    color: var(--MutedText);
+}
+
+.ReviewEvalSwing {
+    padding: var(--ActivePressY) var(--CoordOffsetX);
+    border-radius: var(--BadgeRadius);
+    background: var(--SurfaceElevated);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    color: var(--PanelText);
+    font-weight: var(--MediumWeight);
+}
+
+.ReviewLineHint {
+    font-size: var(--SmallFontSize);
+    color: var(--AccentHover);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.ReviewClassPill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--CoordOffsetX);
+    padding: var(--CoordOffsetY) var(--BadgePadX);
+    border-radius: var(--BadgeRadius);
+    font-size: var(--SmallFontSize);
+    font-weight: var(--CoordWeight);
+    color: var(--CanvasBg);
+}
+
+.ReviewSummaryGrid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--CoordOffsetX);
+}
+
+.ReviewSummaryChip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--CoordOffsetX);
+    padding: var(--CoordOffsetY) var(--RowGap);
+    border-radius: var(--BadgeRadius);
+    background: var(--SurfaceElevated);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    font-size: var(--SmallFontSize);
+    color: var(--PanelText);
+}
+
+.MoveToken {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--CoordOffsetY);
+}
+
+.MoveClassBadge {
+    font-size: var(--CoordFontSize);
+    font-weight: var(--CoordWeight);
+    padding: var(--ActivePressY) var(--CoordOffsetX);
+    border-radius: var(--BadgeRadius);
+    color: var(--CanvasBg);
+    line-height: var(--One);
+}
+
+.ReviewClass_brilliant {
+    background: var(--ClassBrilliantColor);
+}
+
+.ReviewClass_great {
+    background: var(--ClassGreatColor);
+}
+
+.ReviewClass_best {
+    background: var(--ClassBestColor);
+}
+
+.ReviewClass_good {
+    background: var(--ClassGoodColor);
+}
+
+.ReviewClass_book {
+    background: var(--ClassBookColor);
+}
+
+.ReviewClass_inaccuracy {
+    background: var(--ClassInaccuracyColor);
+}
+
+.ReviewClass_mistake {
+    background: var(--ClassMistakeColor);
+}
+
+.ReviewClass_miss {
+    background: var(--ClassMissColor);
+    color: var(--PureWhite);
+}
+
+.ReviewClass_blunder {
+    background: var(--ClassBlunderColor);
+    color: var(--PureWhite);
 }
 
 @media (max-width: 750px) {

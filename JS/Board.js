@@ -46,6 +46,8 @@ class BoardView {
         this.TouchMoved = false;
         this.ArrowStartSquare = null;
         this.Arrows = [];
+        this.ReviewArrow = null;
+        this.OnFlipBoard = null;
         this.LegalMoves = [];
         this.LastMove = null;
         this.Premove = null;
@@ -63,6 +65,8 @@ class BoardView {
         this.Physics = null;
         this.BoardMood = '';
         this.LastAnimatedMoveKey = '';
+        this.KingFallKey = '';
+        this.KingFallRestingTransform = '';
         this.AnimateNextMove = false;
         this.LastMoveWasCapture = false;
         this.ShakeTimerId = null;
@@ -244,6 +248,9 @@ class BoardView {
         FlipBtn.addEventListener('click', () => {
             this.SetFlipped(!this.Flipped);
             this.Render(this.LegalMoves, this.LastMove);
+            if (typeof this.OnFlipBoard === 'function') {
+                this.OnFlipBoard(this.Flipped);
+            }
         });
         Bar.appendChild(LeftHint);
         Bar.appendChild(FlipBtn);
@@ -374,6 +381,15 @@ class BoardView {
         this.RenderArrows();
     }
 
+    // Sets or clears the green best-move review arrow on the SVG overlay.
+    SetReviewArrow(FromSquare, ToSquare) {
+        // Stores the review arrow endpoints and refreshes the SVG overlay.
+        this.ReviewArrow = (FromSquare && ToSquare && FromSquare !== ToSquare)
+            ? { From: FromSquare, To: ToSquare }
+            : null;
+        this.RenderArrows();
+    }
+
     // Renders all active square-to-square arrows onto the SVG overlay.
     RenderArrows() {
         // Exits if the SVG overlay element has not been created yet.
@@ -382,15 +398,20 @@ class BoardView {
         }
         this.ArrowSvgElement.innerHTML = '';
 
+        // Draws the Game Review best-move arrow underneath user-drawn arrows.
+        if (this.ReviewArrow) {
+            this.DrawSingleArrow(this.ReviewArrow.From, this.ReviewArrow.To, true);
+        }
+
         // Draws a line and arrowhead polygon for each stored arrow.
         for (let Index = Zero; Index < this.Arrows.length; Index += One) {
             const Arrow = this.Arrows[Index];
-            this.DrawSingleArrow(Arrow.From, Arrow.To);
+            this.DrawSingleArrow(Arrow.From, Arrow.To, false);
         }
     }
 
     // Computes pixel coordinates and appends SVG shaft and arrowhead elements.
-    DrawSingleArrow(FromSquare, ToSquare) {
+    DrawSingleArrow(FromSquare, ToSquare, IsReviewArrow) {
         // Calculates the pixel centers of the start and end squares.
         const Start = this.SquareToPixelCenter(FromSquare);
         const End = this.SquareToPixelCenter(ToSquare);
@@ -413,13 +434,13 @@ class BoardView {
 
         // Appends the SVG shaft line and triangular arrowhead polygon.
         const Line = document.createElementNS(SvgNamespace, 'line');
-        Line.setAttribute('class', 'ArrowLine');
+        Line.setAttribute('class', IsReviewArrow ? 'ReviewArrowLine' : 'ArrowLine');
         Line.setAttribute('x1', String(Start.X));
         Line.setAttribute('y1', String(Start.Y));
         Line.setAttribute('x2', String(LineEndX));
         Line.setAttribute('y2', String(LineEndY));
         const Head = document.createElementNS(SvgNamespace, 'polygon');
-        Head.setAttribute('class', 'ArrowHeadPath');
+        Head.setAttribute('class', IsReviewArrow ? 'ReviewArrowHeadPath' : 'ArrowHeadPath');
         const LeftX = BaseX + PerpX * ArrowHeadHalfWidth;
         const LeftY = BaseY + PerpY * ArrowHeadHalfWidth;
         const RightX = BaseX - PerpX * ArrowHeadHalfWidth;
@@ -503,6 +524,10 @@ class BoardView {
         this.Fen = State.Fen;
         this.CheckedKingSquare = State.CheckedKingSquare || null;
         this.CheckmatedKingSquare = State.CheckmatedKingSquare || null;
+        if (!this.CheckmatedKingSquare) {
+            this.KingFallKey = '';
+            this.KingFallRestingTransform = '';
+        }
         this.EnPassantSquare = State.EnPassantSquare || null;
         this.Interactive = AllowMoves !== false;
         this.Arrows = [];
@@ -517,6 +542,10 @@ class BoardView {
         this.Fen = Frame.Fen;
         this.CheckedKingSquare = Frame.CheckedKingSquare || null;
         this.CheckmatedKingSquare = Frame.CheckmatedKingSquare || null;
+        if (!this.CheckmatedKingSquare) {
+            this.KingFallKey = '';
+            this.KingFallRestingTransform = '';
+        }
         this.EnPassantSquare = null;
         this.Interactive = false;
         this.Arrows = [];
@@ -722,6 +751,28 @@ class BoardView {
         }
         if (this.CheckmatedKingSquare === SquareName) {
             ImageElement.classList.add('CheckmatedKing');
+            const FallKey = `${SquareName}|${this.Fen}`;
+            if (this.Physics && this.KingFallKey !== FallKey) {
+                this.KingFallKey = FallKey;
+                const KingCenter = this.SquareToPixelCenter(SquareName);
+                const NormX = KingCenter.X / BoardPixelSize;
+                const NormY = KingCenter.Y / BoardPixelSize;
+                let Direction = KingCenter.X < BoardPixelSize / Two ? One : -One;
+                if (this.LastMove) {
+                    const AttackerCenter = this.SquareToPixelCenter(this.LastMove.slice(Two, Four));
+                    const DeltaX = KingCenter.X - AttackerCenter.X;
+                    if (Math.abs(DeltaX) > One) {
+                        Direction = DeltaX >= Zero ? One : -One;
+                    }
+                }
+                this.Physics.AnimateKingFall(ImageElement, Direction, NormX, NormY, (RestingTransform) => {
+                    this.KingFallRestingTransform = RestingTransform;
+                });
+            } else if (this.KingFallRestingTransform) {
+                ImageElement.style.transform = this.KingFallRestingTransform;
+            } else {
+                ImageElement.classList.add('CheckmatedKingStatic');
+            }
         }
         ImageElement.src = AssetPath;
         ImageElement.alt = GlyphKey;

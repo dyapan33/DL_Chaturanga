@@ -40,6 +40,24 @@ const CapturePalette = ['#e5b545', '#059bfa', '#f5f3ef'];
 const CheckPalette = ['#f55559', '#ff8565', '#f5f3ef'];
 const VictoryPalette = ['#e5b545', '#059bfa', '#f5d979', '#45b5ff', '#f5f3ef'];
 const MovePuffPalette = ['#e5b545', '#b5c5b9'];
+const DegPerRad = 57.3;
+const KingFloorAngleMinRad = 1.51;
+const KingFloorAngleRangeRad = 0.11;
+const KingTipBiasRad = 0.15;
+const KingFallGravityRad = 17;
+const KingAirDamp = 0.45;
+const KingInitialOmegaMin = 1.5;
+const KingInitialOmegaRange = 0.9;
+const KingBounceRestitution = 0.37;
+const KingSettleOmega = 0.35;
+const KingImpactPuffOmega = 2.1;
+const KingSlideImpulseMin = 25;
+const KingSlideImpulseRange = 15;
+const KingSlideFriction = 0.85;
+const KingSettleSlideVel = 1.5;
+const KingDropOffsetPx = 3;
+const KingImpactOffsetNorm = 0.05;
+const KingMaxBounces = 5;
 
 // Runs a 2D spring-mass-damper and gravity-particle physics simulation for the board.
 class PhysicsEngine {
@@ -50,6 +68,7 @@ class PhysicsEngine {
         this.Particles = [];
         this.Shockwaves = [];
         this.Springs = [];
+        this.KingFalls = [];
         this.FrameId = null;
         this.LastTimeMs = Zero;
     }
@@ -101,6 +120,46 @@ class PhysicsEngine {
             Vy: Zero
         });
         Element.style.transform = `translate(${StartOffsetX}px, ${StartOffsetY}px)`;
+        this.EnsureLoopRunning();
+    }
+
+    // Launches a rigid-body gravity topple with ground bounces and micro-slide for a checkmated king.
+    AnimateKingFall(Element, Direction, NormX, NormY, OnSettle) {
+        // Computes the randomized resting floor angle and fall direction sign.
+        if (!Element) {
+            return;
+        }
+        const Dir = Direction < Zero ? -One : One;
+        const FloorAngle = KingFloorAngleMinRad + Math.random() * KingFloorAngleRangeRad;
+        const StaticTransform = `translate(${Zero}px, ${KingDropOffsetPx}px) rotate(${Dir * FloorAngle * DegPerRad}deg)`;
+
+        // Applies the final fallen pose immediately if reduced motion is enabled.
+        if (this.PrefersReducedMotion()) {
+            Element.style.transform = StaticTransform;
+            if (typeof OnSettle === 'function') {
+                OnSettle(StaticTransform);
+            }
+            return;
+        }
+
+        // Registers the rigid-body topple state with initial tipping impulse and starts the loop.
+        const StartOmega = Dir * (KingInitialOmegaMin + Math.random() * KingInitialOmegaRange);
+        this.KingFalls.push({
+            Element: Element,
+            Direction: Dir,
+            Angle: Zero,
+            Omega: StartOmega,
+            FloorAngle: FloorAngle,
+            SlideX: Zero,
+            SlideVx: Zero,
+            Bounces: Zero,
+            NormX: NormX,
+            NormY: NormY,
+            OnSettle: OnSettle
+        });
+        if (typeof OnSettle === 'function') {
+            OnSettle(StaticTransform);
+        }
         this.EnsureLoopRunning();
     }
 
@@ -264,14 +323,15 @@ class PhysicsEngine {
         const Dt = Math.min(PhysicsStepMaxSec, Math.max(Zero, RawDt));
         this.LastTimeMs = Timestamp;
 
-        // Integrates spring-mass-damper piece flights and particle physics.
+        // Integrates spring-mass-damper piece flights, king topples, and particle physics.
         this.UpdateSprings(Dt);
+        this.UpdateKingFalls(Dt);
         this.UpdateParticles(Dt);
         this.UpdateShockwaves(Dt);
         this.DrawOverlay();
 
         // Continues animating only while at least one physical entity remains active.
-        if (this.Springs.length > Zero || this.Particles.length > Zero || this.Shockwaves.length > Zero) {
+        if (this.Springs.length > Zero || this.KingFalls.length > Zero || this.Particles.length > Zero || this.Shockwaves.length > Zero) {
             this.FrameId = requestAnimationFrame((NextTime) => this.StepFrame(NextTime));
         }
     }
@@ -305,6 +365,59 @@ class PhysicsEngine {
             Remaining.push(Item);
         }
         this.Springs = Remaining;
+    }
+
+    // Integrates inverted-pendulum gravity, floor impact bounce, and skid friction for toppling kings.
+    UpdateKingFalls(Dt) {
+        // Advances each active king rigid body and settles it cleanly after bounces damp out.
+        const Remaining = [];
+        for (let Index = Zero; Index < this.KingFalls.length; Index += One) {
+            const Body = this.KingFalls[Index];
+            if (!Body.Element || !Body.Element.isConnected) {
+                continue;
+            }
+            const AbsAngle = Math.abs(Body.Angle);
+            const Torque = Body.Direction * KingFallGravityRad * Math.sin(AbsAngle + KingTipBiasRad);
+            const AngularAcc = Torque - KingAirDamp * Body.Omega;
+            Body.Omega += AngularAcc * Dt;
+            Body.Angle += Body.Omega * Dt;
+            Body.SlideX += Body.SlideVx * Dt;
+            Body.SlideVx *= KingSlideFriction;
+
+            // Handles hard board impact with restitution bounce, lateral skid, and dust puff.
+            const HitFloor = Body.Direction > Zero ? (Body.Angle >= Body.FloorAngle) : (Body.Angle <= -Body.FloorAngle);
+            if (HitFloor) {
+                Body.Angle = Body.Direction * Body.FloorAngle;
+                const ImpactSpeed = Math.abs(Body.Omega);
+                if (Body.Bounces === Zero && ImpactSpeed >= KingImpactPuffOmega) {
+                    const SkidSpeed = KingSlideImpulseMin + Math.random() * KingSlideImpulseRange;
+                    Body.SlideVx = Body.Direction * SkidSpeed;
+                    this.BurstMovePuff(Body.NormX + Body.Direction * KingImpactOffsetNorm, Body.NormY);
+                }
+                Body.Bounces += One;
+                if (ImpactSpeed * KingBounceRestitution < KingSettleOmega || Body.Bounces >= KingMaxBounces) {
+                    Body.Omega = Zero;
+                } else {
+                    Body.Omega = -Body.Omega * KingBounceRestitution;
+                }
+            }
+
+            // Applies the live rigid-body transform and checks if rotation and slide have settled.
+            const DropY = Math.sin(Math.min(Body.FloorAngle, Math.abs(Body.Angle))) * KingDropOffsetPx;
+            const AngleDeg = Body.Angle * DegPerRad;
+            const TransformCss = `translate(${Body.SlideX}px, ${DropY}px) rotate(${AngleDeg}deg)`;
+            Body.Element.style.transform = TransformCss;
+            const AtFloor = Math.abs(Math.abs(Body.Angle) - Body.FloorAngle) < KingTipBiasRad * HalfUnit;
+            const Settled = AtFloor && Math.abs(Body.Omega) < KingSettleOmega && Math.abs(Body.SlideVx) < KingSettleSlideVel;
+            if (Settled) {
+                if (typeof Body.OnSettle === 'function') {
+                    Body.OnSettle(TransformCss);
+                }
+                continue;
+            }
+            Remaining.push(Body);
+        }
+        this.KingFalls = Remaining;
     }
 
     // Integrates velocity, gravity, drag, and wall/floor bounces for active particles.
@@ -412,6 +525,7 @@ class PhysicsEngine {
         this.Particles = [];
         this.Shockwaves = [];
         this.Springs = [];
+        this.KingFalls = [];
         if (this.Context && this.Canvas) {
             this.Context.clearRect(Zero, Zero, this.Canvas.width, this.Canvas.height);
         }

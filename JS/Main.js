@@ -108,6 +108,12 @@ class Controller {
         this.Openings.Initialize();
         this.Store = new GameStorageManager();
         this.Store.Initialize();
+        this.ReviewEngine = new GameReviewEngine();
+        this.ReviewEngine.Initialize();
+        this.ActiveReviewReport = null;
+        this.ReviewScanning = false;
+        this.ReviewScanDone = Zero;
+        this.ReviewScanTotal = Zero;
         this.Network = new MultiplayerManager();
         this.Network.Initialize((Payload) => this.HandleNetworkEvent(Payload));
         this.Lobby = new PublicLobbyManager();
@@ -119,6 +125,7 @@ class Controller {
             (FromSquare, ToSquare) => this.HandlePieceDrop(FromSquare, ToSquare)
         );
         this.Board.SetPhysics(this.Physics);
+        this.Board.OnFlipBoard = () => this.UpdateEvalBarForFrame(this.ViewedFrameIndex);
         this.Moves = new MoveListView();
         this.Moves.Initialize(
             'MoveList',
@@ -165,6 +172,11 @@ class Controller {
         this.SidebarLogo = document.getElementById('SidebarLogo');
         this.BotSelectorBox = document.getElementById('BotSelector');
         this.PuzzleBox = document.getElementById('PuzzlePanel');
+        this.GameReviewBox = document.getElementById('GameReviewPanel');
+        this.EvalBarBox = document.getElementById('EvalBar');
+        this.EvalBarFill = document.getElementById('EvalBarFill');
+        this.EvalBarTopLabel = document.getElementById('EvalBarTopLabel');
+        this.EvalBarBottomLabel = document.getElementById('EvalBarBottomLabel');
         this.SandboxBox = document.getElementById('SandboxPanel');
         this.MoveListBox = document.getElementById('MoveList');
         this.StatusBox = document.getElementById('StatusPanel');
@@ -173,6 +185,7 @@ class Controller {
         this.GameControlsBox = document.getElementById('GameControls');
         this.PostGameControlsBox = document.getElementById('PostGameControls');
         this.OpponentBannerBox = document.getElementById('OpponentBanner');
+        this.ReviewGameButton = document.getElementById('ReviewGameButton');
         this.RematchButton = document.getElementById('RematchButton');
         this.UndoButton = document.getElementById('UndoButton');
         this.UndoButtonText = document.getElementById('UndoButtonText');
@@ -193,6 +206,9 @@ class Controller {
             ReturnToSetup();
         };
         document.getElementById('NewGameButton').addEventListener('click', ReturnToSetup);
+        if (this.ReviewGameButton) {
+            this.ReviewGameButton.addEventListener('click', () => this.StartGameReview());
+        }
         if (this.SidebarLogo) {
             this.SidebarLogo.addEventListener('click', GuardedReturnToSetup);
         }
@@ -356,6 +372,7 @@ class Controller {
         this.UpdateEmotiveMood(null);
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
+        this.ClearGameReviewState();
 
         // Resets the board state and hides the board until a game starts or is reviewed.
         this.Board.SetFlipped(false);
@@ -385,6 +402,9 @@ class Controller {
         }
         if (this.RematchButton) {
             this.RematchButton.classList.add('Hidden');
+        }
+        if (this.ReviewGameButton) {
+            this.ReviewGameButton.classList.add('Hidden');
         }
         this.StatusBox.classList.add('Hidden');
         this.MoveListBox.classList.add('Hidden');
@@ -575,6 +595,7 @@ class Controller {
         this.Physics.Reset();
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
+        this.ClearGameReviewState();
         if (this.BoardColumnBox) {
             this.BoardColumnBox.classList.remove('Hidden');
         }
@@ -680,6 +701,7 @@ class Controller {
         this.Busy = false;
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
+        this.ClearGameReviewState();
         this.Game.Timeout(FlaggedColor);
         if (this.State && this.State.IsMultiplayer) {
             this.Network.SendPayload({ Type: 'Timeout', Color: FlaggedColor });
@@ -1534,6 +1556,7 @@ class Controller {
         this.Busy = false;
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
+        this.ClearGameReviewState();
         const ResigningColor = this.State.PlayerColor;
         this.Game.Resign(ResigningColor);
         if (this.State.IsMultiplayer) {
@@ -1615,7 +1638,8 @@ class Controller {
         this.ViewedFrameIndex = FrameIndex;
         const LatestIndex = SourceState.Frames.length - One;
         const DisplayMoves = SourceState.SanHistory || SourceState.History || [];
-        this.Moves.Render(DisplayMoves, this.ViewedFrameIndex, LatestIndex);
+        const MoveReviews = this.ActiveReviewReport ? this.ActiveReviewReport.MoveReviews : null;
+        this.Moves.Render(DisplayMoves, this.ViewedFrameIndex, LatestIndex, MoveReviews);
 
         // Renders a read-only frame during review or historical inspection, or live board at end.
         if (!this.ReviewingGame && this.ViewedFrameIndex === LatestIndex) {
@@ -1623,6 +1647,7 @@ class Controller {
         } else {
             this.Board.ApplyHistoricalFrame(SourceState.Frames[this.ViewedFrameIndex]);
         }
+        this.SyncReviewForViewedFrame();
     }
 
     // Plays a tactile UI click sound whenever any interactive UI control is clicked.
@@ -1656,6 +1681,7 @@ class Controller {
             Event.preventDefault();
             this.Board.SetFlipped(!this.Board.Flipped);
             this.Board.Render(this.Board.LegalMoves, this.Board.LastMove);
+            this.UpdateEvalBarForFrame(this.ViewedFrameIndex);
             this.Feedback.PlayUiTap();
             return;
         }
@@ -1906,6 +1932,7 @@ class Controller {
         this.Physics.Reset();
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
+        this.ClearGameReviewState();
         this.Busy = false;
         this.GameStarted = false;
         this.ReviewingGame = Record;
@@ -1929,6 +1956,13 @@ class Controller {
         }
         this.GameControlsBox.classList.add('Hidden');
         this.PostGameControlsBox.classList.remove('Hidden');
+        if (this.ReviewGameButton) {
+            if (Record.Frames.length > One) {
+                this.ReviewGameButton.classList.remove('Hidden');
+            } else {
+                this.ReviewGameButton.classList.add('Hidden');
+            }
+        }
         if (this.RematchButton) {
             this.RematchButton.classList.add('Hidden');
         }
@@ -2123,6 +2157,9 @@ class Controller {
         // Configures action buttons for Sandbox mode, finished games, or active matches.
         if (NewState.IsSandbox) {
             this.PostGameControlsBox.classList.remove('Hidden');
+            if (this.ReviewGameButton) {
+                this.ReviewGameButton.classList.add('Hidden');
+            }
             if (this.RematchButton) {
                 this.RematchButton.classList.add('Hidden');
             }
@@ -2136,6 +2173,14 @@ class Controller {
         } else if (NewState.GameOver) {
             this.ClearCooldownTimers();
             this.PostGameControlsBox.classList.remove('Hidden');
+            if (this.ReviewGameButton) {
+                const CanReview = !this.InPuzzleMode && NewState.Frames && NewState.Frames.length > One;
+                if (CanReview) {
+                    this.ReviewGameButton.classList.remove('Hidden');
+                } else {
+                    this.ReviewGameButton.classList.add('Hidden');
+                }
+            }
             if (this.RematchButton) {
                 if (NewState.IsMultiplayer) {
                     this.RematchButton.classList.remove('Hidden');
@@ -2148,6 +2193,9 @@ class Controller {
             this.ResignButton.classList.add('Hidden');
         } else {
             this.PostGameControlsBox.classList.add('Hidden');
+            if (this.ReviewGameButton) {
+                this.ReviewGameButton.classList.add('Hidden');
+            }
             if (this.RematchButton) {
                 this.RematchButton.classList.add('Hidden');
             }
@@ -2453,6 +2501,7 @@ class Controller {
         this.Physics.Reset();
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
+        this.ClearGameReviewState();
         this.InPuzzleMode = true;
         this.InTailoredPuzzleMode = false;
         this.TailoredScanning = false;
@@ -2483,6 +2532,13 @@ class Controller {
         this.GameControlsBox.classList.add('Hidden');
         this.MoveListBox.classList.add('Hidden');
         this.PostGameControlsBox.classList.remove('Hidden');
+        if (this.ReviewGameButton) {
+            if (Record.Frames.length > One) {
+                this.ReviewGameButton.classList.remove('Hidden');
+            } else {
+                this.ReviewGameButton.classList.add('Hidden');
+            }
+        }
         if (this.RematchButton) {
             this.RematchButton.classList.add('Hidden');
         }
@@ -2512,6 +2568,7 @@ class Controller {
         this.Physics.Reset();
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
+        this.ClearGameReviewState();
         this.InPuzzleMode = true;
         this.InTailoredPuzzleMode = true;
         this.TailoredScanning = true;
@@ -2544,6 +2601,13 @@ class Controller {
         this.GameControlsBox.classList.add('Hidden');
         this.MoveListBox.classList.add('Hidden');
         this.PostGameControlsBox.classList.remove('Hidden');
+        if (this.ReviewGameButton) {
+            if (Record.Frames.length > One) {
+                this.ReviewGameButton.classList.remove('Hidden');
+            } else {
+                this.ReviewGameButton.classList.add('Hidden');
+            }
+        }
         if (this.RematchButton) {
             this.RematchButton.classList.add('Hidden');
         }
@@ -2600,6 +2664,7 @@ class Controller {
         this.Physics.Reset();
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
+        this.ClearGameReviewState();
         this.InPuzzleMode = true;
         this.InTailoredPuzzleMode = false;
         this.TailoredScanning = false;
@@ -2629,6 +2694,13 @@ class Controller {
         this.GameControlsBox.classList.add('Hidden');
         this.MoveListBox.classList.add('Hidden');
         this.PostGameControlsBox.classList.remove('Hidden');
+        if (this.ReviewGameButton) {
+            if (Record.Frames.length > One) {
+                this.ReviewGameButton.classList.remove('Hidden');
+            } else {
+                this.ReviewGameButton.classList.add('Hidden');
+            }
+        }
         if (this.RematchButton) {
             this.RematchButton.classList.add('Hidden');
         }
@@ -2728,6 +2800,13 @@ class Controller {
         this.GameControlsBox.classList.add('Hidden');
         this.MoveListBox.classList.add('Hidden');
         this.PostGameControlsBox.classList.remove('Hidden');
+        if (this.ReviewGameButton) {
+            if (Record.Frames.length > One) {
+                this.ReviewGameButton.classList.remove('Hidden');
+            } else {
+                this.ReviewGameButton.classList.add('Hidden');
+            }
+        }
         if (this.RematchButton) {
             this.RematchButton.classList.add('Hidden');
         }
@@ -3230,6 +3309,290 @@ class Controller {
         this.Selected = SquareName;
         this.Board.ApplySelection(SquareName);
         this.Board.Render(this.State.LegalMoves, this.State.LastMove);
+    }
+
+    // Cancels any active Stockfish game review and hides the eval bar and coach panel.
+    ClearGameReviewState() {
+        // Resets review state flags, clears the green best-move arrow, and hides UI boxes.
+        if (this.ReviewEngine) {
+            this.ReviewEngine.Cancel();
+        }
+        this.ActiveReviewReport = null;
+        this.ReviewScanning = false;
+        this.ReviewScanDone = Zero;
+        this.ReviewScanTotal = Zero;
+        if (this.Board) {
+            this.Board.SetReviewArrow(null, null);
+        }
+        if (this.GameReviewBox) {
+            this.GameReviewBox.classList.add('Hidden');
+            this.GameReviewBox.innerHTML = '';
+        }
+        if (this.EvalBarBox) {
+            this.EvalBarBox.classList.add('Hidden');
+        }
+    }
+
+    // Resolves the coach name from the bot opponent of the reviewed game.
+    ResolveReviewCoachName(SourceState) {
+        // Uses the bot played against in this game, falling back to the selected bot.
+        if (SourceState && !SourceState.IsMultiplayer && !SourceState.IsSandbox && SourceState.BotElo) {
+            return `Coach ${GetBotName(SourceState.BotElo)} (${SourceState.BotElo} Elo)`;
+        }
+        if (SourceState && SourceState.Mode === 'bot' && SourceState.OpponentLabel) {
+            return `Coach ${SourceState.OpponentLabel}`;
+        }
+        const FallbackElo = (this.Selector && this.Selector.SelectedElo) ? this.Selector.SelectedElo : DefaultBotElo;
+        return `Coach ${GetBotName(FallbackElo)} (${FallbackElo} Elo)`;
+    }
+
+    // Starts a full Stockfish Game Review pass over the current finished or saved game.
+    StartGameReview() {
+        // Validates that a multi-frame game is available to analyze.
+        const SourceState = this.ReviewingGame || this.State;
+        if (!SourceState || !SourceState.Frames || SourceState.Frames.length <= One || !this.ReviewEngine) {
+            return;
+        }
+        const CoachName = this.ResolveReviewCoachName(SourceState);
+        this.ReviewScanning = true;
+        this.ActiveReviewReport = null;
+        this.ReviewScanDone = Zero;
+        this.ReviewScanTotal = SourceState.Frames.length;
+        this.Board.SetReviewArrow(null, null);
+        this.RenderGameReviewPanel();
+
+        // Runs Stockfish across every ply and renders the completed accuracy and coach report.
+        this.ReviewEngine.AnalyzeGame(
+            SourceState,
+            this.Openings,
+            this.Bot,
+            CoachName,
+            (DoneCount, TotalCount) => {
+                this.ReviewScanDone = DoneCount;
+                this.ReviewScanTotal = TotalCount;
+                this.RenderGameReviewPanel();
+            },
+            (Report) => {
+                this.ReviewScanning = false;
+                if (!Report) {
+                    this.ClearGameReviewState();
+                    return;
+                }
+                this.ActiveReviewReport = Report;
+                if (this.EvalBarBox) {
+                    this.EvalBarBox.classList.remove('Hidden');
+                }
+                const TargetFrame = this.ViewedFrameIndex > Zero ? this.ViewedFrameIndex : One;
+                this.SelectHistoryFrame(Math.min(TargetFrame, SourceState.Frames.length - One));
+            }
+        );
+    }
+
+    // Synchronizes the live eval bar, coach explanation card, and best-move arrow for the viewed ply.
+    SyncReviewForViewedFrame() {
+        // Exits if no completed Game Review report is active.
+        if (!this.ActiveReviewReport) {
+            return;
+        }
+        this.UpdateEvalBarForFrame(this.ViewedFrameIndex);
+        this.RenderGameReviewPanel();
+        const MoveReview = this.ActiveReviewReport.MoveReviews[this.ViewedFrameIndex] || null;
+        if (MoveReview && MoveReview.BestMoveUci && MoveReview.BestMoveUci.length >= Four) {
+            this.Board.SetReviewArrow(MoveReview.BestMoveUci.slice(Zero, Two), MoveReview.BestMoveUci.slice(Two, Four));
+        } else {
+            this.Board.SetReviewArrow(null, null);
+        }
+    }
+
+    // Updates the vertical live evaluation bar height, orientation, and score label.
+    UpdateEvalBarForFrame(FrameIndex) {
+        // Exits if the eval bar or active review evaluations are unavailable.
+        if (!this.EvalBarBox || !this.EvalBarFill || !this.ActiveReviewReport) {
+            return;
+        }
+        const Evals = this.ActiveReviewReport.FrameEvals || [];
+        const FrameEval = Evals[FrameIndex] || null;
+        if (!FrameEval) {
+            return;
+        }
+        const WhitePct = this.ReviewEngine.ComputeEvalBarPercent(FrameEval.WhiteCp, FrameEval.WhiteMatePlies);
+        const LabelText = this.ReviewEngine.FormatEvalLabel(FrameEval.WhiteCp, FrameEval.WhiteMatePlies);
+        const IsFlipped = Boolean(this.Board && this.Board.Flipped);
+        this.EvalBarBox.classList.toggle('EvalBarFlipped', IsFlipped);
+        this.EvalBarFill.style.height = `${WhitePct}%`;
+
+        // Places the score readout at White's end when White is ahead, or Black's end otherwise.
+        const WhiteAhead = FrameEval.WhiteCp >= Zero;
+        const LabelAtTop = IsFlipped ? WhiteAhead : !WhiteAhead;
+        if (this.EvalBarTopLabel) {
+            this.EvalBarTopLabel.textContent = LabelAtTop ? LabelText : '';
+        }
+        if (this.EvalBarBottomLabel) {
+            this.EvalBarBottomLabel.textContent = LabelAtTop ? '' : LabelText;
+        }
+    }
+
+    // Renders the Game Review progress bar, accuracy cards, coach commentary, and classification counts.
+    RenderGameReviewPanel() {
+        // Hides the panel when neither scanning nor displaying a completed report.
+        if (!this.GameReviewBox) {
+            return;
+        }
+        if (!this.ReviewScanning && !this.ActiveReviewReport) {
+            this.GameReviewBox.classList.add('Hidden');
+            this.GameReviewBox.innerHTML = '';
+            return;
+        }
+        this.GameReviewBox.classList.remove('Hidden');
+        this.GameReviewBox.innerHTML = '';
+        const Panel = document.createElement('div');
+        Panel.className = 'Panel';
+
+        // Builds the coach header showing the active bot coach and close/cancel action.
+        const Header = document.createElement('div');
+        Header.className = 'ReviewCoachHeader';
+        const Identity = document.createElement('div');
+        Identity.className = 'ReviewCoachIdentity';
+        const BotIcon = document.createElement('i');
+        BotIcon.setAttribute('data-lucide', 'bot');
+        const TitleSpan = document.createElement('span');
+        const SourceState = this.ReviewingGame || this.State;
+        TitleSpan.textContent = this.ActiveReviewReport
+            ? this.ActiveReviewReport.CoachName
+            : this.ResolveReviewCoachName(SourceState);
+        Identity.appendChild(BotIcon);
+        Identity.appendChild(TitleSpan);
+        Header.appendChild(Identity);
+        Panel.appendChild(Header);
+
+        // Displays a live Stockfish scan progress bar while analysis is running.
+        if (this.ReviewScanning) {
+            const Ratio = this.ReviewScanTotal > Zero
+                ? Math.round((this.ReviewScanDone / this.ReviewScanTotal) * ReviewFullPercent)
+                : Zero;
+            const StatusText = document.createElement('div');
+            StatusText.className = 'ReviewCoachText';
+            StatusText.textContent = `Analyzing move ${this.ReviewScanDone} of ${this.ReviewScanTotal} with Stockfish...`;
+            const Track = document.createElement('div');
+            Track.className = 'ReviewProgressTrack';
+            const Fill = document.createElement('div');
+            Fill.className = 'ReviewProgressFill';
+            Fill.style.width = `${Ratio}%`;
+            Track.appendChild(Fill);
+            const CancelBtn = document.createElement('button');
+            CancelBtn.type = 'button';
+            CancelBtn.className = 'SecondaryButton';
+            CancelBtn.textContent = 'Cancel Review';
+            CancelBtn.addEventListener('click', () => this.ClearGameReviewState());
+            Panel.appendChild(StatusText);
+            Panel.appendChild(Track);
+            Panel.appendChild(CancelBtn);
+            this.GameReviewBox.appendChild(Panel);
+            this.RefreshIcons();
+            return;
+        }
+
+        // Renders White and Black Accuracy % cards side-by-side with player/opponent labels.
+        const Report = this.ActiveReviewReport;
+        const AccGrid = document.createElement('div');
+        AccGrid.className = 'ReviewAccuracyGrid';
+        AccGrid.appendChild(this.BuildAccuracyCard(Report.WhiteLabel || 'White Accuracy', `${Report.WhiteAccuracy}%`));
+        AccGrid.appendChild(this.BuildAccuracyCard(Report.BlackLabel || 'Black Accuracy', `${Report.BlackAccuracy}%`));
+        Panel.appendChild(AccGrid);
+
+        // Renders the plain-English coach commentary bubble with eval swing and Stockfish lines.
+        const MoveReview = Report.MoveReviews[this.ViewedFrameIndex] || null;
+        const Bubble = document.createElement('div');
+        Bubble.className = 'ReviewCoachBubble';
+        if (MoveReview) {
+            const MoveRow = document.createElement('div');
+            MoveRow.className = 'ReviewCoachMoveRow';
+            const MoveLabel = document.createElement('strong');
+            const ActorTag = MoveReview.HeaderLabel || (MoveReview.MoverIsWhite ? 'White' : 'Black');
+            MoveLabel.textContent = `${ActorTag}: ${MoveReview.PlayedSan}`;
+            const Pill = document.createElement('span');
+            Pill.className = `ReviewClassPill ReviewClass_${MoveReview.Classification.Key}`;
+            Pill.textContent = `${MoveReview.Classification.Label} ${MoveReview.Classification.Symbol}`;
+            MoveRow.appendChild(MoveLabel);
+            MoveRow.appendChild(Pill);
+            const MetaLine = document.createElement('div');
+            MetaLine.className = 'ReviewMetaLine';
+            const SwingBadge = document.createElement('span');
+            SwingBadge.className = 'ReviewEvalSwing';
+            SwingBadge.textContent = `Eval: ${MoveReview.EvalBeforeLabel} → ${MoveReview.EvalLabel}`;
+            MetaLine.appendChild(SwingBadge);
+            const AccBadge = document.createElement('span');
+            AccBadge.textContent = `Move accuracy: ${MoveReview.Accuracy}%`;
+            MetaLine.appendChild(AccBadge);
+            const CoachBody = document.createElement('div');
+            CoachBody.className = 'ReviewCoachText';
+            CoachBody.textContent = MoveReview.CoachText;
+            Bubble.appendChild(MoveRow);
+            Bubble.appendChild(MetaLine);
+            Bubble.appendChild(CoachBody);
+            if (MoveReview.BestLineText) {
+                const BestLine = document.createElement('div');
+                BestLine.className = 'ReviewLineHint';
+                BestLine.textContent = `Best line: ${MoveReview.BestLineText}`;
+                Bubble.appendChild(BestLine);
+            }
+            if (MoveReview.RefutationLineText) {
+                const RefLine = document.createElement('div');
+                RefLine.className = 'ReviewLineHint';
+                RefLine.textContent = `Threat / reply: ${MoveReview.RefutationLineText}`;
+                Bubble.appendChild(RefLine);
+            }
+        } else {
+            const IntroBody = document.createElement('div');
+            IntroBody.className = 'ReviewCoachText';
+            IntroBody.textContent = 'Starting position. Step through moves with the arrows or click any move below for feedback.';
+            Bubble.appendChild(IntroBody);
+        }
+        Panel.appendChild(Bubble);
+
+        // Renders the compact move classification summary counts across the game.
+        const SummaryKeys = ['brilliant', 'great', 'best', 'inaccuracy', 'mistake', 'miss', 'blunder'];
+        const SummaryRow = document.createElement('div');
+        SummaryRow.className = 'ReviewSummaryGrid';
+        for (let Index = Zero; Index < SummaryKeys.length; Index += One) {
+            const Key = SummaryKeys[Index];
+            const Total = (Report.WhiteCounts[Key] || Zero) + (Report.BlackCounts[Key] || Zero);
+            if (Total <= Zero) {
+                continue;
+            }
+            const Meta = ReviewClassMeta[Key];
+            const Chip = document.createElement('span');
+            Chip.className = 'ReviewSummaryChip';
+            const Dot = document.createElement('span');
+            Dot.className = `MoveClassBadge ReviewClass_${Key}`;
+            Dot.textContent = Meta.Symbol;
+            const Text = document.createElement('span');
+            Text.textContent = `${Meta.Short}: ${Total}`;
+            Chip.appendChild(Dot);
+            Chip.appendChild(Text);
+            SummaryRow.appendChild(Chip);
+        }
+        if (SummaryRow.children.length > Zero) {
+            Panel.appendChild(SummaryRow);
+        }
+        this.GameReviewBox.appendChild(Panel);
+        this.RefreshIcons();
+    }
+
+    // Builds an individual accuracy readout card for White or Black.
+    BuildAccuracyCard(SideLabel, PercentText) {
+        // Creates the card container with side title and bold accuracy percentage.
+        const Card = document.createElement('div');
+        Card.className = 'ReviewAccuracyCard';
+        const Side = document.createElement('span');
+        Side.className = 'ReviewAccuracySide';
+        Side.textContent = SideLabel;
+        const Value = document.createElement('span');
+        Value.className = 'ReviewAccuracyValue';
+        Value.textContent = PercentText;
+        Card.appendChild(Side);
+        Card.appendChild(Value);
+        return Card;
     }
 }
 

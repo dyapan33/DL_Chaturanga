@@ -11,9 +11,10 @@ class MoveListView {
     }
 
     // Updates the displayed move list and history navigation controls.
-    Render(History, ViewedFrameIndex, LatestFrameIndex) {
+    Render(History, ViewedFrameIndex, LatestFrameIndex, MoveReviews) {
         // Clears the container and builds the panel header with a Lucide history icon.
         this.Root.innerHTML = '';
+        this.MoveReviews = MoveReviews || null;
         const Panel = document.createElement('div');
         Panel.className = 'Panel';
         const Title = document.createElement('h3');
@@ -157,10 +158,20 @@ class MoveListView {
 
     // Creates a single clickable move token span for a specific frame index.
     BuildMoveToken(MoveText, FrameIndex, ViewedFrameIndex) {
-        // Styles the token and highlights it if its frame is currently being viewed.
+        // Styles the token, attaches any review classification badge, and binds click.
         const Span = document.createElement('span');
         Span.className = FrameIndex === ViewedFrameIndex ? 'MoveToken ActiveMoveToken' : 'MoveToken';
-        Span.textContent = MoveText;
+        const TextNode = document.createElement('span');
+        TextNode.textContent = MoveText;
+        Span.appendChild(TextNode);
+        const ReviewEntry = this.MoveReviews ? this.MoveReviews[FrameIndex] : null;
+        if (ReviewEntry && ReviewEntry.Classification) {
+            const Badge = document.createElement('span');
+            Badge.className = `MoveClassBadge ReviewClass_${ReviewEntry.Classification.Key}`;
+            Badge.textContent = ReviewEntry.Classification.Symbol;
+            Badge.title = `${ReviewEntry.Classification.Label} (${ReviewEntry.EvalLabel})`;
+            Span.appendChild(Badge);
+        }
         Span.addEventListener('click', () => {
             if (this.OnSelectFrame) {
                 this.OnSelectFrame(FrameIndex);

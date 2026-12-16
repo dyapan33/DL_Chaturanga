@@ -87,7 +87,14 @@
 
         <main id="WorkspaceLayout" class="Layout PreGameLayout">
             <section id="BoardColumn" class="BoardColumn Hidden">
-                <div id="BoardPanel"></div>
+                <div class="BoardWithEvalRow">
+                    <div id="EvalBar" class="EvalBar Hidden" aria-label="Position evaluation">
+                        <div id="EvalBarFill" class="EvalBarFill"></div>
+                        <span id="EvalBarTopLabel" class="EvalBarLabel EvalBarTopLabel"></span>
+                        <span id="EvalBarBottomLabel" class="EvalBarLabel EvalBarBottomLabel">0.0</span>
+                    </div>
+                    <div id="BoardPanel"></div>
+                </div>
                 <div id="PromotionPanel" class="Hidden"></div>
                 <div id="DrawOfferPanel" class="Hidden"></div>
             </section>
@@ -95,6 +102,7 @@
             <aside id="SideColumn" class="SideColumn">
                 <div id="BotSelector"></div>
                 <div id="PuzzlePanel" class="Hidden"></div>
+                <div id="GameReviewPanel" class="Hidden"></div>
                 <div id="SandboxPanel" class="Hidden"></div>
                 <div id="MoveList" class="Hidden"></div>
 
@@ -116,12 +124,17 @@
                 </div>
                 
                 <div id="PostGameControls" class="Controls Hidden">
+                    <button id="ReviewGameButton" class="PrimaryButton Hidden" type="button">
+                        <i data-lucide="sparkles"></i>
+                        <span>Game Review</span>
+                    </button>
+
                     <button id="RematchButton" class="SecondaryButton Hidden" type="button">
                         <i data-lucide="repeat"></i>
                         <span>Rematch</span>
                     </button>
 
-                    <button id="NewGameButton" class="PrimaryButton" type="button">
+                    <button id="NewGameButton" class="SecondaryButton" type="button">
                         <i data-lucide="refresh-cw"></i>
                         <span>New Game</span>
                     </button>
@@ -141,6 +154,7 @@
     <script src="JS/Puzzles.js"></script>
     <script src="JS/Openings.js"></script>
     <script src="JS/GameStore.js"></script>
+    <script src="JS/GameReview.js"></script>
     <script src="JS/Board.js"></script>
     <script src="JS/BotSelector.js"></script>
     <script src="JS/MoveList.js"></script>

@@ -30,6 +30,8 @@ const StockfishBaseTimeMs = 250;
 const StockfishMaxTimeMs = 1550;
 const TailoredAnalysisDepth = 9;
 const TailoredAnalysisTimeMs = 190;
+const ReviewAnalysisDepth = 13;
+const ReviewAnalysisTimeMs = 350;
 const TailoredMateCpValue = 9500;
 const TailoredFallbackDepth = Three;
 
@@ -53,6 +55,7 @@ class ChessBot {
         this.PendingCallback = null;
         this.PendingTimeoutId = null;
         this.LastSearchScoreCp = Zero;
+        this.LastSearchMatePlies = null;
         this.LastSearchPv = [];
         this.InitStockfishWorker();
     }
@@ -105,6 +108,7 @@ class ChessBot {
             const Analysis = {
                 BestMove: BestMove,
                 ScoreCp: this.LastSearchScoreCp,
+                MatePlies: this.LastSearchMatePlies,
                 PvMoves: this.LastSearchPv.slice()
             };
             this.ClearPendingSearch();
@@ -121,8 +125,10 @@ class ChessBot {
         const MateMatch = Line.match(/score mate (-?\d+)/);
         if (CpMatch) {
             this.LastSearchScoreCp = Number(CpMatch[One]) || Zero;
+            this.LastSearchMatePlies = null;
         } else if (MateMatch) {
             const MatePlies = Number(MateMatch[One]) || One;
+            this.LastSearchMatePlies = MatePlies;
             this.LastSearchScoreCp = MatePlies > Zero ? TailoredMateCpValue : -TailoredMateCpValue;
         }
         const PvIndex = Line.indexOf(' pv ');
@@ -133,8 +139,10 @@ class ChessBot {
     }
 
     // Evaluates a FEN position via Stockfish (or local fallback) and returns BestMove, ScoreCp, and PvMoves.
-    AnalyzePositionAsync(FenString, OnResult) {
+    AnalyzePositionAsync(FenString, OnResult, CustomDepth, CustomTimeMs) {
         // Prepares a scratch game to validate moves and support offline fallback.
+        const TargetDepth = CustomDepth || TailoredAnalysisDepth;
+        const TargetTimeMs = CustomTimeMs || TailoredAnalysisTimeMs;
         const Scratch = new ChessGame();
         Scratch.Initialize();
         Scratch.Start(DefaultBotElo, '', One, 'w', false, true);
@@ -156,6 +164,7 @@ class ChessBot {
             OnResult({
                 BestMove: FallbackMove || LegalMoves[Zero],
                 ScoreCp: SideEval,
+                MatePlies: null,
                 PvMoves: FallbackMove ? [FallbackMove] : [LegalMoves[Zero]]
             });
             return;
@@ -164,12 +173,14 @@ class ChessBot {
         // Sends full-strength Stockfish analysis commands for the requested FEN position.
         this.ClearPendingSearch();
         this.LastSearchScoreCp = Zero;
+        this.LastSearchMatePlies = null;
         this.LastSearchPv = [];
         this.PendingCallback = (BestMove, Analysis) => {
             if (BestMove && LegalMoves.includes(BestMove)) {
                 OnResult({
                     BestMove: BestMove,
                     ScoreCp: Analysis ? Analysis.ScoreCp : Zero,
+                    MatePlies: Analysis ? Analysis.MatePlies : null,
                     PvMoves: (Analysis && Analysis.PvMoves.length > Zero) ? Analysis.PvMoves : [BestMove]
                 });
                 return;
@@ -178,6 +189,7 @@ class ChessBot {
             OnResult({
                 BestMove: FallbackMove || LegalMoves[Zero],
                 ScoreCp: Zero,
+                MatePlies: null,
                 PvMoves: FallbackMove ? [FallbackMove] : [LegalMoves[Zero]]
             });
         };
@@ -192,7 +204,7 @@ class ChessBot {
             this.EngineWorker.postMessage('stop');
             this.EngineWorker.postMessage(`setoption name Skill Level value ${MaxStockfishSkill}`);
             this.EngineWorker.postMessage(`position fen ${FenString}`);
-            this.EngineWorker.postMessage(`go depth ${TailoredAnalysisDepth} movetime ${TailoredAnalysisTimeMs}`);
+            this.EngineWorker.postMessage(`go depth ${TargetDepth} movetime ${TargetTimeMs}`);
         } catch (Error) {
             this.ClearPendingSearch();
             const FallbackMove = this.ChooseMove(Scratch, BotLastElo, ForWhite);

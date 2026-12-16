@@ -108,9 +108,7 @@
     --ArrowStrokeWidth: 9px;
     --DraggingOpacity: 0.45;
     --DisabledOpacity: 0.45;
-    --FallDuration: 850ms;
-    --FallWobbleAngle: -15deg;
-    --FallMidAngle: 55deg;
+    --KingPivotY: 85%;
     --FallFinalAngle: 90deg;
     --ModalBackdropBg: rgba(11, 15, 23, 0.65);
     --ModalBlurRadius: 7px;
@@ -166,6 +164,23 @@
     --SparkTravelY: -55px;
     --LandLiftY: -5px;
     --DefeatSaturation: 0.75;
+    --EvalBarWidth: 27px;
+    --EvalBarRadius: 5px;
+    --EvalBarDarkBg: rgb(35, 39, 45);
+    --EvalBarLightBg: rgb(241, 245, 249);
+    --ReviewArrowColor: rgba(45, 195, 115, 0.85);
+    --ClassBrilliantColor: rgb(35, 195, 185);
+    --ClassGreatColor: rgb(75, 155, 245);
+    --ClassBestColor: rgb(115, 195, 75);
+    --ClassGoodColor: rgb(135, 185, 115);
+    --ClassBookColor: rgb(185, 155, 105);
+    --ClassInaccuracyColor: rgb(235, 195, 65);
+    --ClassMistakeColor: rgb(235, 135, 55);
+    --ClassMissColor: rgb(235, 95, 85);
+    --ClassBlunderColor: rgb(215, 55, 65);
+    --ReviewProgressHeight: 7px;
+    --ReviewAccuracyFontSize: 21px;
+    --CoachLineHeight: 1.45;
 }
 
 * {
@@ -317,24 +332,6 @@ body.MoodDraw {
 
     100% {
         box-shadow: inset var(--Zero) var(--Zero) var(--ShadowBlur) var(--CheckPulseColor);
-    }
-}
-
-@keyframes KingFall {
-    0% {
-        transform: rotate(var(--Zero));
-    }
-
-    30% {
-        transform: rotate(var(--FallWobbleAngle));
-    }
-
-    70% {
-        transform: rotate(var(--FallMidAngle));
-    }
-
-    100% {
-        transform: rotate(var(--FallFinalAngle));
     }
 }
 
