@@ -23,6 +23,8 @@ const ShiftThirteen = 13;
 const HexRadix = Eight + Eight;
 const HexPadThreshold = Eight + Eight;
 const JoinRetryIntervalMs = 1500;
+const HeartbeatIntervalMs = 5000;
+const HeartbeatTimeoutMs = 17500;
 const RelayHttpPrefix = 'https://ntfy.sh/ValexChessRoom_';
 const RelayWsPrefix = 'wss://ntfy.sh/ValexChessRoom_';
 const IceServerList = [
@@ -65,6 +67,7 @@ class MultiplayerManager {
         this.LocalName = '';
         this.HostTimeSeconds = Zero;
         this.HostIncrementSeconds = Zero;
+        this.HostInitialFen = '';
         this.Broadcast = null;
         this.PeerInstance = null;
         this.PeerConnection = null;
@@ -72,6 +75,9 @@ class MultiplayerManager {
         this.RelaySocket = null;
         this.RelayStream = null;
         this.JoinRetryTimerId = null;
+        this.HeartbeatTimerId = null;
+        this.LastPeerSeenMs = Zero;
+        this.PeerDisconnectNotified = false;
         this.StorageListener = null;
     }
 
@@ -304,7 +310,7 @@ class MultiplayerManager {
     }
 
     // Creates and hosts a new multiplayer room with the host playing HostColor.
-    CreateRoom(HostColor, HostName, TimeSeconds, IncrementSeconds, PresetRoomCode) {
+    CreateRoom(HostColor, HostName, TimeSeconds, IncrementSeconds, PresetRoomCode, InitialFen) {
         // Cleans up any previous session and initializes a new room code and blinded ID.
         this.Disconnect();
         const CleanedPreset = this.ExtractRoomCode(PresetRoomCode);
@@ -317,6 +323,7 @@ class MultiplayerManager {
         this.LocalName = this.SanitizePlayerName(HostName);
         this.HostTimeSeconds = Number(TimeSeconds) || Zero;
         this.HostIncrementSeconds = Number(IncrementSeconds) || Zero;
+        this.HostInitialFen = typeof InitialFen === 'string' ? InitialFen.trim() : '';
 
         // Opens local transport, cross-device HTTPS/WSS relay, and WebRTC host peer.
         this.OpenLocalTransport(this.BlindedRoomId);
@@ -391,6 +398,49 @@ class MultiplayerManager {
             }
             this.SendJoinRequestPacket();
         }, JoinRetryIntervalMs);
+    }
+
+    // Starts a periodic heartbeat to detect if the remote opponent closes their tab.
+    StartHeartbeatLoop() {
+        // Pings the opponent every HeartbeatIntervalMs and flags disconnect on timeout.
+        this.StopHeartbeatLoop();
+        this.LastPeerSeenMs = Date.now();
+        this.PeerDisconnectNotified = false;
+        if (typeof setInterval !== 'function') {
+            return;
+        }
+        this.HeartbeatTimerId = setInterval(() => {
+            if (!this.MatchStarted || !this.RoomCode) {
+                this.StopHeartbeatLoop();
+                return;
+            }
+            this.SendPayload({ Type: 'Ping' });
+            if (!this.PeerDisconnectNotified && (Date.now() - this.LastPeerSeenMs) > HeartbeatTimeoutMs) {
+                this.PeerDisconnectNotified = true;
+                if (this.OnEventCallback) {
+                    this.OnEventCallback({ Type: 'OpponentDisconnected' });
+                }
+            }
+        }, HeartbeatIntervalMs);
+    }
+
+    // Stops the active multiplayer heartbeat loop.
+    StopHeartbeatLoop() {
+        // Clears HeartbeatTimerId if scheduled.
+        if (this.HeartbeatTimerId !== null) {
+            if (typeof clearInterval === 'function') {
+                clearInterval(this.HeartbeatTimerId);
+            }
+            this.HeartbeatTimerId = null;
+        }
+    }
+
+    // Sends a best-effort PeerLeave notice when the local player closes or leaves.
+    NotifyPeerLeaving() {
+        // Broadcasts PeerLeave so the opponent sees an immediate disconnect notice.
+        if (this.MatchStarted && this.RoomCode) {
+            this.SendPayload({ Type: 'PeerLeave' });
+        }
     }
 
     // Stops the guest JoinRequest retry timer once the match starts or disconnects.
@@ -663,16 +713,19 @@ class MultiplayerManager {
                 HostName: this.LocalName || 'Opponent',
                 GuestName: OpponentName,
                 TimeSeconds: this.HostTimeSeconds,
-                IncrementSeconds: this.HostIncrementSeconds
+                IncrementSeconds: this.HostIncrementSeconds,
+                InitialFen: this.HostInitialFen
             });
             if (!this.MatchStarted && this.OnEventCallback) {
                 this.MatchStarted = true;
+                this.StartHeartbeatLoop();
                 this.OnEventCallback({
                     Type: 'OpponentJoined',
                     Color: this.HostColor,
                     OpponentName: OpponentName,
                     TimeSeconds: this.HostTimeSeconds,
-                    IncrementSeconds: this.HostIncrementSeconds
+                    IncrementSeconds: this.HostIncrementSeconds,
+                    InitialFen: this.HostInitialFen
                 });
             }
             return;
@@ -686,6 +739,7 @@ class MultiplayerManager {
             }
             this.AuthorizedPeerId = Payload.SenderId;
             this.MatchStarted = true;
+            this.StartHeartbeatLoop();
             this.AssignedColor = Payload.GuestColor === 'w' ? 'w' : 'b';
             const OpponentName = this.SanitizePlayerName(Payload.HostName) || 'Opponent';
             if (this.OnEventCallback) {
@@ -694,7 +748,8 @@ class MultiplayerManager {
                     Color: this.AssignedColor,
                     OpponentName: OpponentName,
                     TimeSeconds: Number(Payload.TimeSeconds) || Zero,
-                    IncrementSeconds: Number(Payload.IncrementSeconds) || Zero
+                    IncrementSeconds: Number(Payload.IncrementSeconds) || Zero,
+                    InitialFen: typeof Payload.InitialFen === 'string' ? Payload.InitialFen : ''
                 });
             }
             return;
@@ -704,6 +759,18 @@ class MultiplayerManager {
         if (!this.MatchStarted || this.AuthorizedPeerId === '' || Payload.SenderId !== this.AuthorizedPeerId) {
             return;
         }
+        this.LastPeerSeenMs = Date.now();
+        this.PeerDisconnectNotified = false;
+        if (Payload.Type === 'Ping') {
+            return;
+        }
+        if (Payload.Type === 'PeerLeave') {
+            this.PeerDisconnectNotified = true;
+            if (this.OnEventCallback) {
+                this.OnEventCallback({ Type: 'OpponentDisconnected' });
+            }
+            return;
+        }
         if (this.OnEventCallback) {
             this.OnEventCallback(Payload);
         }
@@ -711,8 +778,9 @@ class MultiplayerManager {
 
     // Closes all active channels, listeners, relays, and peer connections and scrubs storage.
     Disconnect() {
-        // Stops retry timers, closes BroadcastChannel, WebSocket, EventSource, and PeerJS.
+        // Stops retry and heartbeat timers, closes channels, relays, and PeerJS.
         this.StopJoinRetryLoop();
+        this.StopHeartbeatLoop();
         if (typeof localStorage !== 'undefined' && this.BlindedRoomId !== '' && typeof localStorage.removeItem === 'function') {
             try {
                 localStorage.removeItem(StorageKeyPrefix + this.BlindedRoomId);

@@ -5,6 +5,7 @@ class StatusView {
         this.Root = document.getElementById(MountId);
         this.Message = '';
         this.RoomCode = '';
+        this.OpeningName = '';
         this.Render({
             Turn: 'w',
             PlayerColor: 'w',
@@ -21,6 +22,12 @@ class StatusView {
     SetRoomCode(RoomCode) {
         // Stores the room code string.
         this.RoomCode = RoomCode || '';
+    }
+
+    // Sets the live detected ECO opening name to display in the status panel.
+    SetOpeningName(OpeningName) {
+        // Stores the detected opening label string.
+        this.OpeningName = OpeningName || '';
     }
 
     // Renders the status panel for the given game state.
@@ -68,6 +75,12 @@ class StatusView {
             Detail.textContent = this.Message;
         }
         Panel.appendChild(Detail);
+        if (this.OpeningName !== '') {
+            const OpeningLine = document.createElement('div');
+            OpeningLine.className = 'Line OpeningLine';
+            OpeningLine.textContent = `Opening: ${this.OpeningName}`;
+            Panel.appendChild(OpeningLine);
+        }
         this.Root.appendChild(Panel);
     }
 

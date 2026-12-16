@@ -85,6 +85,12 @@ class Controller {
         this.InTailoredPuzzleMode = false;
         this.TailoredPuzzleList = [];
         this.TailoredScanning = false;
+        this.InPuzzleRushMode = false;
+        this.PuzzleRushScore = Zero;
+        this.PuzzleRushStrikes = Zero;
+        this.PuzzleRushSecondsLeft = Zero;
+        this.PuzzleRushTimerId = null;
+        this.PuzzleRushFinished = false;
         this.PuzzleReplyTimerId = null;
         this.GameFilterIndex = Zero;
         this.ViewedFrameIndex = Zero;
@@ -98,6 +104,8 @@ class Controller {
         this.Feedback.Initialize();
         this.Puzzles = new PuzzleManager();
         this.Puzzles.Initialize();
+        this.Openings = new OpeningDetector();
+        this.Openings.Initialize();
         this.Store = new GameStorageManager();
         this.Store.Initialize();
         this.Network = new MultiplayerManager();
@@ -116,21 +124,22 @@ class Controller {
             'MoveList',
             (FrameIndex) => this.SelectHistoryFrame(FrameIndex),
             () => this.CopyPgnToClipboard(),
-            () => this.CopyFenToClipboard()
+            () => this.CopyFenToClipboard(),
+            () => this.CopyFenLinkToClipboard()
         );
         this.Status = new StatusView();
         this.Status.Initialize('StatusPanel');
         this.Selector = new BotSelectorView();
         this.Selector.Initialize(
             'BotSelector',
-            (Elo, OddsPieces, OddsTimes, PlayerColor, TimeSeconds, IncrementSeconds) => {
-                this.StartBotGame(Elo, OddsPieces, OddsTimes, PlayerColor, TimeSeconds, IncrementSeconds);
+            (Elo, OddsPieces, OddsTimes, PlayerColor, TimeSeconds, IncrementSeconds, IsChess960) => {
+                this.StartBotGame(Elo, OddsPieces, OddsTimes, PlayerColor, TimeSeconds, IncrementSeconds, IsChess960);
             },
-            (HostColor, HostName, TimeSeconds, IncrementSeconds) => {
-                this.CreateMultiplayerGame(HostColor, HostName, TimeSeconds, IncrementSeconds);
+            (HostColor, HostName, TimeSeconds, IncrementSeconds, IsChess960) => {
+                this.CreateMultiplayerGame(HostColor, HostName, TimeSeconds, IncrementSeconds, IsChess960);
             },
             (CodeOrLink, GuestName) => this.JoinMultiplayerGame(CodeOrLink, GuestName),
-            (PlayerColor) => this.StartSandboxGame(PlayerColor),
+            (PlayerColor, IsChess960) => this.StartSandboxGame(PlayerColor, IsChess960),
             (PreferredColor, PlayerName, TimeSeconds, IncrementSeconds) => {
                 this.JoinPublicLobbyQueue(PreferredColor, PlayerName, TimeSeconds, IncrementSeconds);
             },
@@ -151,6 +160,7 @@ class Controller {
         this.SidebarDailyPuzzleButton = document.getElementById('SidebarDailyPuzzleButton');
         this.SidebarRandomPuzzleButton = document.getElementById('SidebarRandomPuzzleButton');
         this.SidebarTailoredPuzzleButton = document.getElementById('SidebarTailoredPuzzleButton');
+        this.SidebarPuzzleRushButton = document.getElementById('SidebarPuzzleRushButton');
         this.SavedGamesListBox = document.getElementById('SavedGamesList');
         this.SidebarLogo = document.getElementById('SidebarLogo');
         this.BotSelectorBox = document.getElementById('BotSelector');
@@ -235,6 +245,24 @@ class Controller {
                 this.StartTailoredPuzzleSession(false);
             });
         }
+        if (this.SidebarPuzzleRushButton) {
+            this.SidebarPuzzleRushButton.addEventListener('click', () => {
+                if (this.IsInActiveGame()) {
+                    return;
+                }
+                this.CloseMobileSidebar();
+                this.StartPuzzleRushSession();
+            });
+        }
+        if (typeof window !== 'undefined' && window.addEventListener) {
+            window.addEventListener('beforeunload', (Event) => {
+                this.Network.NotifyPeerLeaving();
+                if (this.IsInActiveGame()) {
+                    Event.preventDefault();
+                    Event.returnValue = '';
+                }
+            });
+        }
         if (this.RematchButton) {
             this.RematchButton.addEventListener('click', () => this.HandleRematchClick());
         }
@@ -258,14 +286,33 @@ class Controller {
         }
     }
 
-    // Enters the initial pre-game screen and checks for a ?Room= invite link in the URL.
+    // Enters the initial pre-game screen and checks for ?Room= or ?Fen= links in the URL.
     Start() {
-        // Reads any ?Room= invite code, scrubs it from the address bar, and prompts for name.
+        // Reads any ?Room= invite code or ?Fen= shared position before scrubbing the URL.
         const UrlRoomCode = this.Network.GetRoomFromUrl();
+        const UrlFen = this.GetFenFromUrl();
         this.ClearRoomQueryFromUrl();
         this.ShowPreGameSetup();
         if (UrlRoomCode !== '') {
             this.Selector.PrefillJoinCode(UrlRoomCode);
+            return;
+        }
+        if (UrlFen !== '') {
+            this.StartSandboxGame('w', false, UrlFen);
+        }
+    }
+
+    // Reads an optional ?Fen= query parameter from the browser URL for shared positions.
+    GetFenFromUrl() {
+        // Parses URLSearchParams safely when available in the browser environment.
+        if (typeof window === 'undefined' || !window.location || !window.location.search || typeof URLSearchParams !== 'function') {
+            return '';
+        }
+        try {
+            const Params = new URLSearchParams(window.location.search);
+            return String(Params.get('Fen') || Params.get('fen') || '').trim();
+        } catch (Error) {
+            return '';
         }
     }
 
@@ -276,6 +323,7 @@ class Controller {
         this.ClearPublicGuestTimer();
         this.ClearPremove();
         this.ClearPuzzleTimer();
+        this.StopPuzzleRushClock();
         this.StopClockTimer();
         this.ResetRequestLimits();
         this.Lobby.LeaveQueue();
@@ -283,10 +331,13 @@ class Controller {
         this.InPuzzleMode = false;
         this.InTailoredPuzzleMode = false;
         this.TailoredScanning = false;
+        this.InPuzzleRushMode = false;
+        this.PuzzleRushFinished = false;
         this.ActivePuzzle = null;
         this.UpdateSidebarNavActive('');
         this.Board.SetHintSquare(null);
         this.Status.SetRoomCode('');
+        this.Status.SetOpeningName('');
         this.Status.SetMessage('');
         this.OpponentName = '';
         this.TimeControlSeconds = Zero;
@@ -345,8 +396,8 @@ class Controller {
         this.RefreshIcons();
     }
 
-    // Starts a game against the AI bot with the selected side color, settings, and clock.
-    StartBotGame(Elo, OddsPieces, OddsTimes, PlayerColor, TimeSeconds, IncrementSeconds) {
+    // Starts a game against the AI bot with the selected side color, settings, clock, and variant.
+    StartBotGame(Elo, OddsPieces, OddsTimes, PlayerColor, TimeSeconds, IncrementSeconds, IsChess960) {
         // Disconnects any multiplayer session and configures the board orientation and clock.
         this.ClearPublicGuestTimer();
         this.Lobby.LeaveQueue();
@@ -354,9 +405,10 @@ class Controller {
         const ChosenColor = PlayerColor || 'w';
         const BotName = GetBotName(Elo);
         this.ConfigureMatchClock(TimeSeconds, IncrementSeconds);
-        this.ActivateMatchSession(Elo, OddsPieces, OddsTimes, ChosenColor, false, false);
+        this.ActivateMatchSession(Elo, OddsPieces, OddsTimes, ChosenColor, false, false, Boolean(IsChess960), '');
         this.Status.SetRoomCode('');
-        this.Status.SetMessage(`Playing as ${ChosenColor === 'w' ? 'White' : 'Black'} vs ${BotName} (${Elo} Elo).`);
+        const VariantTag = IsChess960 ? ' [Chess960]' : '';
+        this.Status.SetMessage(`Playing as ${ChosenColor === 'w' ? 'White' : 'Black'} vs ${BotName} (${Elo} Elo)${VariantTag}.`);
         this.ApplyState(this.Game.GetState());
 
         // Schedules the bot's opening move if the human chose to play as Black.
@@ -366,7 +418,7 @@ class Controller {
     }
 
     // Starts Sandbox mode where the user controls both sides and can add or remove pieces.
-    StartSandboxGame(PlayerColor) {
+    StartSandboxGame(PlayerColor, IsChess960, PresetFen) {
         // Disconnects multiplayer, initializes Sandbox state, and shows the piece editor.
         this.ClearPublicGuestTimer();
         this.Lobby.LeaveQueue();
@@ -375,14 +427,14 @@ class Controller {
         this.SandboxTool = 'move';
         this.SandboxPiece = '';
         this.ConfigureMatchClock(Zero, Zero);
-        this.ActivateMatchSession(DefaultBotElo, '', One, ChosenColor, false, true);
+        this.ActivateMatchSession(DefaultBotElo, '', One, ChosenColor, false, true, Boolean(IsChess960), PresetFen || '');
         this.Status.SetRoomCode('');
-        this.Status.SetMessage('Control both sides, or select a tool to add or remove pieces.');
+        this.Status.SetMessage(PresetFen ? 'Loaded shared position in Sandbox.' : 'Control both sides, or select a tool to add or remove pieces.');
         this.ApplyState(this.Game.GetState());
     }
 
     // Creates a multiplayer room and displays its code and shareable link.
-    CreateMultiplayerGame(HostColor, HostName, TimeSeconds, IncrementSeconds) {
+    CreateMultiplayerGame(HostColor, HostName, TimeSeconds, IncrementSeconds, IsChess960) {
         // Validates that the host entered a name before creating the room.
         const CleanName = String(HostName || '').trim();
         if (CleanName === '') {
@@ -391,7 +443,14 @@ class Controller {
         }
         this.ClearPublicGuestTimer();
         this.Lobby.LeaveQueue();
-        const RoomInfo = this.Network.CreateRoom(HostColor || 'w', CleanName, TimeSeconds, IncrementSeconds);
+        let InitialFen = '';
+        if (IsChess960) {
+            const Scratch = new ChessGame();
+            Scratch.Initialize();
+            Scratch.Start(DefaultBotElo, '', One, 'w', false, true, true, '');
+            InitialFen = Scratch.GenerateFen();
+        }
+        const RoomInfo = this.Network.CreateRoom(HostColor || 'w', CleanName, TimeSeconds, IncrementSeconds, '', InitialFen);
         this.Selector.SetCreatedRoom(RoomInfo);
     }
 
@@ -483,19 +542,23 @@ class Controller {
     }
 
     // Transitions the UI from the setup screen into an active match session.
-    ActivateMatchSession(Elo, OddsPieces, OddsTimes, PlayerColor, IsMultiplayer, IsSandbox) {
+    ActivateMatchSession(Elo, OddsPieces, OddsTimes, PlayerColor, IsMultiplayer, IsSandbox, IsChess960, PresetFen) {
         // Resets timers, flips the board if playing Black, and reveals match panels.
         this.ClearBotTimer();
         this.ClearPremove();
         this.ClearPuzzleTimer();
+        this.StopPuzzleRushClock();
         this.ResetRequestLimits();
         this.Selector.ResetMultiplayerState();
         this.InPuzzleMode = false;
         this.InTailoredPuzzleMode = false;
         this.TailoredScanning = false;
+        this.InPuzzleRushMode = false;
+        this.PuzzleRushFinished = false;
         this.ActivePuzzle = null;
         this.UpdateSidebarNavActive('');
         this.Board.SetHintSquare(null);
+        this.Status.SetOpeningName('');
         if (this.PuzzleBox) {
             this.PuzzleBox.classList.add('Hidden');
             this.PuzzleBox.innerHTML = '';
@@ -531,7 +594,7 @@ class Controller {
         this.MoveListBox.classList.remove('Hidden');
         this.GameControlsBox.classList.remove('Hidden');
         this.PostGameControlsBox.classList.add('Hidden');
-        this.Game.Start(Elo, OddsPieces, OddsTimes, PlayerColor, IsMultiplayer, IsSandbox);
+        this.Game.Start(Elo, OddsPieces, OddsTimes, PlayerColor, IsMultiplayer, IsSandbox, Boolean(IsChess960), PresetFen || '');
         this.State = this.Game.GetState();
         this.UpdateSidebarLockState();
         this.RenderSavedGamesSidebar();
@@ -724,7 +787,102 @@ class Controller {
         FenRow.appendChild(FenInput);
         FenRow.appendChild(LoadFenBtn);
         Panel.appendChild(FenRow);
+
+        // Appends a PGN import row so players can load full games into move-by-move review.
+        const PgnRow = document.createElement('div');
+        PgnRow.className = 'InlineInputRow ExportBarRow';
+        const PgnInput = document.createElement('input');
+        PgnInput.type = 'text';
+        PgnInput.className = 'TextInput';
+        PgnInput.placeholder = 'Paste PGN to import...';
+        const ImportPgnBtn = document.createElement('button');
+        ImportPgnBtn.type = 'button';
+        ImportPgnBtn.className = 'HistoryButton';
+        ImportPgnBtn.textContent = 'Import PGN';
+        ImportPgnBtn.addEventListener('click', () => {
+            this.ImportPgnGame(PgnInput.value);
+        });
+        PgnRow.appendChild(PgnInput);
+        PgnRow.appendChild(ImportPgnBtn);
+        Panel.appendChild(PgnRow);
         this.SandboxBox.appendChild(Panel);
+    }
+
+    // Parses a pasted PGN string, archives it to localStorage, and opens it for review.
+    ImportPgnGame(PgnText) {
+        // Extracts SAN tokens via PuzzleManager and replays them on a scratch ChessGame.
+        const Tokens = this.Puzzles.ExtractSanTokensFromPgn(PgnText);
+        if (Tokens.length === Zero) {
+            this.Status.SetMessage('Could not parse any moves from that PGN.');
+            this.Status.Render(this.State);
+            return;
+        }
+        const Scratch = new ChessGame();
+        Scratch.Initialize();
+        Scratch.Start(DefaultBotElo, '', One, 'w', false, true);
+        let AppliedCount = Zero;
+        for (let Index = Zero; Index < Tokens.length; Index += One) {
+            const Uci = this.Puzzles.ResolveSanToUci(Scratch, Tokens[Index]);
+            if (!Uci) {
+                break;
+            }
+            Scratch.PlayerMove(Uci);
+            AppliedCount += One;
+        }
+        if (AppliedCount === Zero) {
+            this.Status.SetMessage('No legal moves found in the pasted PGN.');
+            this.Status.Render(this.State);
+            return;
+        }
+        const FinalState = Scratch.GetState();
+        const Opening = this.Openings.DetectOpening(FinalState.SanHistory);
+        const GameId = this.Store.CreateGameId();
+        const Record = {
+            Id: GameId,
+            CreatedAt: Date.now(),
+            UpdatedAt: Date.now(),
+            Mode: 'imported',
+            OpponentLabel: Opening || 'Imported PGN',
+            OpeningName: Opening,
+            PlayerColor: 'w',
+            BotElo: DefaultBotElo,
+            IsMultiplayer: false,
+            IsSandbox: false,
+            GameOver: Boolean(FinalState.GameOver),
+            Result: FinalState.Result || 'Imported Game',
+            Turn: FinalState.Turn,
+            InCheck: Boolean(FinalState.InCheck),
+            LastSpecialText: FinalState.LastSpecialText || '',
+            Fen: FinalState.Fen,
+            SanHistory: FinalState.SanHistory.slice(),
+            History: FinalState.History.slice(),
+            Frames: FinalState.Frames.map((Frame) => ({
+                Fen: Frame.Fen,
+                LastMove: Frame.LastMove || null,
+                CheckedKingSquare: Frame.CheckedKingSquare || null,
+                CheckmatedKingSquare: Frame.CheckmatedKingSquare || null
+            }))
+        };
+        this.Store.SaveGame(Record);
+        this.OpenSavedGame(GameId);
+    }
+
+    // Copies a shareable ?Fen= URL for the currently displayed board position.
+    CopyFenLinkToClipboard() {
+        // Builds a full page URL with the encoded FEN query parameter and copies it.
+        const SourceState = this.ReviewingGame || this.State;
+        if (!SourceState) {
+            return;
+        }
+        const ActiveFrame = SourceState.Frames && SourceState.Frames[this.ViewedFrameIndex];
+        const FenText = ActiveFrame ? ActiveFrame.Fen : SourceState.Fen;
+        const BaseUrl = (window.location && window.location.href)
+            ? window.location.href.split('?')[Zero].split('#')[Zero]
+            : '';
+        const ShareUrl = `${BaseUrl}?Fen=${encodeURIComponent(FenText)}`;
+        this.Selector.CopyTextToClipboard(ShareUrl, 'Position link copied!');
+        this.Status.SetMessage('Shareable position link copied to clipboard!');
+        this.Status.Render(SourceState);
     }
 
     // Loads a custom FEN position into the game engine and updates the UI.
@@ -834,10 +992,20 @@ class Controller {
             const AssignedColor = Payload.Color || 'w';
             this.OpponentName = String(Payload.OpponentName || '').trim() || 'Opponent';
             this.ConfigureMatchClock(Payload.TimeSeconds, Payload.IncrementSeconds);
-            this.ActivateMatchSession(DefaultBotElo, '', One, AssignedColor, true, false);
+            const PresetFen = typeof Payload.InitialFen === 'string' ? Payload.InitialFen : '';
+            this.ActivateMatchSession(DefaultBotElo, '', One, AssignedColor, true, false, false, PresetFen);
             this.Status.SetRoomCode(this.Network.RoomCode);
             this.Status.SetMessage(`Multiplayer vs ${this.OpponentName} (${AssignedColor === 'w' ? 'White' : 'Black'}).`);
             this.ApplyState(this.Game.GetState());
+            return;
+        }
+
+        // Notifies the local player if the remote opponent closed their tab or timed out.
+        if (Payload.Type === 'OpponentDisconnected') {
+            if (this.GameStarted && this.State && this.State.IsMultiplayer && !this.State.GameOver) {
+                this.Status.SetMessage(`${this.OpponentName || 'Opponent'} disconnected.`);
+                this.Status.Render(this.State);
+            }
             return;
         }
 
@@ -1473,14 +1641,30 @@ class Controller {
         this.Feedback.PlayUiTap();
     }
 
-    // Steps backward or forward through moves using Left and Right keyboard arrows.
+    // Handles keyboard shortcuts: Left/Right arrows (step moves), F (flip board), H (puzzle hint).
     HandleReviewKeydown(Event) {
-        // Ignores keystrokes when focused inside a text input or when no game is displayed.
-        if (!Event || (Event.key !== 'ArrowLeft' && Event.key !== 'ArrowRight')) {
+        // Ignores keystrokes when focused inside a text input or select control.
+        if (!Event) {
             return;
         }
         const ActiveTag = document.activeElement ? document.activeElement.tagName : '';
         if (ActiveTag === 'INPUT' || ActiveTag === 'TEXTAREA' || ActiveTag === 'SELECT') {
+            return;
+        }
+        const KeyLower = String(Event.key || '').toLowerCase();
+        if (KeyLower === 'f' && (this.GameStarted || this.ReviewingGame)) {
+            Event.preventDefault();
+            this.Board.SetFlipped(!this.Board.Flipped);
+            this.Board.Render(this.Board.LegalMoves, this.Board.LastMove);
+            this.Feedback.PlayUiTap();
+            return;
+        }
+        if (KeyLower === 'h' && this.InPuzzleMode && !this.InPuzzleRushMode) {
+            Event.preventDefault();
+            this.ShowPuzzleHint();
+            return;
+        }
+        if (Event.key !== 'ArrowLeft' && Event.key !== 'ArrowRight') {
             return;
         }
         const SourceState = this.ReviewingGame || (this.GameStarted ? this.State : null);
@@ -1523,6 +1707,7 @@ class Controller {
             UpdatedAt: Date.now(),
             Mode: ModeName,
             OpponentLabel: OpponentLabel,
+            OpeningName: this.Openings.DetectOpening(State.SanHistory || []),
             PlayerColor: State.PlayerColor || 'w',
             BotElo: State.BotElo || DefaultBotElo,
             IsMultiplayer: Boolean(State.IsMultiplayer),
@@ -1553,7 +1738,8 @@ class Controller {
             { Key: 'home', Button: this.SidebarHomeButton },
             { Key: 'daily', Button: this.SidebarDailyPuzzleButton },
             { Key: 'random', Button: this.SidebarRandomPuzzleButton },
-            { Key: 'tailored', Button: this.SidebarTailoredPuzzleButton }
+            { Key: 'tailored', Button: this.SidebarTailoredPuzzleButton },
+            { Key: 'rush', Button: this.SidebarPuzzleRushButton }
         ];
         for (let Index = Zero; Index < Entries.length; Index += One) {
             const Entry = Entries[Index];
@@ -1691,6 +1877,7 @@ class Controller {
             this.SidebarDailyPuzzleButton,
             this.SidebarRandomPuzzleButton,
             this.SidebarTailoredPuzzleButton,
+            this.SidebarPuzzleRushButton,
             this.SidebarFilterButton
         ];
         for (let Index = Zero; Index < LockableButtons.length; Index += One) {
@@ -1756,6 +1943,7 @@ class Controller {
         const DisplayMoves = Record.SanHistory && Record.SanHistory.length > Zero ? Record.SanHistory : Record.History;
         this.Moves.Render(DisplayMoves || [], this.ViewedFrameIndex, LatestIndex);
         this.Status.SetRoomCode('');
+        this.Status.SetOpeningName(Record.OpeningName || this.Openings.DetectOpening(Record.SanHistory || []));
         this.Status.SetMessage(`Reviewing vs ${Record.OpponentLabel} — use arrows or move list.`);
         this.Status.Render(Record);
         this.UpdateEmotiveMood(null);
@@ -1845,7 +2033,8 @@ class Controller {
         const MoveCount = Record.History ? Math.ceil(Record.History.length / Two) : Zero;
         const DateText = this.Store.FormatTimestamp(Record.UpdatedAt || Record.CreatedAt);
         const Info = document.createElement('span');
-        Info.textContent = `${MoveCount}m · ${DateText}`;
+        const OpeningTag = Record.OpeningName ? ` · ${Record.OpeningName}` : '';
+        Info.textContent = `${MoveCount}m · ${DateText}${OpeningTag}`;
         MetaRow.appendChild(Pill);
         MetaRow.appendChild(Info);
         Card.appendChild(TopRow);
@@ -1905,6 +2094,10 @@ class Controller {
         const PremoveColor = this.CanUsePremove(NewState) ? NewState.PlayerColor : null;
         this.Board.SetPremoveState(this.QueuedPremove, PremoveColor);
         const DisplayMoves = NewState.SanHistory || NewState.History;
+        const DetectedOpening = (!this.InPuzzleMode && !this.Game.IsChess960)
+            ? this.Openings.DetectOpening(NewState.SanHistory || [])
+            : '';
+        this.Status.SetOpeningName(DetectedOpening);
         this.Board.ApplyState(NewState, AllowBoardMoves);
         this.Moves.Render(DisplayMoves, this.ViewedFrameIndex, LatestIndex);
         this.Status.Render(NewState);
@@ -2263,6 +2456,9 @@ class Controller {
         this.InPuzzleMode = true;
         this.InTailoredPuzzleMode = false;
         this.TailoredScanning = false;
+        this.InPuzzleRushMode = false;
+        this.PuzzleRushFinished = false;
+        this.StopPuzzleRushClock();
         this.GameStarted = true;
         this.ReviewingGame = null;
         this.Busy = false;
@@ -2319,6 +2515,9 @@ class Controller {
         this.InPuzzleMode = true;
         this.InTailoredPuzzleMode = true;
         this.TailoredScanning = true;
+        this.InPuzzleRushMode = false;
+        this.PuzzleRushFinished = false;
+        this.StopPuzzleRushClock();
         this.GameStarted = true;
         this.ReviewingGame = null;
         this.Busy = true;
@@ -2387,6 +2586,123 @@ class Controller {
         this.LoadActivePuzzle(NextPuzzle);
     }
 
+    // Starts a 3-minute, 3-strikes Puzzle Rush sprint with progressive difficulty.
+    StartPuzzleRushSession() {
+        // Resets active sessions, initializes Rush counters and clock, and loads puzzle one.
+        this.ClearBotTimer();
+        this.ClearPublicGuestTimer();
+        this.ClearPremove();
+        this.ClearPuzzleTimer();
+        this.StopPuzzleRushClock();
+        this.StopClockTimer();
+        this.Lobby.LeaveQueue();
+        this.Network.Disconnect();
+        this.Physics.Reset();
+        this.HidePromotionPicker();
+        this.HideDrawOfferPrompt();
+        this.InPuzzleMode = true;
+        this.InTailoredPuzzleMode = false;
+        this.TailoredScanning = false;
+        this.InPuzzleRushMode = true;
+        this.PuzzleRushFinished = false;
+        this.PuzzleRushScore = Zero;
+        this.PuzzleRushStrikes = Zero;
+        this.PuzzleRushSecondsLeft = PuzzleRushDurationSeconds;
+        this.GameStarted = true;
+        this.ReviewingGame = null;
+        this.Busy = false;
+        this.Board.SetHintSquare(null);
+        this.Board.ClearArrows();
+        if (this.BoardColumnBox) {
+            this.BoardColumnBox.classList.remove('Hidden');
+        }
+        if (this.WorkspaceLayout) {
+            this.WorkspaceLayout.classList.remove('PreGameLayout');
+        }
+        this.BotSelectorBox.classList.add('Hidden');
+        if (this.SandboxBox) {
+            this.SandboxBox.classList.add('Hidden');
+        }
+        if (this.OpponentBannerBox) {
+            this.OpponentBannerBox.classList.add('Hidden');
+        }
+        this.GameControlsBox.classList.add('Hidden');
+        this.MoveListBox.classList.add('Hidden');
+        this.PostGameControlsBox.classList.remove('Hidden');
+        if (this.RematchButton) {
+            this.RematchButton.classList.add('Hidden');
+        }
+        this.StatusBox.classList.remove('Hidden');
+        if (this.PuzzleBox) {
+            this.PuzzleBox.classList.remove('Hidden');
+        }
+        this.Status.SetRoomCode('');
+        this.Status.SetOpeningName('');
+        this.UpdateSidebarNavActive('rush');
+        this.StartPuzzleRushClock();
+        const FirstPuzzle = this.Puzzles.FetchRushPuzzle(Zero);
+        if (FirstPuzzle) {
+            this.LoadActivePuzzle(FirstPuzzle);
+        }
+    }
+
+    // Starts the 1-second Puzzle Rush countdown timer.
+    StartPuzzleRushClock() {
+        // Schedules TickPuzzleRushClock every CooldownTickMs while Rush is active.
+        this.StopPuzzleRushClock();
+        if (typeof setInterval !== 'function') {
+            return;
+        }
+        this.PuzzleRushTimerId = setInterval(() => this.TickPuzzleRushClock(), CooldownTickMs);
+    }
+
+    // Stops the active Puzzle Rush countdown timer.
+    StopPuzzleRushClock() {
+        // Clears PuzzleRushTimerId if currently running.
+        if (this.PuzzleRushTimerId !== null) {
+            if (typeof clearInterval === 'function') {
+                clearInterval(this.PuzzleRushTimerId);
+            }
+            this.PuzzleRushTimerId = null;
+        }
+    }
+
+    // Decrements the Puzzle Rush clock and finishes the run when time expires.
+    TickPuzzleRushClock() {
+        // Ends the Rush run at zero seconds or refreshes the Puzzle panel display.
+        if (!this.InPuzzleRushMode || this.PuzzleRushFinished) {
+            this.StopPuzzleRushClock();
+            return;
+        }
+        this.PuzzleRushSecondsLeft = Math.max(Zero, this.PuzzleRushSecondsLeft - One);
+        if (this.PuzzleRushSecondsLeft <= Zero) {
+            this.FinishPuzzleRush('Time is up!');
+            return;
+        }
+        this.RenderPuzzlePanel();
+    }
+
+    // Completes a Puzzle Rush run, records any new personal best, and updates the UI.
+    FinishPuzzleRush(ReasonText) {
+        // Stops timers, saves BestRushScore, plays end feedback, and locks puzzle input.
+        this.StopPuzzleRushClock();
+        this.ClearPuzzleTimer();
+        this.PuzzleRushFinished = true;
+        this.PuzzleSolved = true;
+        this.Busy = false;
+        this.Puzzles.RecordRushScore(this.PuzzleRushScore);
+        this.Status.SetMessage(`Puzzle Rush over (${ReasonText}) — Score: ${this.PuzzleRushScore} | Best: ${this.Puzzles.Stats.BestRushScore}`);
+        this.Status.Render(this.State);
+        if (this.PuzzleRushScore > Zero) {
+            this.Board.SetMood('MoodVictory');
+            this.Board.SpawnVictorySparks();
+            this.Feedback.PlayVictory();
+        } else {
+            this.Feedback.PlayDefeat();
+        }
+        this.RenderPuzzlePanel();
+    }
+
     // Loads a parsed local puzzle onto the board ready for the player's first move.
     LoadActivePuzzle(Puzzle) {
         // Configures ChessGame with the puzzle FEN and sets board orientation to SideToMove.
@@ -2427,6 +2743,30 @@ class Controller {
         const ExpectedUci = this.ActivePuzzle.SolutionUci[this.PuzzleStepIndex];
         const IsCorrect = MoveUci === ExpectedUci;
         if (!IsCorrect) {
+            if (this.InPuzzleRushMode) {
+                this.PuzzleRushStrikes += One;
+                this.Board.TriggerBoardShake();
+                this.Feedback.PlayIllegal();
+                if (this.PuzzleRushStrikes >= MaxPuzzleRushStrikes) {
+                    this.FinishPuzzleRush('3 strikes!');
+                    return;
+                }
+                this.Status.SetMessage(`Strike ${this.PuzzleRushStrikes}/${MaxPuzzleRushStrikes}! Loading next puzzle...`);
+                this.Status.Render(this.State);
+                this.RenderPuzzlePanel();
+                this.Busy = true;
+                this.PuzzleReplyTimerId = setTimeout(() => {
+                    this.PuzzleReplyTimerId = null;
+                    if (!this.InPuzzleRushMode || this.PuzzleRushFinished) {
+                        return;
+                    }
+                    const NextRush = this.Puzzles.FetchRushPuzzle(this.PuzzleRushScore);
+                    if (NextRush) {
+                        this.LoadActivePuzzle(NextRush);
+                    }
+                }, PuzzleReplyDelayMs);
+                return;
+            }
             if (!this.PuzzleHadMistake) {
                 this.PuzzleHadMistake = true;
                 const Delta = this.Puzzles.RecordFailure(this.ActivePuzzle.Rating);
@@ -2452,6 +2792,26 @@ class Controller {
         this.MoveListBox.classList.add('Hidden');
         this.PostGameControlsBox.classList.remove('Hidden');
         if (this.PuzzleStepIndex >= this.ActivePuzzle.SolutionUci.length || this.State.GameOver) {
+            if (this.InPuzzleRushMode) {
+                this.PuzzleRushScore += One;
+                this.Puzzles.RecordRushScore(this.PuzzleRushScore);
+                this.Status.SetMessage(`Solved! Score: ${this.PuzzleRushScore} — next puzzle...`);
+                this.Status.Render(this.State);
+                this.Feedback.PlayVictory();
+                this.RenderPuzzlePanel();
+                this.Busy = true;
+                this.PuzzleReplyTimerId = setTimeout(() => {
+                    this.PuzzleReplyTimerId = null;
+                    if (!this.InPuzzleRushMode || this.PuzzleRushFinished) {
+                        return;
+                    }
+                    const NextRush = this.Puzzles.FetchRushPuzzle(this.PuzzleRushScore);
+                    if (NextRush) {
+                        this.LoadActivePuzzle(NextRush);
+                    }
+                }, PuzzleReplyDelayMs);
+                return;
+            }
             this.PuzzleSolved = true;
             this.Puzzles.RecordSolved(this.PuzzleHadMistake, this.ActivePuzzle.Rating);
             const GainText = !this.PuzzleHadMistake && this.Puzzles.Stats.LastEloDelta > Zero
@@ -2541,23 +2901,38 @@ class Controller {
         Title.appendChild(TitleText);
         Panel.appendChild(Title);
 
-        // Displays live Puzzle Elo (with last delta), streak, and total solved badges.
+        // Displays Puzzle Rush clock/score/strikes OR standard Puzzle Elo/streak/solved badges.
         const StatsRow = document.createElement('div');
         StatsRow.className = 'PuzzleStatsRow';
-        const EloBadge = document.createElement('span');
-        EloBadge.className = 'Badge BadgeYourTurn';
-        const Delta = this.Puzzles.Stats.LastEloDelta;
-        const DeltaSuffix = Delta > Zero ? ` (+${Delta})` : (Delta < Zero ? ` (${Delta})` : '');
-        EloBadge.textContent = `Elo: ${this.Puzzles.Stats.PuzzleElo}${DeltaSuffix}`;
-        const StreakBadge = document.createElement('span');
-        StreakBadge.className = 'Badge';
-        StreakBadge.textContent = `Streak: ${this.Puzzles.Stats.Streak}`;
-        const SolvedBadge = document.createElement('span');
-        SolvedBadge.className = 'Badge';
-        SolvedBadge.textContent = `Solved: ${this.Puzzles.Stats.Solved}`;
-        StatsRow.appendChild(EloBadge);
-        StatsRow.appendChild(StreakBadge);
-        StatsRow.appendChild(SolvedBadge);
+        if (this.InPuzzleRushMode) {
+            const ClockBadge = document.createElement('span');
+            ClockBadge.className = this.PuzzleRushSecondsLeft <= LowClockWarningSeconds ? 'Badge BadgeCheck' : 'Badge BadgeYourTurn';
+            ClockBadge.textContent = this.FormatClockTime(this.PuzzleRushSecondsLeft);
+            const ScoreBadge = document.createElement('span');
+            ScoreBadge.className = 'Badge';
+            ScoreBadge.textContent = `Score: ${this.PuzzleRushScore}`;
+            const StrikeBadge = document.createElement('span');
+            StrikeBadge.className = this.PuzzleRushStrikes > Zero ? 'Badge BadgeCheck' : 'Badge';
+            StrikeBadge.textContent = `Strikes: ${this.PuzzleRushStrikes}/${MaxPuzzleRushStrikes}`;
+            StatsRow.appendChild(ClockBadge);
+            StatsRow.appendChild(ScoreBadge);
+            StatsRow.appendChild(StrikeBadge);
+        } else {
+            const EloBadge = document.createElement('span');
+            EloBadge.className = 'Badge BadgeYourTurn';
+            const Delta = this.Puzzles.Stats.LastEloDelta;
+            const DeltaSuffix = Delta > Zero ? ` (+${Delta})` : (Delta < Zero ? ` (${Delta})` : '');
+            EloBadge.textContent = `Elo: ${this.Puzzles.Stats.PuzzleElo}${DeltaSuffix}`;
+            const StreakBadge = document.createElement('span');
+            StreakBadge.className = 'Badge';
+            StreakBadge.textContent = `Streak: ${this.Puzzles.Stats.Streak}`;
+            const SolvedBadge = document.createElement('span');
+            SolvedBadge.className = 'Badge';
+            SolvedBadge.textContent = `Solved: ${this.Puzzles.Stats.Solved}`;
+            StatsRow.appendChild(EloBadge);
+            StatsRow.appendChild(StreakBadge);
+            StatsRow.appendChild(SolvedBadge);
+        }
         Panel.appendChild(StatsRow);
 
         // Displays the puzzle's objective (ToDo) prompt clearly above the selectors.
@@ -2568,7 +2943,25 @@ class Controller {
             Panel.appendChild(ToDoBox);
         }
 
-        // Builds the Elo tier and Theme filter dropdowns for Daily and Random puzzles.
+        // Builds mode-specific selectors or Puzzle Rush summary & restart button.
+        if (this.InPuzzleRushMode) {
+            const BestLine = document.createElement('div');
+            BestLine.className = 'HistoryStatus';
+            BestLine.textContent = `Personal Best: ${this.Puzzles.Stats.BestRushScore || Zero}`;
+            Panel.appendChild(BestLine);
+            const RushControls = document.createElement('div');
+            RushControls.className = 'Controls';
+            const RestartBtn = document.createElement('button');
+            RestartBtn.type = 'button';
+            RestartBtn.className = 'PrimaryButton';
+            RestartBtn.textContent = this.PuzzleRushFinished ? 'Play Again' : 'Restart Rush';
+            RestartBtn.addEventListener('click', () => this.StartPuzzleRushSession());
+            RushControls.appendChild(RestartBtn);
+            Panel.appendChild(RushControls);
+            this.PuzzleBox.appendChild(Panel);
+            this.RefreshIcons();
+            return;
+        }
         if (!this.InTailoredPuzzleMode) {
             const EloRow = document.createElement('div');
             EloRow.className = 'SelectorRow';

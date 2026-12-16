@@ -230,17 +230,23 @@ class BoardView {
         this.AnimateNextMove = false;
     }
 
-    // Builds the subtle footer bar beneath the board explaining drag and arrow gestures.
+    // Builds the subtle footer bar beneath the board with drag hints and Flip Board button.
     BuildBoardHintBar() {
-        // Creates the hint container showing drag-to-move and right-click arrow instructions.
+        // Creates the hint container showing gesture hints and a quick Flip Board button.
         const Bar = document.createElement('div');
         Bar.className = 'BoardHintBar';
         const LeftHint = document.createElement('span');
-        LeftHint.textContent = 'Drag or click pieces to move';
-        const RightHint = document.createElement('span');
-        RightHint.textContent = 'Right-drag (or Shift-drag) to draw arrows';
+        LeftHint.textContent = 'Drag or click · F to flip';
+        const FlipBtn = document.createElement('button');
+        FlipBtn.type = 'button';
+        FlipBtn.className = 'BoardFlipButton';
+        FlipBtn.textContent = 'Flip Board';
+        FlipBtn.addEventListener('click', () => {
+            this.SetFlipped(!this.Flipped);
+            this.Render(this.LegalMoves, this.LastMove);
+        });
         Bar.appendChild(LeftHint);
-        Bar.appendChild(RightHint);
+        Bar.appendChild(FlipBtn);
         return Bar;
     }
 

@@ -1,11 +1,12 @@
 // Renders the ordered move history and non-destructive move playback controls.
 class MoveListView {
-    Initialize(MountId, OnSelectFrame, OnCopyPgn, OnCopyFen) {
+    Initialize(MountId, OnSelectFrame, OnCopyPgn, OnCopyFen, OnShareFenLink) {
         // Stores the target DOM element, frame callback, and renders an empty list.
         this.Root = document.getElementById(MountId);
         this.OnSelectFrame = OnSelectFrame;
         this.OnCopyPgn = OnCopyPgn;
         this.OnCopyFen = OnCopyFen;
+        this.OnShareFenLink = OnShareFenLink;
         this.Render([], Zero, Zero);
     }
 
@@ -57,13 +58,19 @@ class MoveListView {
                 this.OnCopyPgn();
             }
         });
-        const FenBtn = this.CreateIconNavButton('clipboard', 'Copy FEN', false, () => {
+        const FenBtn = this.CreateIconNavButton('clipboard', 'FEN', false, () => {
             if (this.OnCopyFen) {
                 this.OnCopyFen();
             }
         });
+        const ShareBtn = this.CreateIconNavButton('link', 'Share', false, () => {
+            if (this.OnShareFenLink) {
+                this.OnShareFenLink();
+            }
+        });
         ExportRow.appendChild(PgnBtn);
         ExportRow.appendChild(FenBtn);
+        ExportRow.appendChild(ShareBtn);
         return ExportRow;
     }
 

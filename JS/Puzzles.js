@@ -22,6 +22,8 @@ const MaxTailoredSolutionPlies = Three;
 const MinGameFramesForTailored = Five;
 const MaxTailoredCachedPuzzles = 35;
 const TailoredSkipOpeningPlies = Three;
+const PuzzleRushDurationSeconds = 180;
+const MaxPuzzleRushStrikes = Three;
 const PuzzleEloTiers = [
     { Key: 'auto', Label: 'Auto (Matches Your Puzzle Elo)' },
     { Key: '800', Label: 'Beginner (600 - 1000 Elo)' },
@@ -195,6 +197,7 @@ class PuzzleManager {
             Failed: Zero,
             PuzzleElo: DefaultPlayerPuzzleElo,
             LastEloDelta: Zero,
+            BestRushScore: Zero,
             EloTier: DefaultPuzzleEloTier,
             ThemeFilter: 'all'
         };
@@ -219,12 +222,36 @@ class PuzzleManager {
                 Failed: Number(Parsed.Failed) || Zero,
                 PuzzleElo: Number(Parsed.PuzzleElo) || DefaultPlayerPuzzleElo,
                 LastEloDelta: Number(Parsed.LastEloDelta) || Zero,
+                BestRushScore: Number(Parsed.BestRushScore) || Zero,
                 EloTier: typeof Parsed.EloTier === 'string' ? Parsed.EloTier : DefaultPuzzleEloTier,
                 ThemeFilter: typeof Parsed.ThemeFilter === 'string' ? Parsed.ThemeFilter : 'all'
             };
         } catch (Error) {
             return this.BuildDefaultStats();
         }
+    }
+
+    // Updates the stored personal best Puzzle Rush score if Score exceeds it.
+    RecordRushScore(Score) {
+        // Saves Score to BestRushScore in localStorage when a new record is set.
+        if (Score > (this.Stats.BestRushScore || Zero)) {
+            this.Stats.BestRushScore = Score;
+            this.SaveStats();
+        }
+    }
+
+    // Returns a Puzzle Rush puzzle scaled progressively from easier to harder tiers by Score.
+    FetchRushPuzzle(Score) {
+        // Steps through Beginner, Intermediate, Advanced, and Master pools as Score climbs.
+        let TargetTier = '800';
+        if (Score >= Nine) {
+            TargetTier = '2300';
+        } else if (Score >= Six) {
+            TargetTier = '1800';
+        } else if (Score >= Three) {
+            TargetTier = '1300';
+        }
+        return this.FetchPuzzle(false, TargetTier, 'all');
     }
 
     // Persists updated puzzle statistics and Elo tier to localStorage.

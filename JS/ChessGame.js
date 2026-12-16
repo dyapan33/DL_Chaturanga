@@ -100,8 +100,8 @@ class ChessGame {
         this.Start(DefaultBotElo, '', One, 'w', false, false);
     }
 
-    // Starts a new game with the selected bot Elo, handicap, side color, and mode.
-    Start(EloRating, OddsPieces, OddsTimes, PlayerColor, IsMultiplayer, IsSandbox) {
+    // Starts a new game with the selected bot Elo, handicap, side color, mode, and variant.
+    Start(EloRating, OddsPieces, OddsTimes, PlayerColor, IsMultiplayer, IsSandbox, IsChess960, PresetFen) {
         // Stores the game configuration parameters and resets state flags.
         this.BotElo = EloRating;
         this.OddsPieces = OddsPieces;
@@ -130,14 +130,72 @@ class ChessGame {
         this.GameOver = false;
         this.IsCheckmate = false;
 
-        // Populates the starting board, applies material odds, and records frame zero.
-        this.SetupInitialBoard();
-        if (!this.IsMultiplayer && !this.IsSandbox) {
+        // Populates the starting board (standard, Chess960, or custom FEN) and records frame zero.
+        this.IsChess960 = Boolean(IsChess960);
+        if (typeof PresetFen === 'string' && PresetFen.trim() !== '') {
+            this.SetupInitialBoard();
+            this.LoadFen(PresetFen.trim());
+            return;
+        }
+        if (this.IsChess960) {
+            this.SetupChess960Board();
+        } else {
+            this.SetupInitialBoard();
+        }
+        if (!this.IsMultiplayer && !this.IsSandbox && !this.IsChess960) {
             this.ApplyOdds(OddsPieces, this.PlayerColor === 'b');
         }
         this.UpdateCastlingFlagsFromBoard();
         this.RecordPositionCount();
         this.RecordFrame();
+    }
+
+    // Populates a randomized legal Chess960 (Freestyle) back rank mirrored for both sides.
+    SetupChess960Board() {
+        // Places bishops on opposite colors, queen, knights, and king between both rooks.
+        const Rank = ['', '', '', '', '', '', '', ''];
+        const EvenFiles = [Zero, Two, Four, Six];
+        const OddFiles = [One, Three, Five, Seven];
+        const DarkBishopFile = EvenFiles[Math.floor(Math.random() * EvenFiles.length)];
+        const LightBishopFile = OddFiles[Math.floor(Math.random() * OddFiles.length)];
+        Rank[DarkBishopFile] = 'B';
+        Rank[LightBishopFile] = 'B';
+
+        // Places Queen and two Knights into randomly chosen remaining empty squares.
+        const Remaining = () => {
+            const Open = [];
+            for (let Index = Zero; Index < Eight; Index += One) {
+                if (Rank[Index] === '') {
+                    Open.push(Index);
+                }
+            }
+            return Open;
+        };
+        const PlaceRandom = (PieceChar) => {
+            const Open = Remaining();
+            const Pick = Open[Math.floor(Math.random() * Open.length)];
+            Rank[Pick] = PieceChar;
+        };
+        PlaceRandom('Q');
+        PlaceRandom('N');
+        PlaceRandom('N');
+
+        // Places Rook, King, Rook strictly in order across the final three open squares.
+        const FinalThree = Remaining();
+        Rank[FinalThree[Zero]] = 'R';
+        Rank[FinalThree[One]] = 'K';
+        Rank[FinalThree[Two]] = 'R';
+        const BlackRank = Rank.map((PieceChar) => PieceChar.toLowerCase());
+        this.Board = [
+            BlackRank,
+            ['p', 'p', 'p', 'p', 'p', 'p', 'p', 'p'],
+            ['', '', '', '', '', '', '', ''],
+            ['', '', '', '', '', '', '', ''],
+            ['', '', '', '', '', '', '', ''],
+            ['', '', '', '', '', '', '', ''],
+            ['P', 'P', 'P', 'P', 'P', 'P', 'P', 'P'],
+            Rank
+        ];
     }
 
     // Populates the standard 8x8 starting chess position.

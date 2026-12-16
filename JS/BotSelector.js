@@ -42,6 +42,7 @@ class BotSelectorView {
         this.Mode = 'bot';
         this.SelectedColor = 'w';
         this.SelectedTimeKey = '0_0';
+        this.SelectedVariant = 'standard';
         this.PlayerName = '';
         this.PendingJoinCode = '';
         this.CreatedRoomInfo = null;
@@ -315,6 +316,7 @@ class BotSelectorView {
         const OddsRow = this.BuildOddsRow();
         const TimesRow = this.BuildTimesRow();
         const TimeControlRow = this.BuildTimeControlRow();
+        const VariantRow = this.BuildVariantRow();
         this.EloSelect = EloRow.Select;
         this.OddsSelect = OddsRow.Select;
         this.TimesSelect = TimesRow.Select;
@@ -323,6 +325,7 @@ class BotSelectorView {
         Panel.appendChild(OddsRow.Row);
         Panel.appendChild(TimesRow.Row);
         Panel.appendChild(TimeControlRow.Row);
+        Panel.appendChild(VariantRow.Row);
 
         // Creates the Start Game button with a Lucide play icon.
         const StartButton = document.createElement('button');
@@ -343,7 +346,8 @@ class BotSelectorView {
                     Config.OddsTimes,
                     Config.PlayerColor,
                     Config.TimeSeconds,
-                    Config.IncrementSeconds
+                    Config.IncrementSeconds,
+                    Config.IsChess960
                 );
             }
         });
@@ -376,7 +380,13 @@ class BotSelectorView {
             }
             const TimeConfig = this.GetSelectedTimeControl();
             if (this.OnCreateRoom) {
-                this.OnCreateRoom(this.SelectedColor, Name, TimeConfig.Seconds, TimeConfig.Increment);
+                this.OnCreateRoom(
+                    this.SelectedColor,
+                    Name,
+                    TimeConfig.Seconds,
+                    TimeConfig.Increment,
+                    this.SelectedVariant === 'chess960'
+                );
             }
         });
         Box.appendChild(CreateBtn);
@@ -395,6 +405,7 @@ class BotSelectorView {
         const TimeControlRow = this.BuildTimeControlRow();
         this.TimeSelect = TimeControlRow.Select;
         Box.appendChild(TimeControlRow.Row);
+        Box.appendChild(this.BuildVariantRow().Row);
 
         // Appends any status notice text at the bottom of the multiplayer panel.
         if (this.StatusNotice) {
@@ -570,10 +581,11 @@ class BotSelectorView {
         StartBtn.appendChild(StartLabel);
         StartBtn.addEventListener('click', () => {
             if (this.OnStartSandbox) {
-                this.OnStartSandbox(this.SelectedColor);
+                this.OnStartSandbox(this.SelectedColor, this.SelectedVariant === 'chess960');
             }
         });
         Box.appendChild(Info);
+        Box.appendChild(this.BuildVariantRow().Row);
         Box.appendChild(StartBtn);
         Panel.appendChild(Box);
     }
@@ -730,8 +742,38 @@ class BotSelectorView {
             OddsTimes: SelectedTimes,
             PlayerColor: this.SelectedColor,
             TimeSeconds: TimeConfig.Seconds,
-            IncrementSeconds: TimeConfig.Increment
+            IncrementSeconds: TimeConfig.Increment,
+            IsChess960: this.SelectedVariant === 'chess960'
         };
+    }
+
+    // Constructs the Standard / Chess960 (Freestyle) variant selector dropdown row.
+    BuildVariantRow() {
+        // Creates the variant label and select element synced with SelectedVariant.
+        const Row = document.createElement('div');
+        Row.className = 'SelectorRow';
+        const Label = document.createElement('label');
+        Label.textContent = 'Chess variant:';
+        const Select = document.createElement('select');
+        const StandardOpt = document.createElement('option');
+        StandardOpt.value = 'standard';
+        StandardOpt.textContent = 'Standard Chess';
+        const FreestyleOpt = document.createElement('option');
+        FreestyleOpt.value = 'chess960';
+        FreestyleOpt.textContent = 'Chess960 (Freestyle)';
+        if (this.SelectedVariant === 'chess960') {
+            FreestyleOpt.selected = true;
+        } else {
+            StandardOpt.selected = true;
+        }
+        Select.appendChild(StandardOpt);
+        Select.appendChild(FreestyleOpt);
+        Select.addEventListener('change', () => {
+            this.SelectedVariant = Select.value;
+        });
+        Row.appendChild(Label);
+        Row.appendChild(Select);
+        return { Row: Row, Select: Select };
     }
 
     // Constructs the chess clock time control dropdown row.

@@ -593,6 +593,29 @@
     padding: var(--Zero) var(--CoordOffsetY);
 }
 
+.BoardFlipButton {
+    background: var(--SurfaceElevated);
+    color: var(--PanelText);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--BadgeRadius);
+    padding: var(--CoordOffsetY) var(--BadgePadX);
+    font-size: var(--SmallFontSize);
+    font-weight: var(--MediumWeight);
+    cursor: pointer;
+    transition: border-color var(--FastTransition) ease, transform var(--FastTransition) var(--SpringCurve);
+}
+
+.BoardFlipButton:hover {
+    border-color: var(--AccentHover);
+    transform: scale(var(--ScaleHoverBtn));
+}
+
+.OpeningLine {
+    color: var(--AccentHover) !important;
+    font-size: var(--SmallFontSize) !important;
+    font-weight: var(--MediumWeight);
+}
+
 #DrawOfferPanel {
     position: fixed;
     top: var(--Zero);
