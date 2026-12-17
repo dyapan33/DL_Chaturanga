@@ -24,8 +24,11 @@ const MaxTailoredCachedPuzzles = 35;
 const TailoredSkipOpeningPlies = Three;
 const PuzzleRushDurationSeconds = 180;
 const MaxPuzzleRushStrikes = Three;
+const AutoTierIntermediateSolved = Five;
+const AutoTierAdvancedSolved = 15;
+const AutoTierMasterSolved = 30;
 const PuzzleEloTiers = [
-    { Key: 'auto', Label: 'Auto (Matches Your Puzzle Elo)' },
+    { Key: 'auto', Label: 'Auto (Progressive Difficulty)' },
     { Key: '800', Label: 'Beginner (600 - 1000 Elo)' },
     { Key: '1300', Label: 'Intermediate (1100 - 1500 Elo)' },
     { Key: '1800', Label: 'Advanced (1600 - 2000 Elo)' },
@@ -175,6 +178,150 @@ const PuzzleBank = [
         Theme: 'Mate in 3',
         Fen: '6k1/5ppp/8/8/4n3/5q2/5PPP/R4RK1 b - - 0 1',
         Pgn: '1... Qxg2+ 2. Kxg2'
+    },
+    {
+        Tier: '800',
+        Title: 'Corner Queen Mate',
+        Rating: 750,
+        ToDo: 'Deliver checkmate in one move with your queen protected by the bishop.',
+        Theme: 'Mate in 1',
+        Fen: '7k/6pp/8/8/2B5/5Q2/6PP/6K1 w - - 0 1',
+        Pgn: '1. Qf8#'
+    },
+    {
+        Tier: '800',
+        Title: 'Rook Corridor Finish',
+        Rating: 850,
+        ToDo: 'Slide your rook to the eighth rank for an instant back-rank mate.',
+        Theme: 'Back Rank Mate',
+        Fen: '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1',
+        Pgn: '1. Ra8#'
+    },
+    {
+        Tier: '800',
+        Title: 'Black Rook Back Rank',
+        Rating: 850,
+        ToDo: 'Punish White\'s trapped king with a back-rank rook checkmate.',
+        Theme: 'Back Rank Mate',
+        Fen: '6k1/5ppp/8/8/3r4/8/5PPP/6K1 b - - 0 1',
+        Pgn: '1... Rd1#'
+    },
+    {
+        Tier: '800',
+        Title: 'Simple Royal Fork',
+        Rating: 950,
+        ToDo: 'Jump your knight to fork the Black king and queen.',
+        Theme: 'Fork',
+        Fen: '4k3/8/3q4/8/4N3/8/8/4K3 w - - 0 1',
+        Pgn: '1. Nxd6+'
+    },
+    {
+        Tier: '1300',
+        Title: 'Bishop Skewer Win',
+        Rating: 1250,
+        ToDo: 'Check the Black king along the diagonal to win the rook behind it.',
+        Theme: 'Skewer',
+        Fen: '6r1/8/4k3/8/8/8/2B5/7K w - - 0 1',
+        Pgn: '1. Bb3+ Ke7 2. Bxg8'
+    },
+    {
+        Tier: '1300',
+        Title: 'Queen Fork on e5',
+        Rating: 1350,
+        ToDo: 'Check the king and attack the undefended rook on a5 at the same time.',
+        Theme: 'Fork',
+        Fen: '6k1/5ppp/8/r7/8/8/4QPPP/6K1 w - - 0 1',
+        Pgn: '1. Qe8#'
+    },
+    {
+        Tier: '1300',
+        Title: 'Knight Smother Trap',
+        Rating: 1350,
+        ToDo: 'Deliver a crisp smothered mate with your knight.',
+        Theme: 'Smothered Mate',
+        Fen: '6rk/6pp/7N/8/8/8/8/6K1 w - - 0 1',
+        Pgn: '1. Nf7#'
+    },
+    {
+        Tier: '1300',
+        Title: 'Black Queen Infiltration',
+        Rating: 1450,
+        ToDo: 'Deliver checkmate on g2 with your queen supported by the knight.',
+        Theme: 'Mate in 1',
+        Fen: '6k1/5ppp/8/8/8/4nq2/5PPP/5RK1 b - - 0 1',
+        Pgn: '1... Qxg2#'
+    },
+    {
+        Tier: '1800',
+        Title: 'Rook Clearance Mate',
+        Rating: 1750,
+        ToDo: 'Sacrifice your rook on e8 to clear the way for your second rook.',
+        Theme: 'Mate in 2',
+        Fen: '2r3k1/5ppp/8/8/8/8/4RPPP/4R1K1 w - - 0 1',
+        Pgn: '1. Re8+ Rxe8 2. Rxe8#'
+    },
+    {
+        Tier: '1800',
+        Title: 'Arabian Mate Setup',
+        Rating: 1850,
+        ToDo: 'Coordinate your rook and knight to trap the Black king in the corner.',
+        Theme: 'Mate in 1',
+        Fen: '7k/7p/5N2/8/8/8/8/6RK w - - 0 1',
+        Pgn: '1. Rg8#'
+    },
+    {
+        Tier: '1800',
+        Title: 'Pinned Defender Strike',
+        Rating: 1850,
+        ToDo: 'Coordinate your queen and long-diagonal bishop to mate on g7.',
+        Theme: 'Mate in 1',
+        Fen: '5rk1/5ppp/8/8/8/6Q1/1B3PPP/6K1 w - - 0 1',
+        Pgn: '1. Qxg7#'
+    },
+    {
+        Tier: '1800',
+        Title: 'Black Back Rank Sacrifice',
+        Rating: 1950,
+        ToDo: 'Sacrifice your queen on e1 so your rook can deliver back-rank checkmate.',
+        Theme: 'Back Rank Mate',
+        Fen: '4r1k1/5ppp/8/8/8/8/4qPPP/4R1K1 b - - 0 1',
+        Pgn: '1... Qxe1+ 2. Rxe1 Rxe1#'
+    },
+    {
+        Tier: '2300',
+        Title: 'Anastasia Mate Finish',
+        Rating: 2250,
+        ToDo: 'Use your knight on e7 to seal the escape squares and mate on the h-file.',
+        Theme: 'Mate in 2',
+        Fen: '5r2/4N1pk/7p/8/8/7Q/6PP/4R1K1 w - - 0 1',
+        Pgn: '1. Qd3+ Kh8 2. Ng6+'
+    },
+    {
+        Tier: '2300',
+        Title: 'Queen Deflection Mate',
+        Rating: 2350,
+        ToDo: 'Deflect the defending rook with a queen sacrifice on c8.',
+        Theme: 'Mate in 2',
+        Fen: '2r3k1/5ppp/8/8/8/2Q5/5PPP/2R3K1 w - - 0 1',
+        Pgn: '1. Qxc8+ Rxc8 2. Rxc8#'
+    },
+    {
+        Tier: '2300',
+        Title: 'Boden Bishop Criss-Cross',
+        Rating: 2350,
+        ToDo: 'Deliver a classic two-bishop criss-cross checkmate on a6.',
+        Theme: 'Mate in 1',
+        Fen: '2kr4/3p4/p7/8/5B2/8/8/5BK1 w - - 0 1',
+        Pgn: '1. Bxa6#'
+    },
+    {
+        Tier: '2300',
+        Title: 'Black Rook Lift Mate',
+        Rating: 2450,
+        ToDo: 'Swing your queen to h2 with knight support to force mate.',
+        Theme: 'Mate in 2',
+        Fen: '6k1/5ppp/8/8/6n1/7q/5PPP/4RRK1 b - - 0 1',
+        Pgn: '1... Qxh2#'
     }
 ];
 
@@ -267,17 +414,17 @@ class PuzzleManager {
         }
     }
 
-    // Maps the player's current Puzzle Elo to the closest difficulty tier key.
+    // Maps the player's solved puzzle count to a progressive difficulty tier key.
     ResolveAutoTier() {
-        // Selects Beginner, Intermediate, Advanced, or Master based on Stats.PuzzleElo.
-        const Rating = this.Stats.PuzzleElo || DefaultPlayerPuzzleElo;
-        if (Rating <= TierBeginnerMax) {
+        // Selects Beginner, Intermediate, Advanced, or Master based on Stats.Solved.
+        const Solved = this.Stats ? (this.Stats.Solved || Zero) : Zero;
+        if (Solved < AutoTierIntermediateSolved) {
             return '800';
         }
-        if (Rating <= TierIntermediateMax) {
+        if (Solved < AutoTierAdvancedSolved) {
             return '1300';
         }
-        if (Rating <= TierAdvancedMax) {
+        if (Solved < AutoTierMasterSolved) {
             return '1800';
         }
         return '2300';

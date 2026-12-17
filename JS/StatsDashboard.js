@@ -1,0 +1,484 @@
+// Defines rating, streak, and display constants for the Personal Stats Dashboard.
+const StatsBaseElo = 100;
+const StatsMultiplayerElo = 1200;
+const StatsEloKFactor = 25;
+const StatsEloScale = 400;
+const StatsEloExpBase = 10;
+const StatsMinElo = 100;
+const StatsRecentFormLimit = 15;
+const StatsTopOpeningsLimit = 5;
+const StatsMsPerDay = 86400000;
+const StatsPercentFull = 100;
+const StatsDrawScore = 0.5;
+const FideBaseElo = 100;
+const FideDiffCap = 400;
+const FideKNew = 40;
+const FideKStandard = 20;
+const FideKMaster = 10;
+const FideNewGamesLimit = 30;
+const FideKNewCeiling = 2300;
+const FideMasterThreshold = 2400;
+const InsightsStorageKey = 'ValexChessInsights_v1';
+const EloResetStorageKey = 'ValexChessEloReset_v1';
+
+// Renders the Personal Elo, Streak, Win-Rate, and Opening Stats Dashboard from localStorage.
+class StatsDashboardView {
+    Initialize(MountId, OnResetElo) {
+        // Stores the dashboard mount element reference and optional Reset Elo callback.
+        this.Root = document.getElementById(MountId);
+        this.OnResetElo = OnResetElo || null;
+    }
+
+    // Reads the timestamp of the last Elo reset (0 if never reset).
+    GetEloResetTimestamp() {
+        // Safely parses the stored epoch timestamp from localStorage.
+        if (typeof localStorage === 'undefined' || typeof localStorage.getItem !== 'function') {
+            return Zero;
+        }
+        const Raw = localStorage.getItem(EloResetStorageKey);
+        return Raw ? (Number(Raw) || Zero) : Zero;
+    }
+
+    // Records a fresh Elo reset timestamp so Valex Elo and FIDE Elo restart from baseline.
+    ResetEloBaseline() {
+        // Persists the current timestamp into localStorage without deleting saved games.
+        if (typeof localStorage === 'undefined' || typeof localStorage.setItem !== 'function') {
+            return;
+        }
+        try {
+            localStorage.setItem(EloResetStorageKey, String(Date.now()));
+        } catch (Error) {
+            // Ignores storage quota errors cleanly.
+        }
+    }
+
+    // Loads persisted Deep Insights (phase accuracy sums and blundered piece counts).
+    LoadInsights() {
+        // Safely reads and parses the insights JSON object from localStorage.
+        const Empty = {
+            ReviewsCount: Zero,
+            OpeningSum: Zero,
+            OpeningCount: Zero,
+            MiddlegameSum: Zero,
+            MiddlegameCount: Zero,
+            EndgameSum: Zero,
+            EndgameCount: Zero,
+            BlunderedPieces: {}
+        };
+        if (typeof localStorage === 'undefined' || typeof localStorage.getItem !== 'function') {
+            return Empty;
+        }
+        try {
+            const Raw = localStorage.getItem(InsightsStorageKey);
+            if (!Raw) {
+                return Empty;
+            }
+            const Parsed = JSON.parse(Raw);
+            return Object.assign(Empty, Parsed || {});
+        } catch (Error) {
+            return Empty;
+        }
+    }
+
+    // Records a completed Game Review's phase accuracies and blundered piece counts.
+    RecordReviewInsights(Report) {
+        // Merges new review metrics into localStorage for the Deep Insights panel.
+        if (!Report || typeof localStorage === 'undefined' || typeof localStorage.setItem !== 'function') {
+            return;
+        }
+        const Current = this.LoadInsights();
+        Current.ReviewsCount += One;
+        if (Report.PhaseAccuracy) {
+            if (Report.PhaseAccuracy.Opening !== null) {
+                Current.OpeningSum += Report.PhaseAccuracy.Opening;
+                Current.OpeningCount += One;
+            }
+            if (Report.PhaseAccuracy.Middlegame !== null) {
+                Current.MiddlegameSum += Report.PhaseAccuracy.Middlegame;
+                Current.MiddlegameCount += One;
+            }
+            if (Report.PhaseAccuracy.Endgame !== null) {
+                Current.EndgameSum += Report.PhaseAccuracy.Endgame;
+                Current.EndgameCount += One;
+            }
+        }
+        if (Report.BlunderedPieces) {
+            const Keys = Object.keys(Report.BlunderedPieces);
+            for (let Index = Zero; Index < Keys.length; Index += One) {
+                const Piece = Keys[Index];
+                Current.BlunderedPieces[Piece] = (Current.BlunderedPieces[Piece] || Zero) + Report.BlunderedPieces[Piece];
+            }
+        }
+        try {
+            localStorage.setItem(InsightsStorageKey, JSON.stringify(Current));
+        } catch (Error) {
+            // Ignores storage quota failures cleanly.
+        }
+    }
+
+    // Classifies a saved game record from the local player's perspective ('win', 'loss', 'draw', or '').
+    ClassifyRecordOutcome(Record) {
+        // Parses the saved result text for wins, draws, and losses.
+        if (!Record || !Record.GameOver) {
+            return '';
+        }
+        const Lower = String(Record.Result || '').toLowerCase();
+        if (Lower.includes('draw') || Lower.includes('stalemate') || Lower.includes('repetition') || Lower.includes('insufficient') || Lower.includes('fifty')) {
+            return 'draw';
+        }
+        if (Lower.includes('you win')) {
+            return 'win';
+        }
+        const PlayerSide = Record.PlayerColor === 'b' ? 'black' : 'white';
+        if (Lower.includes(`${PlayerSide} wins`)) {
+            return 'win';
+        }
+        return 'loss';
+    }
+
+    // Computes estimated local Elo, W/L/D splits, daily streak, recent form, and top openings.
+    ComputeStats(Games, PuzzleStats) {
+        // Filters finished non-sandbox games in chronological order for rating progression.
+        const Finished = (Games || [])
+            .filter((Item) => Item && Item.GameOver && !Item.IsSandbox)
+            .slice()
+            .sort((A, B) => (A.CreatedAt || Zero) - (B.CreatedAt || Zero));
+        let Rating = StatsBaseElo;
+        let FideRating = FideBaseElo;
+        let FideGamesPlayed = Zero;
+        let FideReachedMaster = false;
+        let Wins = Zero;
+        let Losses = Zero;
+        let Draws = Zero;
+        let WhiteGames = Zero;
+        let WhiteWins = Zero;
+        let BlackGames = Zero;
+        let BlackWins = Zero;
+        const RecentForm = [];
+        const OpeningMap = {};
+
+        // Accumulates Elo delta (after last Elo reset), side win rates, and opening performance.
+        const ResetTs = this.GetEloResetTimestamp();
+        for (let Index = Zero; Index < Finished.length; Index += One) {
+            const Record = Finished[Index];
+            const Outcome = this.ClassifyRecordOutcome(Record);
+            if (!Outcome) {
+                continue;
+            }
+            const GameTs = Record.UpdatedAt || Record.CreatedAt || Zero;
+            if (GameTs > ResetTs) {
+                const ActualScore = Outcome === 'win' ? One : (Outcome === 'draw' ? StatsDrawScore : Zero);
+                const OppElo = Record.IsMultiplayer ? StatsMultiplayerElo : (Number(Record.BotElo) || DefaultBotElo);
+                const Expected = One / (One + Math.pow(StatsEloExpBase, (OppElo - Rating) / StatsEloScale));
+                Rating = Math.max(StatsMinElo, Math.round(Rating + StatsEloKFactor * (ActualScore - Expected)));
+
+                // Updates FIDE Elo using 400-point capped diff, FIDE dynamic K-factor (40/20/10), and 100 floor.
+                const FideOppElo = Math.max(StatsMinElo, OppElo);
+                const CappedDiff = Math.max(-FideDiffCap, Math.min(FideDiffCap, FideOppElo - FideRating));
+                const FideExpected = One / (One + Math.pow(StatsEloExpBase, CappedDiff / StatsEloScale));
+                let FideK = FideKStandard;
+                if (FideReachedMaster) {
+                    FideK = FideKMaster;
+                } else if (FideGamesPlayed < FideNewGamesLimit && FideRating < FideKNewCeiling) {
+                    FideK = FideKNew;
+                }
+                FideRating = Math.max(StatsMinElo, Math.round(FideRating + FideK * (ActualScore - FideExpected)));
+                FideGamesPlayed += One;
+                if (FideRating >= FideMasterThreshold) {
+                    FideReachedMaster = true;
+                }
+            }
+            if (Outcome === 'win') {
+                Wins += One;
+            } else if (Outcome === 'draw') {
+                Draws += One;
+            } else {
+                Losses += One;
+            }
+            if (Record.PlayerColor === 'b') {
+                BlackGames += One;
+                if (Outcome === 'win') {
+                    BlackWins += One;
+                }
+            } else {
+                WhiteGames += One;
+                if (Outcome === 'win') {
+                    WhiteWins += One;
+                }
+            }
+            RecentForm.push(Outcome);
+            const OpeningName = Record.OpeningName ? String(Record.OpeningName).trim() : '';
+            if (OpeningName) {
+                if (!OpeningMap[OpeningName]) {
+                    OpeningMap[OpeningName] = { Name: OpeningName, Games: Zero, Wins: Zero, Draws: Zero };
+                }
+                OpeningMap[OpeningName].Games += One;
+                if (Outcome === 'win') {
+                    OpeningMap[OpeningName].Wins += One;
+                } else if (Outcome === 'draw') {
+                    OpeningMap[OpeningName].Draws += One;
+                }
+            }
+        }
+
+        // Computes top played openings and current consecutive daily play streak.
+        const TopOpenings = Object.values(OpeningMap)
+            .sort((A, B) => B.Games - A.Games || (B.Wins / B.Games) - (A.Wins / A.Games))
+            .slice(Zero, StatsTopOpeningsLimit);
+        const StreakDays = this.ComputeDailyStreak(Games || []);
+        const Total = Wins + Losses + Draws;
+        const PuzzleSolved = PuzzleStats ? PuzzleStats.Solved : Zero;
+        return {
+            MergedElo: Rating,
+            FideElo: FideRating,
+            TotalGames: Total,
+            Wins: Wins,
+            Draws: Draws,
+            Losses: Losses,
+            WinPercent: Total > Zero ? Math.round((Wins / Total) * StatsPercentFull) : Zero,
+            WhiteWinPercent: WhiteGames > Zero ? Math.round((WhiteWins / WhiteGames) * StatsPercentFull) : Zero,
+            BlackWinPercent: BlackGames > Zero ? Math.round((BlackWins / BlackGames) * StatsPercentFull) : Zero,
+            WhiteGames: WhiteGames,
+            BlackGames: BlackGames,
+            RecentForm: RecentForm.slice(-StatsRecentFormLimit),
+            TopOpenings: TopOpenings,
+            StreakDays: StreakDays,
+            PuzzleSolved: PuzzleSolved,
+            BestRushScore: PuzzleStats ? PuzzleStats.BestRush : Zero
+        };
+    }
+
+    // Counts consecutive calendar days with at least one recorded game ending today or yesterday.
+    ComputeDailyStreak(Games) {
+        // Collects unique local UTC day indices across all saved games.
+        const DaySet = new Set();
+        for (let Index = Zero; Index < Games.length; Index += One) {
+            const Stamp = Games[Index] ? (Games[Index].UpdatedAt || Games[Index].CreatedAt || Zero) : Zero;
+            if (Stamp > Zero) {
+                DaySet.add(Math.floor(Stamp / StatsMsPerDay));
+            }
+        }
+        if (DaySet.size === Zero) {
+            return Zero;
+        }
+        const TodayIndex = Math.floor(Date.now() / StatsMsPerDay);
+        let Cursor = DaySet.has(TodayIndex) ? TodayIndex : (DaySet.has(TodayIndex - One) ? TodayIndex - One : Zero);
+        if (Cursor === Zero) {
+            return Zero;
+        }
+        let Streak = Zero;
+        while (DaySet.has(Cursor)) {
+            Streak += One;
+            Cursor -= One;
+        }
+        return Streak;
+    }
+
+    // Renders the complete Personal Stats & Elo Dashboard inside the mount element.
+    Render(Games, PuzzleStats) {
+        // Clears the container and computes fresh local stats.
+        if (!this.Root) {
+            return;
+        }
+        const Data = this.ComputeStats(Games, PuzzleStats);
+        this.Root.innerHTML = '';
+        const Panel = document.createElement('div');
+        Panel.className = 'Panel';
+
+        // Builds the dashboard title header.
+        const Title = document.createElement('h3');
+        const Icon = document.createElement('i');
+        Icon.setAttribute('data-lucide', 'bar-chart-3');
+        const TitleText = document.createElement('span');
+        TitleText.textContent = 'Your Stats & Elo';
+        Title.appendChild(Icon);
+        Title.appendChild(TitleText);
+        Panel.appendChild(Title);
+
+        // Builds the 6 hero metric cards (Valex Elo, FIDE Elo, Games, Streak, Puzzles, Rush).
+        const HeroGrid = document.createElement('div');
+        HeroGrid.className = 'StatsHeroGrid';
+        HeroGrid.appendChild(this.BuildMetricCard('Valex Elo', String(Data.MergedElo)));
+        HeroGrid.appendChild(this.BuildMetricCard('FIDE Elo', String(Data.FideElo)));
+        HeroGrid.appendChild(this.BuildMetricCard('Games Played', String(Data.TotalGames)));
+        HeroGrid.appendChild(this.BuildMetricCard('Play Streak', `${Data.StreakDays}d`));
+        HeroGrid.appendChild(this.BuildMetricCard('Puzzles Solved', String(Data.PuzzleSolved)));
+        HeroGrid.appendChild(this.BuildMetricCard('Best Rush', String(Data.BestRushScore)));
+        Panel.appendChild(HeroGrid);
+
+        // Builds the Win/Draw/Loss summary and White vs Black split.
+        const RecordBox = document.createElement('div');
+        RecordBox.className = 'StatsSectionBox';
+        const RecordTitle = document.createElement('div');
+        RecordTitle.className = 'StatsSectionTitle';
+        RecordTitle.textContent = Data.TotalGames > Zero
+            ? `Record: ${Data.Wins}W · ${Data.Draws}D · ${Data.Losses}L (${Data.WinPercent}% win rate)`
+            : 'No finished games recorded yet — play a match to track your stats!';
+        RecordBox.appendChild(RecordTitle);
+        if (Data.TotalGames > Zero) {
+            const SideRow = document.createElement('div');
+            SideRow.className = 'StatsSideSplit';
+            SideRow.textContent = `As White: ${Data.WhiteWinPercent}% (${Data.WhiteGames}g) · As Black: ${Data.BlackWinPercent}% (${Data.BlackGames}g)`;
+            RecordBox.appendChild(SideRow);
+        }
+        Panel.appendChild(RecordBox);
+
+        // Builds the recent form W/D/L pill strip when finished games exist.
+        if (Data.RecentForm.length > Zero) {
+            const FormBox = document.createElement('div');
+            FormBox.className = 'StatsSectionBox';
+            const FormLabel = document.createElement('div');
+            FormLabel.className = 'StatsSectionTitle';
+            FormLabel.textContent = `Recent Form (Last ${Data.RecentForm.length})`;
+            const Strip = document.createElement('div');
+            Strip.className = 'StatsFormStrip';
+            for (let Index = Zero; Index < Data.RecentForm.length; Index += One) {
+                const Outcome = Data.RecentForm[Index];
+                const Pill = document.createElement('span');
+                Pill.className = `StatsFormPill StatsForm_${Outcome}`;
+                Pill.textContent = Outcome === 'win' ? 'W' : (Outcome === 'draw' ? 'D' : 'L');
+                Strip.appendChild(Pill);
+            }
+            FormBox.appendChild(FormLabel);
+            FormBox.appendChild(Strip);
+            Panel.appendChild(FormBox);
+        }
+
+        // Builds the top openings win-rate breakdown.
+        if (Data.TopOpenings.length > Zero) {
+            const OpenBox = document.createElement('div');
+            OpenBox.className = 'StatsSectionBox';
+            const OpenLabel = document.createElement('div');
+            OpenLabel.className = 'StatsSectionTitle';
+            OpenLabel.textContent = 'Most Played Openings';
+            OpenBox.appendChild(OpenLabel);
+            for (let Index = Zero; Index < Data.TopOpenings.length; Index += One) {
+                const Entry = Data.TopOpenings[Index];
+                const Row = document.createElement('div');
+                Row.className = 'StatsOpeningRow';
+                const NameSpan = document.createElement('span');
+                NameSpan.textContent = Entry.Name;
+                const ScoreSpan = document.createElement('span');
+                const WinPct = Math.round((Entry.Wins / Entry.Games) * StatsPercentFull);
+                ScoreSpan.className = 'StatsOpeningMeta';
+                ScoreSpan.textContent = `${Entry.Games}g · ${WinPct}% W`;
+                Row.appendChild(NameSpan);
+                Row.appendChild(ScoreSpan);
+                OpenBox.appendChild(Row);
+            }
+            Panel.appendChild(OpenBox);
+        }
+
+        // Builds the Deep Insights section and Reset Elo action button.
+        Panel.appendChild(this.BuildDeepInsightsBox(Games || []));
+        if (typeof this.OnResetElo === 'function') {
+            const ActionRow = document.createElement('div');
+            ActionRow.className = 'Controls';
+            const ResetBtn = document.createElement('button');
+            ResetBtn.type = 'button';
+            ResetBtn.className = 'DangerButton';
+            const ResetIcon = document.createElement('i');
+            ResetIcon.setAttribute('data-lucide', 'rotate-ccw');
+            const ResetLabel = document.createElement('span');
+            ResetLabel.textContent = 'Reset Elo';
+            ResetBtn.appendChild(ResetIcon);
+            ResetBtn.appendChild(ResetLabel);
+            ResetBtn.addEventListener('click', () => this.OnResetElo());
+            ActionRow.appendChild(ResetBtn);
+            Panel.appendChild(ActionRow);
+        }
+        this.Root.appendChild(Panel);
+        if (window.lucide && window.lucide.createIcons) {
+            window.lucide.createIcons();
+        }
+    }
+
+    // Builds the Deep Insights card summarizing phase accuracy, blundered pieces, and game length.
+    BuildDeepInsightsBox(Games) {
+        // Computes average move length and aggregates persisted Game Review insights.
+        const Box = document.createElement('div');
+        Box.className = 'StatsSectionBox';
+        const Title = document.createElement('div');
+        Title.className = 'StatsSectionTitle';
+        Title.textContent = 'Deep Insights';
+        Box.appendChild(Title);
+        const Insights = this.LoadInsights();
+        let TotalPlies = Zero;
+        let CountedGames = Zero;
+        for (let Index = Zero; Index < Games.length; Index += One) {
+            const Hist = Games[Index] && Games[Index].History ? Games[Index].History : [];
+            if (Hist.length > Zero) {
+                TotalPlies += Hist.length;
+                CountedGames += One;
+            }
+        }
+        const AvgMoves = CountedGames > Zero ? Math.round(TotalPlies / (CountedGames * Two)) : Zero;
+        const LengthRow = document.createElement('div');
+        LengthRow.className = 'StatsOpeningRow';
+        const LenLabel = document.createElement('span');
+        LenLabel.textContent = 'Average Game Length';
+        const LenVal = document.createElement('span');
+        LenVal.className = 'StatsOpeningMeta';
+        LenVal.textContent = CountedGames > Zero ? `${AvgMoves} moves` : '—';
+        LengthRow.appendChild(LenLabel);
+        LengthRow.appendChild(LenVal);
+        Box.appendChild(LengthRow);
+
+        // Displays Opening, Middlegame, and Endgame accuracy from reviewed games.
+        const Phases = [
+            { Label: 'Opening Accuracy', Sum: Insights.OpeningSum, Count: Insights.OpeningCount },
+            { Label: 'Middlegame Accuracy', Sum: Insights.MiddlegameSum, Count: Insights.MiddlegameCount },
+            { Label: 'Endgame Accuracy', Sum: Insights.EndgameSum, Count: Insights.EndgameCount }
+        ];
+        for (let Index = Zero; Index < Phases.length; Index += One) {
+            const Phase = Phases[Index];
+            const Row = document.createElement('div');
+            Row.className = 'StatsOpeningRow';
+            const Left = document.createElement('span');
+            Left.textContent = Phase.Label;
+            const Right = document.createElement('span');
+            Right.className = 'StatsOpeningMeta';
+            Right.textContent = Phase.Count > Zero ? `${Math.round(Phase.Sum / Phase.Count)}%` : 'Run a Game Review';
+            Row.appendChild(Left);
+            Row.appendChild(Right);
+            Box.appendChild(Row);
+        }
+
+        // Identifies the piece type most frequently involved in player mistakes and blunders.
+        const PieceEntries = Object.entries(Insights.BlunderedPieces || {}).sort((A, B) => B[One] - A[One]);
+        const BlunderRow = document.createElement('div');
+        BlunderRow.className = 'StatsOpeningRow';
+        const BlunderLabel = document.createElement('span');
+        BlunderLabel.textContent = 'Most Blundered Piece';
+        const BlunderVal = document.createElement('span');
+        BlunderVal.className = 'StatsOpeningMeta';
+        if (PieceEntries.length > Zero) {
+            const TopPiece = PieceEntries[Zero][Zero];
+            const TopCount = PieceEntries[Zero][One];
+            const PrettyName = TopPiece.charAt(Zero).toUpperCase() + TopPiece.slice(One);
+            BlunderVal.textContent = `${PrettyName} (${TopCount})`;
+        } else {
+            BlunderVal.textContent = 'None yet';
+        }
+        BlunderRow.appendChild(BlunderLabel);
+        BlunderRow.appendChild(BlunderVal);
+        Box.appendChild(BlunderRow);
+        return Box;
+    }
+
+    // Builds an individual hero metric card for the Stats Dashboard.
+    BuildMetricCard(LabelText, ValueText) {
+        // Creates a compact bordered card with label and prominent value.
+        const Card = document.createElement('div');
+        Card.className = 'ReviewAccuracyCard';
+        const Label = document.createElement('span');
+        Label.className = 'ReviewAccuracySide';
+        Label.textContent = LabelText;
+        const Value = document.createElement('span');
+        Value.className = 'ReviewAccuracyValue';
+        Value.textContent = ValueText;
+        Card.appendChild(Label);
+        Card.appendChild(Value);
+        return Card;
+    }
+}

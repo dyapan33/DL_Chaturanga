@@ -68,6 +68,7 @@ class MultiplayerManager {
         this.HostTimeSeconds = Zero;
         this.HostIncrementSeconds = Zero;
         this.HostInitialFen = '';
+        this.HostVariant = 'standard';
         this.Broadcast = null;
         this.PeerInstance = null;
         this.PeerConnection = null;
@@ -310,7 +311,7 @@ class MultiplayerManager {
     }
 
     // Creates and hosts a new multiplayer room with the host playing HostColor.
-    CreateRoom(HostColor, HostName, TimeSeconds, IncrementSeconds, PresetRoomCode, InitialFen) {
+    CreateRoom(HostColor, HostName, TimeSeconds, IncrementSeconds, PresetRoomCode, InitialFen, VariantName) {
         // Cleans up any previous session and initializes a new room code and blinded ID.
         this.Disconnect();
         const CleanedPreset = this.ExtractRoomCode(PresetRoomCode);
@@ -324,6 +325,7 @@ class MultiplayerManager {
         this.HostTimeSeconds = Number(TimeSeconds) || Zero;
         this.HostIncrementSeconds = Number(IncrementSeconds) || Zero;
         this.HostInitialFen = typeof InitialFen === 'string' ? InitialFen.trim() : '';
+        this.HostVariant = typeof VariantName === 'string' && VariantName ? VariantName : 'standard';
 
         // Opens local transport, cross-device HTTPS/WSS relay, and WebRTC host peer.
         this.OpenLocalTransport(this.BlindedRoomId);
@@ -476,8 +478,8 @@ class MultiplayerManager {
             }
         }
 
-        // Connects to the HTTPS SSE stream as an additional firewall-safe fallback.
-        if (typeof EventSource === 'function') {
+        // Connects to the HTTPS SSE stream only when WebSocket is unavailable (avoids CORS noise).
+        if (!this.RelaySocket && typeof EventSource === 'function') {
             try {
                 const Stream = new EventSource(`${RelayHttpPrefix}${BlindedId}/sse`);
                 this.RelayStream = Stream;
@@ -525,6 +527,8 @@ class MultiplayerManager {
         try {
             fetch(`${RelayHttpPrefix}${this.BlindedRoomId}`, {
                 method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'text/plain' },
                 body: JSON.stringify(SealedEnvelope)
             }).catch(() => {});
         } catch (Error) {
@@ -714,7 +718,8 @@ class MultiplayerManager {
                 GuestName: OpponentName,
                 TimeSeconds: this.HostTimeSeconds,
                 IncrementSeconds: this.HostIncrementSeconds,
-                InitialFen: this.HostInitialFen
+                InitialFen: this.HostInitialFen,
+                Variant: this.HostVariant
             });
             if (!this.MatchStarted && this.OnEventCallback) {
                 this.MatchStarted = true;
@@ -725,7 +730,8 @@ class MultiplayerManager {
                     OpponentName: OpponentName,
                     TimeSeconds: this.HostTimeSeconds,
                     IncrementSeconds: this.HostIncrementSeconds,
-                    InitialFen: this.HostInitialFen
+                    InitialFen: this.HostInitialFen,
+                    Variant: this.HostVariant
                 });
             }
             return;
@@ -749,7 +755,8 @@ class MultiplayerManager {
                     OpponentName: OpponentName,
                     TimeSeconds: Number(Payload.TimeSeconds) || Zero,
                     IncrementSeconds: Number(Payload.IncrementSeconds) || Zero,
-                    InitialFen: typeof Payload.InitialFen === 'string' ? Payload.InitialFen : ''
+                    InitialFen: typeof Payload.InitialFen === 'string' ? Payload.InitialFen : '',
+                    Variant: typeof Payload.Variant === 'string' && Payload.Variant ? Payload.Variant : 'standard'
                 });
             }
             return;

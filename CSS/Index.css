@@ -169,6 +169,41 @@
     box-shadow: var(--Zero) var(--ShadowOffsetY) var(--ShadowBlur) var(--AccentGlowColor);
 }
 
+.SidebarDropdown {
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowGap);
+}
+
+.SidebarDropdownToggle {
+    position: relative;
+}
+
+.SidebarDropdownToggle.ActiveSidebarDropdown {
+    border-color: var(--Accent);
+}
+
+.SidebarDropdownChevron {
+    position: absolute;
+    right: var(--ControlPadding);
+    transition: transform var(--FastTransition) var(--SmoothCurve);
+}
+
+.SidebarDropdownToggle.Open .SidebarDropdownChevron {
+    transform: rotate(var(--HalfTurnAngle));
+}
+
+.SidebarDropdownMenu {
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowGap);
+    padding: var(--RowGap);
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--ControlRadius);
+    animation: PanelEnter var(--FastTransition) var(--SmoothCurve);
+}
+
 .SidebarGamesHeader {
     display: flex;
     align-items: center;
@@ -1226,6 +1261,342 @@
 .ReviewClass_blunder {
     background: var(--ClassBlunderColor);
     color: var(--PureWhite);
+}
+
+.FogHiddenSquare {
+    background: var(--FogSquareBg) !important;
+    box-shadow: inset var(--Zero) var(--Zero) var(--ShadowBlur) var(--CanvasBg);
+}
+
+.FogHiddenSquare .Coord {
+    color: var(--PanelBorder);
+}
+
+.ReviewEvalGraphWrap {
+    width: var(--FullPercent);
+    height: var(--EvalGraphHeight);
+    background: var(--EvalBarDarkBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--EvalBarRadius);
+    overflow: hidden;
+    margin-bottom: var(--RowMarginBottom);
+    cursor: pointer;
+}
+
+.ReviewEvalGraphSvg {
+    width: var(--FullPercent);
+    height: var(--FullPercent);
+    display: block;
+}
+
+.RetryMistakeRow {
+    display: flex;
+    gap: var(--RowGap);
+    margin-top: var(--CoordOffsetX);
+}
+
+.RetryMistakeStatus {
+    font-size: var(--SmallFontSize);
+    font-weight: var(--MediumWeight);
+    color: var(--OverColor);
+}
+
+.BotTraitBadge {
+    padding: var(--ActivePressY) var(--RowGap);
+    border-radius: var(--BadgeRadius);
+    background: var(--ActiveMoveBack);
+    color: var(--AccentHover);
+    font-size: var(--CoordFontSize);
+    font-weight: var(--CoordWeight);
+}
+
+.OpponentTraitRow {
+    margin-top: var(--LineMarginTop);
+}
+
+.BotSpeechBubble {
+    margin-top: var(--LineMarginTop);
+    padding: var(--RowGap) var(--ControlPadding);
+    border-radius: var(--ControlRadius);
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-left: var(--OutlineWidth) solid var(--Accent);
+    font-size: var(--SmallFontSize);
+    color: var(--PanelText);
+    line-height: var(--CoachLineHeight);
+}
+
+.StatsHeroGrid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--RowGap);
+    margin-bottom: var(--RowMarginBottom);
+}
+
+.StatsHeroGrid .ReviewAccuracyCard {
+    min-width: calc(var(--HalfPercent) - var(--RowGap));
+}
+
+.StatsSectionBox {
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--ControlRadius);
+    padding: var(--ControlPadding);
+    margin-bottom: var(--RowMarginBottom);
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowGap);
+}
+
+.StatsSectionTitle {
+    font-size: var(--ControlFontSize);
+    font-weight: var(--CoordWeight);
+    color: var(--PanelText);
+}
+
+.StatsSideSplit {
+    font-size: var(--SmallFontSize);
+    color: var(--MutedText);
+}
+
+.StatsFormStrip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--CoordOffsetX);
+}
+
+.StatsFormPill {
+    width: var(--StatsFormPillSize);
+    height: var(--StatsFormPillSize);
+    border-radius: var(--EvalBarRadius);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--SmallFontSize);
+    font-weight: var(--CoordWeight);
+    color: var(--CanvasBg);
+}
+
+.StatsForm_win {
+    background: var(--ClassBestColor);
+}
+
+.StatsForm_draw {
+    background: var(--MutedText);
+}
+
+.StatsForm_loss {
+    background: var(--ClassBlunderColor);
+    color: var(--PureWhite);
+}
+
+.StatsOpeningRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--RowGap);
+    font-size: var(--SmallFontSize);
+    color: var(--PanelText);
+    padding-top: var(--CoordOffsetY);
+    border-top: var(--ControlBorderWidth) solid var(--PanelBorder);
+}
+
+.StatsOpeningMeta {
+    color: var(--AccentHover);
+    font-weight: var(--MediumWeight);
+    white-space: nowrap;
+}
+
+.AnalysisLineList {
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowGap);
+    margin-bottom: var(--RowMarginBottom);
+}
+
+.AnalysisLineCard {
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--ControlRadius);
+    padding: var(--RowGap) var(--ControlPadding);
+    display: flex;
+    align-items: center;
+    gap: var(--RowGap);
+    cursor: pointer;
+    text-align: left;
+    color: var(--PanelText);
+    transition: border-color var(--FastTransition) ease, background-color var(--FastTransition) ease;
+}
+
+.AnalysisLineCard:hover {
+    border-color: var(--AccentHover);
+    background: var(--SurfaceElevated);
+}
+
+.AnalysisLineMoves {
+    font-size: var(--SmallFontSize);
+    color: var(--PanelText);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ExplorerMoveRow {
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--ControlRadius);
+    padding: var(--RowGap) var(--ControlPadding);
+    display: flex;
+    flex-direction: column;
+    gap: var(--CoordOffsetX);
+    cursor: pointer;
+    text-align: left;
+    color: var(--PanelText);
+    transition: border-color var(--FastTransition) ease;
+}
+
+.ExplorerMoveRow:hover {
+    border-color: var(--AccentHover);
+}
+
+.ExplorerMoveTop {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--RowGap);
+    font-size: var(--ControlFontSize);
+}
+
+.ExplorerWdlBar {
+    display: flex;
+    width: var(--FullPercent);
+    height: var(--ReviewProgressHeight);
+    border-radius: var(--BadgeRadius);
+    overflow: hidden;
+    background: var(--SurfaceElevated);
+}
+
+.ExplorerWdlWhite {
+    background: var(--EvalBarLightBg);
+}
+
+.ExplorerWdlDraw {
+    background: var(--MutedText);
+}
+
+.ExplorerWdlBlack {
+    background: var(--EvalBarDarkBg);
+}
+
+.BattleScoreboard {
+    display: flex;
+    gap: var(--RowGap);
+    margin-bottom: var(--RowMarginBottom);
+}
+
+.TournamentPlayerList {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--CoordOffsetX);
+}
+
+.TournamentStack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowMarginBottom);
+}
+
+.TournamentCodeCard {
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--ControlRadius);
+    padding: var(--ControlPadding);
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowGap);
+}
+
+.TournamentCodeHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--RowGap);
+}
+
+.TournamentCodeValue {
+    font-size: var(--CodeFontSize);
+    font-weight: var(--CoordWeight);
+    letter-spacing: var(--CoordOffsetY);
+    color: var(--AccentHover);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.TournamentSpectateBar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowGap);
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--Accent);
+    border-radius: var(--ControlRadius);
+    padding: var(--ControlPadding);
+}
+
+.TournamentEmptyNote {
+    font-size: var(--SmallFontSize);
+    color: var(--MutedText);
+}
+
+.TournamentPlayerChip {
+    padding: var(--CoordOffsetY) var(--BadgePadX);
+    border-radius: var(--BadgeRadius);
+    background: var(--SurfaceElevated);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    font-size: var(--SmallFontSize);
+    color: var(--PanelText);
+}
+
+.TournamentPlayerEliminated {
+    opacity: var(--DisabledOpacity);
+    text-decoration: line-through;
+}
+
+.TournamentRoundBox {
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--ControlRadius);
+    padding: var(--ControlPadding);
+    margin-bottom: var(--RowMarginBottom);
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowGap);
+}
+
+.TournamentMatchCard {
+    background: var(--SurfaceElevated);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--ControlRadius);
+    padding: var(--RowGap) var(--ControlPadding);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--RowGap);
+    font-size: var(--SmallFontSize);
+}
+
+.TournamentMatchActive {
+    border-color: var(--Accent);
+}
+
+.TournamentChampionBanner {
+    background: var(--ActiveMoveBack);
+    border: var(--ControlBorderWidth) solid var(--VictoryColor);
+    border-radius: var(--ControlRadius);
+    padding: var(--ControlPadding);
+    margin-bottom: var(--RowMarginBottom);
+    text-align: center;
+    font-weight: var(--CoordWeight);
+    color: var(--VictoryColor);
 }
 
 @media (max-width: 750px) {

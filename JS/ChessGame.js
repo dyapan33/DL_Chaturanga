@@ -101,7 +101,7 @@ class ChessGame {
     }
 
     // Starts a new game with the selected bot Elo, handicap, side color, mode, and variant.
-    Start(EloRating, OddsPieces, OddsTimes, PlayerColor, IsMultiplayer, IsSandbox, IsChess960, PresetFen) {
+    Start(EloRating, OddsPieces, OddsTimes, PlayerColor, IsMultiplayer, IsSandbox, VariantOrChess960, PresetFen) {
         // Stores the game configuration parameters and resets state flags.
         this.BotElo = EloRating;
         this.OddsPieces = OddsPieces;
@@ -109,6 +109,11 @@ class ChessGame {
         this.PlayerColor = PlayerColor || 'w';
         this.IsMultiplayer = Boolean(IsMultiplayer);
         this.IsSandbox = Boolean(IsSandbox);
+        this.Variant = VariantOrChess960 === true
+            ? 'chess960'
+            : (typeof VariantOrChess960 === 'string' && VariantOrChess960 ? VariantOrChess960 : 'standard');
+        this.WhiteChecksGiven = Zero;
+        this.BlackChecksGiven = Zero;
         this.TimesTaken = Zero;
         this.WhiteTurn = true;
         this.HalfMoveClock = Zero;
@@ -131,7 +136,7 @@ class ChessGame {
         this.IsCheckmate = false;
 
         // Populates the starting board (standard, Chess960, or custom FEN) and records frame zero.
-        this.IsChess960 = Boolean(IsChess960);
+        this.IsChess960 = this.Variant === 'chess960';
         if (typeof PresetFen === 'string' && PresetFen.trim() !== '') {
             this.SetupInitialBoard();
             this.LoadFen(PresetFen.trim());
@@ -325,6 +330,12 @@ class ChessGame {
             PlayerColor: this.PlayerColor,
             IsMultiplayer: this.IsMultiplayer,
             IsSandbox: this.IsSandbox,
+            Variant: this.Variant || 'standard',
+            WhiteChecksGiven: this.WhiteChecksGiven || Zero,
+            BlackChecksGiven: this.BlackChecksGiven || Zero,
+            VisibleSquares: (this.Variant === 'fog' && !this.GameOver && !this.IsSandbox)
+                ? this.ComputeVisibleSquares(this.PlayerColor)
+                : null,
             History: this.History.slice(),
             SanHistory: this.SanHistory.slice(),
             Pgn: this.GeneratePgn(),
@@ -378,7 +389,9 @@ class ChessGame {
             LastSpecialText: this.LastSpecialText,
             Result: this.Result,
             GameOver: this.GameOver,
-            IsCheckmate: this.IsCheckmate
+            IsCheckmate: this.IsCheckmate,
+            WhiteChecksGiven: this.WhiteChecksGiven,
+            BlackChecksGiven: this.BlackChecksGiven
         });
     }
 
@@ -411,6 +424,8 @@ class ChessGame {
         this.Result = Saved.Result;
         this.GameOver = Saved.GameOver;
         this.IsCheckmate = Saved.IsCheckmate;
+        this.WhiteChecksGiven = Saved.WhiteChecksGiven || Zero;
+        this.BlackChecksGiven = Saved.BlackChecksGiven || Zero;
 
         // Returns true to indicate that the undo succeeded.
         return true;
@@ -494,6 +509,19 @@ class ChessGame {
             const BotName = GetBotName(this.BotElo);
             this.Result = `You resigned. ${BotName} wins!`;
         }
+        return true;
+    }
+
+    // Awards an immediate win to the remaining player when their multiplayer opponent disconnects.
+    ForfeitDisconnect(DisconnectedColor) {
+        // Ends the game cleanly and sets the winning result for the remaining side.
+        if (this.GameOver) {
+            return false;
+        }
+        this.GameOver = true;
+        this.Result = DisconnectedColor === 'w'
+            ? 'Black wins (opponent left)!'
+            : 'White wins (opponent left)!';
         return true;
     }
 
@@ -962,6 +990,31 @@ class ChessGame {
             this.SanHistory[LastIdx] = BaseSan + (LegalMoves.length === Zero ? '#' : '+');
         }
 
+        // Evaluates Three-Check variant win condition when a side gives its third check.
+        if (InCheck && this.Variant === 'threecheck') {
+            if (!this.WhiteTurn) {
+                this.WhiteChecksGiven += One;
+            } else {
+                this.BlackChecksGiven += One;
+            }
+            if (this.WhiteChecksGiven >= Three || this.BlackChecksGiven >= Three) {
+                this.GameOver = true;
+                const WinnerColor = this.WhiteChecksGiven >= Three ? 'w' : 'b';
+                this.Result = this.FormatVariantWinResult(WinnerColor, 'Three-Check');
+                return;
+            }
+        }
+
+        // Evaluates King of the Hill win condition when a king reaches d4, e4, d5, or e5.
+        if (this.Variant === 'koth') {
+            const MoverWasWhite = !this.WhiteTurn;
+            if (this.IsKingOnHill(MoverWasWhite)) {
+                this.GameOver = true;
+                this.Result = this.FormatVariantWinResult(MoverWasWhite ? 'w' : 'b', 'King of the Hill');
+                return;
+            }
+        }
+
         // Checks for checkmate (FIDE Article 5.1.1) and stalemate (FIDE Article 5.2.1) first.
         if (LegalMoves.length === Zero) {
             this.GameOver = true;
@@ -1001,8 +1054,63 @@ class ChessGame {
         }
     }
 
+    // Formats a variant victory message matching bot or multiplayer perspective.
+    FormatVariantWinResult(WinnerColor, VariantLabel) {
+        // Uses White/Black labels in multiplayer/sandbox and You/BotName in bot games.
+        if (this.IsMultiplayer || this.IsSandbox) {
+            return WinnerColor === 'w' ? `White wins by ${VariantLabel}!` : `Black wins by ${VariantLabel}!`;
+        }
+        const BotName = GetBotName(this.BotElo);
+        return WinnerColor === this.PlayerColor ? `You win by ${VariantLabel}!` : `${BotName} wins by ${VariantLabel}!`;
+    }
+
+    // Checks whether ForWhite's king stands on one of the four central King of the Hill squares.
+    IsKingOnHill(ForWhite) {
+        // Inspects the king's algebraic square for d4, e4, d5, or e5.
+        const KingSq = this.FindKingSquare(this.Board, ForWhite);
+        return KingSq === 'd4' || KingSq === 'e4' || KingSq === 'd5' || KingSq === 'e5';
+    }
+
+    // Computes the list of board squares visible to ColorCode in Fog of War mode.
+    ComputeVisibleSquares(ColorCode) {
+        // Marks every friendly piece square and every square reachable by friendly pieces.
+        const ForWhite = ColorCode !== 'b';
+        const Visible = new Set();
+        for (let Row = Zero; Row < Eight; Row += One) {
+            for (let Col = Zero; Col < Eight; Col += One) {
+                const Piece = this.Board[Row][Col];
+                if (!Piece || this.IsWhitePiece(Piece) !== ForWhite) {
+                    continue;
+                }
+                Visible.add(this.CoordsToSquare(Row, Col));
+                if (Piece.toUpperCase() === 'P') {
+                    const Step = ForWhite ? NegativeOne : One;
+                    const NextRow = Row + Step;
+                    if (this.IsInsideBoard(NextRow, Col)) {
+                        Visible.add(this.CoordsToSquare(NextRow, Col));
+                    }
+                    if (this.IsInsideBoard(NextRow, Col - One)) {
+                        Visible.add(this.CoordsToSquare(NextRow, Col - One));
+                    }
+                    if (this.IsInsideBoard(NextRow, Col + One)) {
+                        Visible.add(this.CoordsToSquare(NextRow, Col + One));
+                    }
+                }
+            }
+        }
+        const PseudoMoves = this.GeneratePseudoMoves(this.Board, ForWhite, false);
+        for (let Index = Zero; Index < PseudoMoves.length; Index += One) {
+            Visible.add(PseudoMoves[Index].slice(Two, Four));
+        }
+        return Array.from(Visible);
+    }
+
     // Determines whether neither side can checkmate by any series of legal moves (FIDE Article 5.2.2).
     HasInsufficientMaterial() {
+        // Allows king-only endgames to continue in King of the Hill since either king can reach the center.
+        if (this.Variant === 'koth') {
+            return false;
+        }
         // Collects all minor pieces and returns false if any pawn, rook, or queen exists.
         const BishopSquareColors = [];
         let KnightCount = Zero;

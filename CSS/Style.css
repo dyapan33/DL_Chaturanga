@@ -181,6 +181,10 @@
     --ReviewProgressHeight: 7px;
     --ReviewAccuracyFontSize: 21px;
     --CoachLineHeight: 1.45;
+    --HalfTurnAngle: 180deg;
+    --FogSquareBg: rgb(19, 25, 31);
+    --EvalGraphHeight: 65px;
+    --StatsFormPillSize: 21px;
 }
 
 * {

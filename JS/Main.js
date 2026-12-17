@@ -28,6 +28,20 @@ const SandboxPiecesBlack = [
     { Code: 'p', ImagePath: 'Assets/ChessPawnBlack.svg', Name: 'Black Pawn' }
 ];
 const MaxUndoRequests = Three;
+const EvalGraphViewW = 300;
+const EvalGraphViewH = 100;
+const EvalGraphMidY = 50;
+const EvalGraphLineW = 1.5;
+const EvalGraphDotR = 3;
+const BattleMinSolveSec = 9;
+const BattleSolveRangeSec = 11;
+const AnalysisPvPlies = 5;
+const VariantLabelMap = {
+    chess960: 'Chess960',
+    threecheck: 'Three-Check',
+    koth: 'King of the Hill',
+    fog: 'Fog of War'
+};
 const MaxDrawRequests = Three;
 const RequestCooldownSeconds = Ten;
 const LowClockWarningSeconds = 15;
@@ -110,10 +124,33 @@ class Controller {
         this.Store.Initialize();
         this.ReviewEngine = new GameReviewEngine();
         this.ReviewEngine.Initialize();
+        this.StatsView = new StatsDashboardView();
+        this.StatsView.Initialize('StatsPanel', () => this.HandleResetElo());
+        this.Explorer = new OpeningExplorerEngine();
+        this.Explorer.Initialize();
+        this.Tournament = new TournamentManager();
+        this.Tournament.Initialize((TState, LiveBoards) => this.HandleTournamentUpdate(TState, LiveBoards));
+        this.ActiveTournamentMatch = null;
+        this.TournamentNotice = '';
+        this.TournamentPrefillCode = '';
+        this.TournamentHostParticipates = true;
+        this.TournamentPlayerName = '';
         this.ActiveReviewReport = null;
         this.ReviewScanning = false;
         this.ReviewScanDone = Zero;
         this.ReviewScanTotal = Zero;
+        this.RetryMistakeState = null;
+        this.ToolsMode = '';
+        this.ActiveDrillIndex = Zero;
+        this.AnalysisLines = [];
+        this.AnalysisRunId = Zero;
+        this.InPuzzleBattleMode = false;
+        this.BattleOpponentName = '';
+        this.BattleOpponentScore = Zero;
+        this.BattleNextSolveSec = Zero;
+        this.RetryMistakeState = null;
+        this.BotSpeechText = '';
+        this.LastSpeechMoveKey = '';
         this.Network = new MultiplayerManager();
         this.Network.Initialize((Payload) => this.HandleNetworkEvent(Payload));
         this.Lobby = new PublicLobbyManager();
@@ -163,14 +200,27 @@ class Controller {
         this.SidebarAudioButton = document.getElementById('SidebarAudioButton');
         this.SidebarFilterButton = document.getElementById('SidebarFilterButton');
         this.SidebarHomeButton = document.getElementById('SidebarHomeButton');
+        this.SidebarStatsButton = document.getElementById('SidebarStatsButton');
+        this.SidebarTournamentButton = document.getElementById('SidebarTournamentButton');
+        this.SidebarPuzzlesToggleButton = document.getElementById('SidebarPuzzlesToggleButton');
+        this.SidebarPuzzlesMenu = document.getElementById('SidebarPuzzlesMenu');
         this.SidebarGamesLabel = document.getElementById('SidebarGamesLabel');
         this.SidebarDailyPuzzleButton = document.getElementById('SidebarDailyPuzzleButton');
         this.SidebarRandomPuzzleButton = document.getElementById('SidebarRandomPuzzleButton');
         this.SidebarTailoredPuzzleButton = document.getElementById('SidebarTailoredPuzzleButton');
         this.SidebarPuzzleRushButton = document.getElementById('SidebarPuzzleRushButton');
+        this.SidebarPuzzleBattleButton = document.getElementById('SidebarPuzzleBattleButton');
+        this.SidebarToolsToggleButton = document.getElementById('SidebarToolsToggleButton');
+        this.SidebarToolsMenu = document.getElementById('SidebarToolsMenu');
+        this.SidebarAnalysisButton = document.getElementById('SidebarAnalysisButton');
+        this.SidebarExplorerButton = document.getElementById('SidebarExplorerButton');
+        this.SidebarDrillsButton = document.getElementById('SidebarDrillsButton');
         this.SavedGamesListBox = document.getElementById('SavedGamesList');
         this.SidebarLogo = document.getElementById('SidebarLogo');
         this.BotSelectorBox = document.getElementById('BotSelector');
+        this.StatsBox = document.getElementById('StatsPanel');
+        this.TournamentBox = document.getElementById('TournamentPanel');
+        this.ToolsBox = document.getElementById('ToolsPanel');
         this.PuzzleBox = document.getElementById('PuzzlePanel');
         this.GameReviewBox = document.getElementById('GameReviewPanel');
         this.EvalBarBox = document.getElementById('EvalBar');
@@ -215,6 +265,20 @@ class Controller {
         if (this.SidebarHomeButton) {
             this.SidebarHomeButton.addEventListener('click', GuardedReturnToSetup);
         }
+        if (this.SidebarStatsButton) {
+            this.SidebarStatsButton.addEventListener('click', () => {
+                if (!this.IsInActiveGame()) {
+                    this.OpenStatsDashboard();
+                }
+            });
+        }
+        if (this.SidebarTournamentButton) {
+            this.SidebarTournamentButton.addEventListener('click', () => {
+                if (!this.IsInActiveGame()) {
+                    this.OpenTournamentPanel('');
+                }
+            });
+        }
         if (this.MobileMenuButton) {
             this.MobileMenuButton.addEventListener('click', () => this.OpenSidebar());
         }
@@ -233,6 +297,14 @@ class Controller {
         }
         if (this.SidebarBackdrop) {
             this.SidebarBackdrop.addEventListener('click', () => this.CloseMobileSidebar());
+        }
+        if (this.SidebarPuzzlesToggleButton && this.SidebarPuzzlesMenu) {
+            this.SidebarPuzzlesToggleButton.addEventListener('click', () => {
+                const IsOpening = this.SidebarPuzzlesMenu.classList.contains('Hidden');
+                this.SidebarPuzzlesMenu.classList.toggle('Hidden', !IsOpening);
+                this.SidebarPuzzlesToggleButton.classList.toggle('Open', IsOpening);
+                this.SidebarPuzzlesToggleButton.setAttribute('aria-expanded', IsOpening ? 'true' : 'false');
+            });
         }
         if (this.SidebarDailyPuzzleButton) {
             this.SidebarDailyPuzzleButton.addEventListener('click', () => {
@@ -267,7 +339,51 @@ class Controller {
                     return;
                 }
                 this.CloseMobileSidebar();
-                this.StartPuzzleRushSession();
+                this.StartPuzzleRushSession(false);
+            });
+        }
+        if (this.SidebarPuzzleBattleButton) {
+            this.SidebarPuzzleBattleButton.addEventListener('click', () => {
+                if (this.IsInActiveGame()) {
+                    return;
+                }
+                this.CloseMobileSidebar();
+                this.StartPuzzleRushSession(true);
+            });
+        }
+        if (this.SidebarToolsToggleButton && this.SidebarToolsMenu) {
+            this.SidebarToolsToggleButton.addEventListener('click', () => {
+                const IsOpening = this.SidebarToolsMenu.classList.contains('Hidden');
+                this.SidebarToolsMenu.classList.toggle('Hidden', !IsOpening);
+                this.SidebarToolsToggleButton.classList.toggle('Open', IsOpening);
+                this.SidebarToolsToggleButton.setAttribute('aria-expanded', IsOpening ? 'true' : 'false');
+            });
+        }
+        if (this.SidebarAnalysisButton) {
+            this.SidebarAnalysisButton.addEventListener('click', () => {
+                if (this.IsInActiveGame()) {
+                    return;
+                }
+                this.CloseMobileSidebar();
+                this.StartAnalysisBoard('');
+            });
+        }
+        if (this.SidebarExplorerButton) {
+            this.SidebarExplorerButton.addEventListener('click', () => {
+                if (this.IsInActiveGame()) {
+                    return;
+                }
+                this.CloseMobileSidebar();
+                this.StartOpeningExplorer();
+            });
+        }
+        if (this.SidebarDrillsButton) {
+            this.SidebarDrillsButton.addEventListener('click', () => {
+                if (this.IsInActiveGame()) {
+                    return;
+                }
+                this.CloseMobileSidebar();
+                this.StartEndgameDrills(Zero);
             });
         }
         if (typeof window !== 'undefined' && window.addEventListener) {
@@ -307,8 +423,13 @@ class Controller {
         // Reads any ?Room= invite code or ?Fen= shared position before scrubbing the URL.
         const UrlRoomCode = this.Network.GetRoomFromUrl();
         const UrlFen = this.GetFenFromUrl();
+        const UrlTourn = this.GetTournamentFromUrl();
         this.ClearRoomQueryFromUrl();
         this.ShowPreGameSetup();
+        if (UrlTourn !== '') {
+            this.OpenTournamentPanel(UrlTourn);
+            return;
+        }
         if (UrlRoomCode !== '') {
             this.Selector.PrefillJoinCode(UrlRoomCode);
             return;
@@ -389,6 +510,18 @@ class Controller {
 
         // Shows the setup card and hides status, moves, sandbox, banner, and game buttons.
         this.BotSelectorBox.classList.remove('Hidden');
+        if (this.StatsBox) {
+            this.StatsBox.classList.add('Hidden');
+        }
+        if (this.TournamentBox && !this.Tournament.State) {
+            this.TournamentBox.classList.add('Hidden');
+        }
+        this.ToolsMode = '';
+        this.InPuzzleBattleMode = false;
+        if (this.ToolsBox) {
+            this.ToolsBox.classList.add('Hidden');
+            this.ToolsBox.innerHTML = '';
+        }
         if (this.PuzzleBox) {
             this.PuzzleBox.classList.add('Hidden');
             this.PuzzleBox.innerHTML = '';
@@ -417,17 +550,19 @@ class Controller {
     }
 
     // Starts a game against the AI bot with the selected side color, settings, clock, and variant.
-    StartBotGame(Elo, OddsPieces, OddsTimes, PlayerColor, TimeSeconds, IncrementSeconds, IsChess960) {
+    StartBotGame(Elo, OddsPieces, OddsTimes, PlayerColor, TimeSeconds, IncrementSeconds, VariantName) {
         // Disconnects any multiplayer session and configures the board orientation and clock.
         this.ClearPublicGuestTimer();
         this.Lobby.LeaveQueue();
         this.Network.Disconnect();
         const ChosenColor = PlayerColor || 'w';
         const BotName = GetBotName(Elo);
+        this.BotSpeechText = PickBotDialogue(Elo, 'GameStart');
+        this.LastSpeechMoveKey = '';
         this.ConfigureMatchClock(TimeSeconds, IncrementSeconds);
-        this.ActivateMatchSession(Elo, OddsPieces, OddsTimes, ChosenColor, false, false, Boolean(IsChess960), '');
+        this.ActivateMatchSession(Elo, OddsPieces, OddsTimes, ChosenColor, false, false, VariantName || 'standard', '');
         this.Status.SetRoomCode('');
-        const VariantTag = IsChess960 ? ' [Chess960]' : '';
+        const VariantTag = this.FormatVariantTag(VariantName);
         this.Status.SetMessage(`Playing as ${ChosenColor === 'w' ? 'White' : 'Black'} vs ${BotName} (${Elo} Elo)${VariantTag}.`);
         this.ApplyState(this.Game.GetState());
 
@@ -438,7 +573,7 @@ class Controller {
     }
 
     // Starts Sandbox mode where the user controls both sides and can add or remove pieces.
-    StartSandboxGame(PlayerColor, IsChess960, PresetFen) {
+    StartSandboxGame(PlayerColor, VariantName, PresetFen) {
         // Disconnects multiplayer, initializes Sandbox state, and shows the piece editor.
         this.ClearPublicGuestTimer();
         this.Lobby.LeaveQueue();
@@ -447,14 +582,14 @@ class Controller {
         this.SandboxTool = 'move';
         this.SandboxPiece = '';
         this.ConfigureMatchClock(Zero, Zero);
-        this.ActivateMatchSession(DefaultBotElo, '', One, ChosenColor, false, true, Boolean(IsChess960), PresetFen || '');
+        this.ActivateMatchSession(DefaultBotElo, '', One, ChosenColor, false, true, VariantName || 'standard', PresetFen || '');
         this.Status.SetRoomCode('');
         this.Status.SetMessage(PresetFen ? 'Loaded shared position in Sandbox.' : 'Control both sides, or select a tool to add or remove pieces.');
         this.ApplyState(this.Game.GetState());
     }
 
     // Creates a multiplayer room and displays its code and shareable link.
-    CreateMultiplayerGame(HostColor, HostName, TimeSeconds, IncrementSeconds, IsChess960) {
+    CreateMultiplayerGame(HostColor, HostName, TimeSeconds, IncrementSeconds, VariantName) {
         // Validates that the host entered a name before creating the room.
         const CleanName = String(HostName || '').trim();
         if (CleanName === '') {
@@ -463,14 +598,15 @@ class Controller {
         }
         this.ClearPublicGuestTimer();
         this.Lobby.LeaveQueue();
+        const ResolvedVariant = VariantName === true ? 'chess960' : (VariantName || 'standard');
         let InitialFen = '';
-        if (IsChess960) {
+        if (ResolvedVariant === 'chess960') {
             const Scratch = new ChessGame();
             Scratch.Initialize();
-            Scratch.Start(DefaultBotElo, '', One, 'w', false, true, true, '');
+            Scratch.Start(DefaultBotElo, '', One, 'w', false, true, 'chess960', '');
             InitialFen = Scratch.GenerateFen();
         }
-        const RoomInfo = this.Network.CreateRoom(HostColor || 'w', CleanName, TimeSeconds, IncrementSeconds, '', InitialFen);
+        const RoomInfo = this.Network.CreateRoom(HostColor || 'w', CleanName, TimeSeconds, IncrementSeconds, '', InitialFen, ResolvedVariant);
         this.Selector.SetCreatedRoom(RoomInfo);
     }
 
@@ -579,6 +715,9 @@ class Controller {
         this.UpdateSidebarNavActive('');
         this.Board.SetHintSquare(null);
         this.Status.SetOpeningName('');
+        if (this.StatsBox) {
+            this.StatsBox.classList.add('Hidden');
+        }
         if (this.PuzzleBox) {
             this.PuzzleBox.classList.add('Hidden');
             this.PuzzleBox.innerHTML = '';
@@ -604,6 +743,9 @@ class Controller {
         }
         this.Board.SetFlipped(PlayerColor === 'b');
         this.BotSelectorBox.classList.add('Hidden');
+        if (this.StatsBox) {
+            this.StatsBox.classList.add('Hidden');
+        }
         if (this.SandboxBox) {
             if (IsSandbox) {
                 this.SandboxBox.classList.remove('Hidden');
@@ -615,7 +757,7 @@ class Controller {
         this.MoveListBox.classList.remove('Hidden');
         this.GameControlsBox.classList.remove('Hidden');
         this.PostGameControlsBox.classList.add('Hidden');
-        this.Game.Start(Elo, OddsPieces, OddsTimes, PlayerColor, IsMultiplayer, IsSandbox, Boolean(IsChess960), PresetFen || '');
+        this.Game.Start(Elo, OddsPieces, OddsTimes, PlayerColor, IsMultiplayer, IsSandbox, IsChess960 || 'standard', PresetFen || '');
         this.State = this.Game.GetState();
         this.UpdateSidebarLockState();
         this.RenderSavedGamesSidebar();
@@ -1015,18 +1157,22 @@ class Controller {
             this.OpponentName = String(Payload.OpponentName || '').trim() || 'Opponent';
             this.ConfigureMatchClock(Payload.TimeSeconds, Payload.IncrementSeconds);
             const PresetFen = typeof Payload.InitialFen === 'string' ? Payload.InitialFen : '';
-            this.ActivateMatchSession(DefaultBotElo, '', One, AssignedColor, true, false, false, PresetFen);
+            const VariantName = typeof Payload.Variant === 'string' && Payload.Variant ? Payload.Variant : 'standard';
+            this.ActivateMatchSession(DefaultBotElo, '', One, AssignedColor, true, false, VariantName, PresetFen);
             this.Status.SetRoomCode(this.Network.RoomCode);
-            this.Status.SetMessage(`Multiplayer vs ${this.OpponentName} (${AssignedColor === 'w' ? 'White' : 'Black'}).`);
+            const VariantTag = this.FormatVariantTag(VariantName);
+            this.Status.SetMessage(`Multiplayer vs ${this.OpponentName} (${AssignedColor === 'w' ? 'White' : 'Black'})${VariantTag}.`);
             this.ApplyState(this.Game.GetState());
             return;
         }
 
-        // Notifies the local player if the remote opponent closed their tab or timed out.
+        // Awards an immediate win to the local player if the remote opponent leaves or disconnects.
         if (Payload.Type === 'OpponentDisconnected') {
             if (this.GameStarted && this.State && this.State.IsMultiplayer && !this.State.GameOver) {
-                this.Status.SetMessage(`${this.OpponentName || 'Opponent'} disconnected.`);
-                this.Status.Render(this.State);
+                const OpponentColor = this.State.PlayerColor === 'w' ? 'b' : 'w';
+                this.Game.ForfeitDisconnect(OpponentColor);
+                this.Status.SetMessage(`${this.OpponentName || 'Opponent'} left the game — you win!`);
+                this.ApplyState(this.Game.GetState());
             }
             return;
         }
@@ -1634,6 +1780,7 @@ class Controller {
         }
 
         // Updates the viewed frame index and refreshes the move list navigation UI.
+        this.RetryMistakeState = null;
         this.HidePromotionPicker();
         this.ViewedFrameIndex = FrameIndex;
         const LatestIndex = SourceState.Frames.length - One;
@@ -1762,10 +1909,16 @@ class Controller {
         // Applies ActiveSidebarNav to the matching sidebar button and clears the others.
         const Entries = [
             { Key: 'home', Button: this.SidebarHomeButton },
+            { Key: 'stats', Button: this.SidebarStatsButton },
+            { Key: 'tournament', Button: this.SidebarTournamentButton },
             { Key: 'daily', Button: this.SidebarDailyPuzzleButton },
             { Key: 'random', Button: this.SidebarRandomPuzzleButton },
             { Key: 'tailored', Button: this.SidebarTailoredPuzzleButton },
-            { Key: 'rush', Button: this.SidebarPuzzleRushButton }
+            { Key: 'rush', Button: this.SidebarPuzzleRushButton },
+            { Key: 'battle', Button: this.SidebarPuzzleBattleButton },
+            { Key: 'analysis', Button: this.SidebarAnalysisButton },
+            { Key: 'explorer', Button: this.SidebarExplorerButton },
+            { Key: 'drills', Button: this.SidebarDrillsButton }
         ];
         for (let Index = Zero; Index < Entries.length; Index += One) {
             const Entry = Entries[Index];
@@ -1777,6 +1930,20 @@ class Controller {
             } else {
                 Entry.Button.classList.remove('ActiveSidebarNav');
             }
+        }
+        if (this.SidebarPuzzlesToggleButton) {
+            const IsPuzzleNav = ActiveKey === 'daily'
+                || ActiveKey === 'random'
+                || ActiveKey === 'tailored'
+                || ActiveKey === 'rush'
+                || ActiveKey === 'battle';
+            this.SidebarPuzzlesToggleButton.classList.toggle('ActiveSidebarDropdown', IsPuzzleNav);
+        }
+        if (this.SidebarToolsToggleButton) {
+            const IsToolsNav = ActiveKey === 'analysis'
+                || ActiveKey === 'explorer'
+                || ActiveKey === 'drills';
+            this.SidebarToolsToggleButton.classList.toggle('ActiveSidebarDropdown', IsToolsNav);
         }
     }
 
@@ -1947,6 +2114,9 @@ class Controller {
             this.WorkspaceLayout.classList.remove('PreGameLayout');
         }
         this.BotSelectorBox.classList.add('Hidden');
+        if (this.StatsBox) {
+            this.StatsBox.classList.add('Hidden');
+        }
         if (this.SandboxBox) {
             this.SandboxBox.classList.add('Hidden');
         }
@@ -2135,6 +2305,7 @@ class Controller {
         this.Board.ApplyState(NewState, AllowBoardMoves);
         this.Moves.Render(DisplayMoves, this.ViewedFrameIndex, LatestIndex);
         this.Status.Render(NewState);
+        this.UpdateBotReactiveSpeech(NewState);
         this.RenderOpponentBanner(NewState);
         this.UpdateEmotiveMood(NewState);
         if (!this.InPuzzleMode) {
@@ -2144,9 +2315,15 @@ class Controller {
                 this.RenderSavedGamesSidebar();
             }
         }
-        if (NewState.IsSandbox) {
+        if (NewState.IsSandbox && !this.ToolsMode) {
             this.RenderSandboxPanel();
         }
+        if (this.ToolsMode === 'analysis') {
+            this.RunLiveAnalysisPass(NewState.Fen);
+        } else if (this.ToolsMode === 'explorer' || this.ToolsMode === 'drill') {
+            this.RenderToolsPanel();
+        }
+        this.SyncActiveTournamentMatchState(NewState);
         if (this.InPuzzleMode) {
             this.RenderPuzzlePanel();
         }
@@ -2238,13 +2415,49 @@ class Controller {
             NameSpan.textContent = this.OpponentName || 'Opponent';
         } else {
             const BotName = GetBotName(State.BotElo);
+            const Personality = GetBotPersonality(State.BotElo);
             NameSpan.textContent = `${BotName} (${State.BotElo} Elo)`;
+            const TraitBadge = document.createElement('span');
+            TraitBadge.className = 'BotTraitBadge';
+            TraitBadge.textContent = Personality.Trait;
+            Left.appendChild(Icon);
+            Left.appendChild(Prefix);
+            Card.appendChild(Left);
+            Card.appendChild(NameSpan);
+            Panel.appendChild(Card);
+            const TraitRow = document.createElement('div');
+            TraitRow.className = 'ReviewMetaLine OpponentTraitRow';
+            TraitRow.appendChild(TraitBadge);
+            if (State.Variant === 'threecheck') {
+                const CheckBadge = document.createElement('span');
+                CheckBadge.className = 'ReviewEvalSwing';
+                CheckBadge.textContent = `Checks: W ${State.WhiteChecksGiven || Zero}/3 · B ${State.BlackChecksGiven || Zero}/3`;
+                TraitRow.appendChild(CheckBadge);
+            }
+            Panel.appendChild(TraitRow);
+            if (this.BotSpeechText) {
+                const Speech = document.createElement('div');
+                Speech.className = 'BotSpeechBubble';
+                Speech.textContent = `"${this.BotSpeechText}"`;
+                Panel.appendChild(Speech);
+            }
         }
-        Left.appendChild(Icon);
-        Left.appendChild(Prefix);
-        Card.appendChild(Left);
-        Card.appendChild(NameSpan);
-        Panel.appendChild(Card);
+        if (State.IsMultiplayer) {
+            Left.appendChild(Icon);
+            Left.appendChild(Prefix);
+            Card.appendChild(Left);
+            Card.appendChild(NameSpan);
+            Panel.appendChild(Card);
+            if (State.Variant === 'threecheck') {
+                const CheckRow = document.createElement('div');
+                CheckRow.className = 'ReviewMetaLine OpponentTraitRow';
+                const CheckBadge = document.createElement('span');
+                CheckBadge.className = 'ReviewEvalSwing';
+                CheckBadge.textContent = `Checks: W ${State.WhiteChecksGiven || Zero}/3 · B ${State.BlackChecksGiven || Zero}/3`;
+                CheckRow.appendChild(CheckBadge);
+                Panel.appendChild(CheckRow);
+            }
+        }
 
         // Appends the live White and Black chess clocks when a time control is active.
         if (this.TimeControlSeconds > Zero) {
@@ -2502,6 +2715,12 @@ class Controller {
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
         this.ClearGameReviewState();
+        this.ToolsMode = '';
+        this.InPuzzleBattleMode = false;
+        if (this.ToolsBox) {
+            this.ToolsBox.classList.add('Hidden');
+            this.ToolsBox.innerHTML = '';
+        }
         this.InPuzzleMode = true;
         this.InTailoredPuzzleMode = false;
         this.TailoredScanning = false;
@@ -2523,6 +2742,9 @@ class Controller {
             this.WorkspaceLayout.classList.remove('PreGameLayout');
         }
         this.BotSelectorBox.classList.add('Hidden');
+        if (this.StatsBox) {
+            this.StatsBox.classList.add('Hidden');
+        }
         if (this.SandboxBox) {
             this.SandboxBox.classList.add('Hidden');
         }
@@ -2533,11 +2755,7 @@ class Controller {
         this.MoveListBox.classList.add('Hidden');
         this.PostGameControlsBox.classList.remove('Hidden');
         if (this.ReviewGameButton) {
-            if (Record.Frames.length > One) {
-                this.ReviewGameButton.classList.remove('Hidden');
-            } else {
-                this.ReviewGameButton.classList.add('Hidden');
-            }
+            this.ReviewGameButton.classList.add('Hidden');
         }
         if (this.RematchButton) {
             this.RematchButton.classList.add('Hidden');
@@ -2569,6 +2787,12 @@ class Controller {
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
         this.ClearGameReviewState();
+        this.ToolsMode = '';
+        this.InPuzzleBattleMode = false;
+        if (this.ToolsBox) {
+            this.ToolsBox.classList.add('Hidden');
+            this.ToolsBox.innerHTML = '';
+        }
         this.InPuzzleMode = true;
         this.InTailoredPuzzleMode = true;
         this.TailoredScanning = true;
@@ -2592,6 +2816,9 @@ class Controller {
             this.WorkspaceLayout.classList.remove('PreGameLayout');
         }
         this.BotSelectorBox.classList.add('Hidden');
+        if (this.StatsBox) {
+            this.StatsBox.classList.add('Hidden');
+        }
         if (this.SandboxBox) {
             this.SandboxBox.classList.add('Hidden');
         }
@@ -2602,11 +2829,7 @@ class Controller {
         this.MoveListBox.classList.add('Hidden');
         this.PostGameControlsBox.classList.remove('Hidden');
         if (this.ReviewGameButton) {
-            if (Record.Frames.length > One) {
-                this.ReviewGameButton.classList.remove('Hidden');
-            } else {
-                this.ReviewGameButton.classList.add('Hidden');
-            }
+            this.ReviewGameButton.classList.add('Hidden');
         }
         if (this.RematchButton) {
             this.RematchButton.classList.add('Hidden');
@@ -2650,9 +2873,9 @@ class Controller {
         this.LoadActivePuzzle(NextPuzzle);
     }
 
-    // Starts a 3-minute, 3-strikes Puzzle Rush sprint with progressive difficulty.
-    StartPuzzleRushSession() {
-        // Resets active sessions, initializes Rush counters and clock, and loads puzzle one.
+    // Starts a 3-minute, 3-strikes Puzzle Rush or head-to-head Puzzle Battle sprint.
+    StartPuzzleRushSession(IsBattleMode) {
+        // Resets active sessions, initializes Rush/Battle counters and clock, and loads puzzle one.
         this.ClearBotTimer();
         this.ClearPublicGuestTimer();
         this.ClearPremove();
@@ -2665,10 +2888,20 @@ class Controller {
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
         this.ClearGameReviewState();
+        this.ToolsMode = '';
+        if (this.ToolsBox) {
+            this.ToolsBox.classList.add('Hidden');
+            this.ToolsBox.innerHTML = '';
+        }
         this.InPuzzleMode = true;
         this.InTailoredPuzzleMode = false;
         this.TailoredScanning = false;
         this.InPuzzleRushMode = true;
+        this.InPuzzleBattleMode = Boolean(IsBattleMode);
+        const OpponentElo = DefaultBotElo;
+        this.BattleOpponentName = `${GetBotName(OpponentElo)} (${OpponentElo})`;
+        this.BattleOpponentScore = Zero;
+        this.BattleNextSolveSec = BattleMinSolveSec + Math.floor(Math.random() * BattleSolveRangeSec);
         this.PuzzleRushFinished = false;
         this.PuzzleRushScore = Zero;
         this.PuzzleRushStrikes = Zero;
@@ -2685,6 +2918,9 @@ class Controller {
             this.WorkspaceLayout.classList.remove('PreGameLayout');
         }
         this.BotSelectorBox.classList.add('Hidden');
+        if (this.StatsBox) {
+            this.StatsBox.classList.add('Hidden');
+        }
         if (this.SandboxBox) {
             this.SandboxBox.classList.add('Hidden');
         }
@@ -2695,11 +2931,7 @@ class Controller {
         this.MoveListBox.classList.add('Hidden');
         this.PostGameControlsBox.classList.remove('Hidden');
         if (this.ReviewGameButton) {
-            if (Record.Frames.length > One) {
-                this.ReviewGameButton.classList.remove('Hidden');
-            } else {
-                this.ReviewGameButton.classList.add('Hidden');
-            }
+            this.ReviewGameButton.classList.add('Hidden');
         }
         if (this.RematchButton) {
             this.RematchButton.classList.add('Hidden');
@@ -2710,7 +2942,7 @@ class Controller {
         }
         this.Status.SetRoomCode('');
         this.Status.SetOpeningName('');
-        this.UpdateSidebarNavActive('rush');
+        this.UpdateSidebarNavActive(this.InPuzzleBattleMode ? 'battle' : 'rush');
         this.StartPuzzleRushClock();
         const FirstPuzzle = this.Puzzles.FetchRushPuzzle(Zero);
         if (FirstPuzzle) {
@@ -2747,6 +2979,13 @@ class Controller {
             return;
         }
         this.PuzzleRushSecondsLeft = Math.max(Zero, this.PuzzleRushSecondsLeft - One);
+        if (this.InPuzzleBattleMode) {
+            this.BattleNextSolveSec -= One;
+            if (this.BattleNextSolveSec <= Zero) {
+                this.BattleOpponentScore += One;
+                this.BattleNextSolveSec = BattleMinSolveSec + Math.floor(Math.random() * BattleSolveRangeSec);
+            }
+        }
         if (this.PuzzleRushSecondsLeft <= Zero) {
             this.FinishPuzzleRush('Time is up!');
             return;
@@ -2754,7 +2993,7 @@ class Controller {
         this.RenderPuzzlePanel();
     }
 
-    // Completes a Puzzle Rush run, records any new personal best, and updates the UI.
+    // Completes a Puzzle Rush or Battle run, records any new personal best, and updates the UI.
     FinishPuzzleRush(ReasonText) {
         // Stops timers, saves BestRushScore, plays end feedback, and locks puzzle input.
         this.StopPuzzleRushClock();
@@ -2763,6 +3002,24 @@ class Controller {
         this.PuzzleSolved = true;
         this.Busy = false;
         this.Puzzles.RecordRushScore(this.PuzzleRushScore);
+        if (this.InPuzzleBattleMode) {
+            const Won = this.PuzzleRushScore > this.BattleOpponentScore;
+            const Tied = this.PuzzleRushScore === this.BattleOpponentScore;
+            const OutcomeText = Won ? 'You win Puzzle Battle!' : (Tied ? 'Puzzle Battle tied!' : `${this.BattleOpponentName} wins Puzzle Battle!`);
+            this.Status.SetMessage(`${OutcomeText} (${this.PuzzleRushScore} - ${this.BattleOpponentScore})`);
+            this.Status.Render(this.State);
+            if (Won) {
+                this.Board.SetMood('MoodVictory');
+                this.Board.SpawnVictorySparks();
+                this.Feedback.PlayVictory();
+            } else if (Tied) {
+                this.Feedback.PlayDraw();
+            } else {
+                this.Feedback.PlayDefeat();
+            }
+            this.RenderPuzzlePanel();
+            return;
+        }
         this.Status.SetMessage(`Puzzle Rush over (${ReasonText}) — Score: ${this.PuzzleRushScore} | Best: ${this.Puzzles.Stats.BestRushScore}`);
         this.Status.Render(this.State);
         if (this.PuzzleRushScore > Zero) {
@@ -2801,11 +3058,7 @@ class Controller {
         this.MoveListBox.classList.add('Hidden');
         this.PostGameControlsBox.classList.remove('Hidden');
         if (this.ReviewGameButton) {
-            if (Record.Frames.length > One) {
-                this.ReviewGameButton.classList.remove('Hidden');
-            } else {
-                this.ReviewGameButton.classList.add('Hidden');
-            }
+            this.ReviewGameButton.classList.add('Hidden');
         }
         if (this.RematchButton) {
             this.RematchButton.classList.add('Hidden');
@@ -2893,10 +3146,7 @@ class Controller {
             }
             this.PuzzleSolved = true;
             this.Puzzles.RecordSolved(this.PuzzleHadMistake, this.ActivePuzzle.Rating);
-            const GainText = !this.PuzzleHadMistake && this.Puzzles.Stats.LastEloDelta > Zero
-                ? ` (+${this.Puzzles.Stats.LastEloDelta} Elo)`
-                : '';
-            this.Status.SetMessage(`Puzzle solved!${GainText}`);
+            this.Status.SetMessage('Puzzle solved!');
             this.Status.Render(this.State);
             this.Board.SetMood('MoodVictory');
             this.Board.SpawnVictorySparks();
@@ -2997,22 +3247,23 @@ class Controller {
             StatsRow.appendChild(ScoreBadge);
             StatsRow.appendChild(StrikeBadge);
         } else {
-            const EloBadge = document.createElement('span');
-            EloBadge.className = 'Badge BadgeYourTurn';
-            const Delta = this.Puzzles.Stats.LastEloDelta;
-            const DeltaSuffix = Delta > Zero ? ` (+${Delta})` : (Delta < Zero ? ` (${Delta})` : '');
-            EloBadge.textContent = `Elo: ${this.Puzzles.Stats.PuzzleElo}${DeltaSuffix}`;
             const StreakBadge = document.createElement('span');
-            StreakBadge.className = 'Badge';
+            StreakBadge.className = 'Badge BadgeYourTurn';
             StreakBadge.textContent = `Streak: ${this.Puzzles.Stats.Streak}`;
             const SolvedBadge = document.createElement('span');
             SolvedBadge.className = 'Badge';
             SolvedBadge.textContent = `Solved: ${this.Puzzles.Stats.Solved}`;
-            StatsRow.appendChild(EloBadge);
             StatsRow.appendChild(StreakBadge);
             StatsRow.appendChild(SolvedBadge);
         }
         Panel.appendChild(StatsRow);
+        if (this.InPuzzleBattleMode) {
+            const BattleRow = document.createElement('div');
+            BattleRow.className = 'BattleScoreboard';
+            BattleRow.appendChild(this.BuildAccuracyCard('You', String(this.PuzzleRushScore)));
+            BattleRow.appendChild(this.BuildAccuracyCard(this.BattleOpponentName || 'Rival', String(this.BattleOpponentScore)));
+            Panel.appendChild(BattleRow);
+        }
 
         // Displays the puzzle's objective (ToDo) prompt clearly above the selectors.
         if (this.ActivePuzzle && this.ActivePuzzle.ToDo) {
@@ -3170,6 +3421,12 @@ class Controller {
 
     // Handles dropping a dragged piece from FromSquare onto ToSquare.
     HandlePieceDrop(FromSquare, ToSquare) {
+        // Routes drops to Retry Mistake mode when practicing a blunder from Game Review.
+        if (this.RetryMistakeState && FromSquare !== ToSquare) {
+            this.AttemptRetryMistakeMove(FromSquare, ToSquare);
+            return;
+        }
+
         // Queues a premove if dropped onto a valid geometric premove square on opponent's turn.
         if (this.CanUsePremove(this.State) && this.ViewedFrameIndex === this.State.Frames.length - One && FromSquare !== ToSquare) {
             const PieceChar = this.Board.PieceAt(FromSquare);
@@ -3211,6 +3468,12 @@ class Controller {
 
     // Handles clicks on any of the 64 chess board squares.
     HandleSquareClick(SquareName) {
+        // Routes square clicks to Retry Mistake mode when practicing a blunder from Game Review.
+        if (this.RetryMistakeState) {
+            this.HandleRetryMistakeClick(SquareName);
+            return;
+        }
+
         // Handles click-to-premove selection with geometric premove target validation.
         if (this.CanUsePremove(this.State) && this.ViewedFrameIndex === this.State.Frames.length - One) {
             const ClickedPiece = this.Board.PieceAt(SquareName);
@@ -3321,6 +3584,7 @@ class Controller {
         this.ReviewScanning = false;
         this.ReviewScanDone = Zero;
         this.ReviewScanTotal = Zero;
+        this.RetryMistakeState = null;
         if (this.Board) {
             this.Board.SetReviewArrow(null, null);
         }
@@ -3379,6 +3643,9 @@ class Controller {
                     return;
                 }
                 this.ActiveReviewReport = Report;
+                if (this.StatsView) {
+                    this.StatsView.RecordReviewInsights(Report);
+                }
                 if (this.EvalBarBox) {
                     this.EvalBarBox.classList.remove('Hidden');
                 }
@@ -3492,19 +3759,52 @@ class Controller {
             return;
         }
 
-        // Renders White and Black Accuracy % cards side-by-side with player/opponent labels.
+        // Renders White and Black Accuracy % cards and the clickable Advantage Graph.
         const Report = this.ActiveReviewReport;
         const AccGrid = document.createElement('div');
         AccGrid.className = 'ReviewAccuracyGrid';
         AccGrid.appendChild(this.BuildAccuracyCard(Report.WhiteLabel || 'White Accuracy', `${Report.WhiteAccuracy}%`));
         AccGrid.appendChild(this.BuildAccuracyCard(Report.BlackLabel || 'Black Accuracy', `${Report.BlackAccuracy}%`));
         Panel.appendChild(AccGrid);
+        Panel.appendChild(this.BuildEvalGraphElement(Report));
 
-        // Renders the plain-English coach commentary bubble with eval swing and Stockfish lines.
+        // Renders the plain-English coach commentary bubble with eval swing, lines, and Retry Mistake.
         const MoveReview = Report.MoveReviews[this.ViewedFrameIndex] || null;
         const Bubble = document.createElement('div');
         Bubble.className = 'ReviewCoachBubble';
-        if (MoveReview) {
+        if (this.RetryMistakeState) {
+            const RetryTitle = document.createElement('strong');
+            RetryTitle.textContent = 'Practice Key Moment';
+            const RetryMsg = document.createElement('div');
+            RetryMsg.className = 'ReviewCoachText';
+            RetryMsg.textContent = this.RetryMistakeState.FeedbackText;
+            const RetryBtns = document.createElement('div');
+            RetryBtns.className = 'RetryMistakeRow';
+            if (!this.RetryMistakeState.Solved) {
+                const ShowBtn = document.createElement('button');
+                ShowBtn.type = 'button';
+                ShowBtn.className = 'SecondaryButton';
+                ShowBtn.textContent = 'Show Answer';
+                ShowBtn.addEventListener('click', () => {
+                    const BestUci = this.RetryMistakeState.BestMoveUci;
+                    if (BestUci && BestUci.length >= Four) {
+                        this.Board.SetReviewArrow(BestUci.slice(Zero, Two), BestUci.slice(Two, Four));
+                    }
+                    this.RetryMistakeState.FeedbackText = `Best move was ${this.RetryMistakeState.BestMoveSan}. Play it on the board or exit retry.`;
+                    this.RenderGameReviewPanel();
+                });
+                RetryBtns.appendChild(ShowBtn);
+            }
+            const ExitBtn = document.createElement('button');
+            ExitBtn.type = 'button';
+            ExitBtn.className = 'PrimaryButton';
+            ExitBtn.textContent = this.RetryMistakeState.Solved ? 'Continue Review' : 'Exit Retry';
+            ExitBtn.addEventListener('click', () => this.CancelRetryMistake());
+            RetryBtns.appendChild(ExitBtn);
+            Bubble.appendChild(RetryTitle);
+            Bubble.appendChild(RetryMsg);
+            Bubble.appendChild(RetryBtns);
+        } else if (MoveReview) {
             const MoveRow = document.createElement('div');
             MoveRow.className = 'ReviewCoachMoveRow';
             const MoveLabel = document.createElement('strong');
@@ -3541,6 +3841,23 @@ class Controller {
                 RefLine.className = 'ReviewLineHint';
                 RefLine.textContent = `Threat / reply: ${MoveReview.RefutationLineText}`;
                 Bubble.appendChild(RefLine);
+            }
+            const CanRetry = MoveReview.MoverIsPlayer
+                && Boolean(MoveReview.BestMoveUci)
+                && (MoveReview.Classification.Key === 'inaccuracy'
+                    || MoveReview.Classification.Key === 'mistake'
+                    || MoveReview.Classification.Key === 'miss'
+                    || MoveReview.Classification.Key === 'blunder');
+            if (CanRetry) {
+                const RetryRow = document.createElement('div');
+                RetryRow.className = 'RetryMistakeRow';
+                const RetryBtn = document.createElement('button');
+                RetryBtn.type = 'button';
+                RetryBtn.className = 'PrimaryButton';
+                RetryBtn.textContent = 'Retry Mistake';
+                RetryBtn.addEventListener('click', () => this.StartRetryMistake(MoveReview));
+                RetryRow.appendChild(RetryBtn);
+                Bubble.appendChild(RetryRow);
             }
         } else {
             const IntroBody = document.createElement('div');
@@ -3593,6 +3910,1055 @@ class Controller {
         Card.appendChild(Side);
         Card.appendChild(Value);
         return Card;
+    }
+
+    // Formats a bracketed variant tag for non-standard chess variants.
+    FormatVariantTag(VariantName) {
+        // Maps variant codes to display labels, returning empty string for standard chess.
+        const Key = VariantName === true ? 'chess960' : String(VariantName || 'standard');
+        const Label = VariantLabelMap[Key];
+        return Label ? ` [${Label}]` : '';
+    }
+
+    // Opens the Personal Stats & Elo Dashboard view from the sidebar.
+    OpenStatsDashboard() {
+        // Closes mobile drawer, clears active views, and renders fresh stats from localStorage.
+        this.CloseMobileSidebar();
+        this.ClearGameReviewState();
+        this.ShowPreGameSetup();
+        if (this.BotSelectorBox) {
+            this.BotSelectorBox.classList.add('Hidden');
+        }
+        if (this.StatsBox) {
+            this.StatsBox.classList.remove('Hidden');
+            const AllGames = this.Store.LoadGames();
+            const SavedPuzzleStats = this.Puzzles && this.Puzzles.Stats ? this.Puzzles.Stats : null;
+            const PuzzleStats = {
+                Solved: SavedPuzzleStats ? SavedPuzzleStats.Solved : Zero,
+                BestRush: SavedPuzzleStats ? SavedPuzzleStats.BestRushScore : Zero
+            };
+            this.StatsView.Render(AllGames, PuzzleStats);
+        }
+        this.UpdateSidebarNavActive('stats');
+        this.RefreshIcons();
+    }
+
+    // Resets Valex Elo and FIDE Elo back to their starting 100 baseline.
+    HandleResetElo() {
+        // Updates the Elo reset timestamp and refreshes the Stats panel.
+        if (this.StatsView) {
+            this.StatsView.ResetEloBaseline();
+        }
+        this.OpenStatsDashboard();
+    }
+
+    // Updates reactive bot dialogue based on the latest move's tactical events.
+    UpdateBotReactiveSpeech(NewState) {
+        // Exits outside bot matches or when the same move has already triggered a line.
+        if (!this.GameStarted || !NewState || NewState.IsMultiplayer || NewState.IsSandbox || this.InPuzzleMode) {
+            return;
+        }
+        const PlyCount = NewState.History ? NewState.History.length : Zero;
+        if (PlyCount === Zero) {
+            return;
+        }
+        const SpeechKey = `${PlyCount}|${NewState.GameOver ? One : Zero}|${NewState.LastMove || ''}`;
+        if (SpeechKey === this.LastSpeechMoveKey) {
+            return;
+        }
+        this.LastSpeechMoveKey = SpeechKey;
+        const Elo = NewState.BotElo || DefaultBotElo;
+        if (NewState.GameOver) {
+            const Outcome = this.StatsView.ClassifyRecordOutcome(NewState);
+            const Trigger = Outcome === 'win' ? 'PlayerWin' : (Outcome === 'draw' ? 'Draw' : 'BotWin');
+            this.BotSpeechText = PickBotDialogue(Elo, Trigger);
+            return;
+        }
+        const BotJustMoved = NewState.Turn === NewState.PlayerColor;
+        const LastSan = (NewState.SanHistory && NewState.SanHistory.length > Zero)
+            ? NewState.SanHistory[NewState.SanHistory.length - One]
+            : '';
+        if (NewState.InCheck) {
+            this.BotSpeechText = PickBotDialogue(Elo, BotJustMoved ? 'BotCheck' : 'PlayerCheck');
+        } else if (LastSan.includes('x')) {
+            this.BotSpeechText = PickBotDialogue(Elo, BotJustMoved ? 'BotCapture' : 'PlayerCapture');
+        }
+    }
+
+    // Builds the clickable SVG Advantage Graph showing White/Black Win% across every ply.
+    BuildEvalGraphElement(Report) {
+        // Computes SVG polygon points from FrameEvals Win% and binds click-to-jump navigation.
+        const Wrap = document.createElement('div');
+        Wrap.className = 'ReviewEvalGraphWrap';
+        const Evals = Report.FrameEvals || [];
+        const Count = Evals.length;
+        if (Count <= One) {
+            return Wrap;
+        }
+        const Svg = document.createElementNS(SvgNamespace, 'svg');
+        Svg.setAttribute('class', 'ReviewEvalGraphSvg');
+        Svg.setAttribute('viewBox', `${Zero} ${Zero} ${EvalGraphViewW} ${EvalGraphViewH}`);
+        Svg.setAttribute('preserveAspectRatio', 'none');
+        const Points = [];
+        for (let Index = Zero; Index < Count; Index += One) {
+            const X = (Index / (Count - One)) * EvalGraphViewW;
+            const WinPct = Evals[Index] ? Evals[Index].WinPercent : EvalGraphMidY;
+            const Y = EvalGraphViewH - WinPct;
+            Points.push(`${X},${Y}`);
+        }
+        const Area = document.createElementNS(SvgNamespace, 'polygon');
+        Area.setAttribute('fill', 'rgb(241, 245, 249)');
+        Area.setAttribute('points', `${Zero},${EvalGraphViewH} ${Points.join(' ')} ${EvalGraphViewW},${EvalGraphViewH}`);
+        Svg.appendChild(Area);
+        const Mid = document.createElementNS(SvgNamespace, 'line');
+        Mid.setAttribute('x1', String(Zero));
+        Mid.setAttribute('y1', String(EvalGraphMidY));
+        Mid.setAttribute('x2', String(EvalGraphViewW));
+        Mid.setAttribute('y2', String(EvalGraphMidY));
+        Mid.setAttribute('stroke', 'rgba(155, 165, 159, 0.45)');
+        Mid.setAttribute('stroke-width', String(One));
+        Svg.appendChild(Mid);
+        const CursorX = (Math.min(this.ViewedFrameIndex, Count - One) / (Count - One)) * EvalGraphViewW;
+        const Marker = document.createElementNS(SvgNamespace, 'line');
+        Marker.setAttribute('x1', String(CursorX));
+        Marker.setAttribute('y1', String(Zero));
+        Marker.setAttribute('x2', String(CursorX));
+        Marker.setAttribute('y2', String(EvalGraphViewH));
+        Marker.setAttribute('stroke', 'rgb(5, 155, 250)');
+        Marker.setAttribute('stroke-width', String(EvalGraphDotR));
+        Svg.appendChild(Marker);
+        Wrap.appendChild(Svg);
+        Wrap.addEventListener('click', (Event) => {
+            const Rect = Wrap.getBoundingClientRect();
+            if (!Rect.width) {
+                return;
+            }
+            const Ratio = Math.max(Zero, Math.min(One, (Event.clientX - Rect.left) / Rect.width));
+            const TargetIndex = Math.round(Ratio * (Count - One));
+            this.SelectHistoryFrame(TargetIndex);
+        });
+        return Wrap;
+    }
+
+    // Launches interactive Retry Mistake mode on the position right before a player blunder.
+    StartRetryMistake(MoveReview) {
+        // Loads the pre-mistake FEN onto a scratch board and unlocks interactive play.
+        const SourceState = this.ReviewingGame || this.State;
+        const PreIndex = MoveReview.FrameIndex - One;
+        if (!SourceState || !SourceState.Frames || PreIndex < Zero) {
+            return;
+        }
+        const PreFrame = SourceState.Frames[PreIndex];
+        const Scratch = new ChessGame();
+        Scratch.Initialize();
+        Scratch.Start(DefaultBotElo, '', One, 'w', false, true);
+        if (!Scratch.LoadFen(PreFrame.Fen)) {
+            return;
+        }
+        const LegalMoves = Scratch.GenerateLegalMoves(Scratch.WhiteTurn);
+        this.RetryMistakeState = {
+            FrameIndex: MoveReview.FrameIndex,
+            BeforeFen: PreFrame.Fen,
+            BestMoveUci: MoveReview.BestMoveUci,
+            BestMoveSan: MoveReview.BestMoveSan,
+            LegalMoves: LegalMoves,
+            SelectedSquare: null,
+            Solved: false,
+            FeedbackText: `You played ${MoveReview.PlayedSan} (${MoveReview.Classification.Label}). Find a better move on the board!`
+        };
+        this.Board.SetReviewArrow(null, null);
+        this.Board.ApplyState({
+            Fen: PreFrame.Fen,
+            LegalMoves: LegalMoves,
+            LastMove: PreFrame.LastMove || null,
+            CheckedKingSquare: PreFrame.CheckedKingSquare || null,
+            CheckmatedKingSquare: null,
+            EnPassantSquare: null,
+            VisibleSquares: null
+        }, true);
+        this.RenderGameReviewPanel();
+    }
+
+    // Exits Retry Mistake mode and returns to normal Game Review navigation.
+    CancelRetryMistake() {
+        // Restores the reviewed frame and clears interactive retry state.
+        const ReturnFrame = this.RetryMistakeState ? this.RetryMistakeState.FrameIndex : this.ViewedFrameIndex;
+        this.RetryMistakeState = null;
+        this.SelectHistoryFrame(ReturnFrame);
+    }
+
+    // Handles square clicks while practicing a blunder in Retry Mistake mode.
+    HandleRetryMistakeClick(SquareName) {
+        // Selects a piece or attempts a retry move on the second click.
+        const Retry = this.RetryMistakeState;
+        if (!Retry || Retry.Solved) {
+            return;
+        }
+        if (Retry.SelectedSquare === null) {
+            const HasMove = Retry.LegalMoves.some((Item) => Item.slice(Zero, Two) === SquareName);
+            if (HasMove) {
+                Retry.SelectedSquare = SquareName;
+                this.Board.ApplySelection(SquareName);
+                this.Board.Render(Retry.LegalMoves, null);
+            }
+            return;
+        }
+        if (Retry.SelectedSquare === SquareName) {
+            Retry.SelectedSquare = null;
+            this.Board.ApplySelection(null);
+            this.Board.Render(Retry.LegalMoves, null);
+            return;
+        }
+        const FromSq = Retry.SelectedSquare;
+        Retry.SelectedSquare = null;
+        this.AttemptRetryMistakeMove(FromSq, SquareName);
+    }
+
+    // Checks whether the user's attempted retry move matches Stockfish's best move.
+    AttemptRetryMistakeMove(FromSquare, ToSquare) {
+        // Validates move legality and compares against the recommended best move.
+        const Retry = this.RetryMistakeState;
+        if (!Retry || Retry.Solved) {
+            return;
+        }
+        let Candidate = FromSquare + ToSquare;
+        if (!Retry.LegalMoves.includes(Candidate) && Retry.LegalMoves.includes(`${Candidate}q`)) {
+            Candidate = `${Candidate}q`;
+        }
+        if (!Retry.LegalMoves.includes(Candidate)) {
+            this.Board.ApplySelection(null);
+            this.Board.Render(Retry.LegalMoves, null);
+            return;
+        }
+        const PlayedSan = this.ReviewEngine.UciToSan(Retry.BeforeFen, Candidate);
+        if (Candidate === Retry.BestMoveUci) {
+            const Scratch = new ChessGame();
+            Scratch.Initialize();
+            Scratch.Start(DefaultBotElo, '', One, 'w', false, true);
+            Scratch.LoadFen(Retry.BeforeFen);
+            Scratch.PlayerMove(Candidate);
+            Retry.Solved = true;
+            Retry.FeedbackText = `Nailed it! ${PlayedSan} is the winning improvement!`;
+            this.Feedback.PlayVictory();
+            this.Board.SetReviewArrow(Candidate.slice(Zero, Two), Candidate.slice(Two, Four));
+            this.Board.ApplyState(Scratch.GetState(), false);
+            this.RenderGameReviewPanel();
+            return;
+        }
+        this.Board.TriggerBoardShake();
+        this.Feedback.PlayIllegal();
+        Retry.FeedbackText = `Not quite — ${PlayedSan} isn't the top move here. Try again or click Show Answer!`;
+        this.Board.ApplySelection(null);
+        this.Board.Render(Retry.LegalMoves, null);
+        this.RenderGameReviewPanel();
+    }
+
+    // Opens the Multi-Line Self-Analysis Board (Stockfish MultiPV = 3) with live Eval Bar.
+    StartAnalysisBoard(InitialFen) {
+        // Launches a free-play board with live 3-line Stockfish engine analysis.
+        this.ClearPublicGuestTimer();
+        this.Lobby.LeaveQueue();
+        this.Network.Disconnect();
+        this.ToolsMode = 'analysis';
+        this.AnalysisLines = [];
+        this.SandboxTool = 'move';
+        this.SandboxPiece = '';
+        this.ConfigureMatchClock(Zero, Zero);
+        this.ActivateMatchSession(DefaultBotElo, '', One, 'w', false, true, 'standard', InitialFen || '');
+        if (this.SandboxBox) {
+            this.SandboxBox.classList.add('Hidden');
+        }
+        if (this.ToolsBox) {
+            this.ToolsBox.classList.remove('Hidden');
+        }
+        if (this.EvalBarBox) {
+            this.EvalBarBox.classList.remove('Hidden');
+        }
+        this.Status.SetRoomCode('');
+        this.Status.SetMessage('Analysis Board — drag pieces freely to explore Stockfish top 3 lines.');
+        this.UpdateSidebarNavActive('analysis');
+        this.ApplyState(this.Game.GetState());
+    }
+
+    // Queries Stockfish MultiPV=3 for FenString and updates the Analysis Board lines and Eval Bar.
+    RunLiveAnalysisPass(FenString) {
+        // Debounces stale searches via AnalysisRunId and renders top 3 SAN lines.
+        this.AnalysisRunId += One;
+        const RunId = this.AnalysisRunId;
+        this.AnalysisLines = [];
+        this.RenderToolsPanel();
+        const WhiteToMove = this.ReviewEngine.IsWhiteTurnFromFen(FenString);
+        this.Bot.AnalyzeMultiPvAsync(FenString, (RawLines) => {
+            if (RunId !== this.AnalysisRunId || this.ToolsMode !== 'analysis') {
+                return;
+            }
+            const Sign = WhiteToMove ? One : -One;
+            this.AnalysisLines = (RawLines || []).map((Item) => {
+                const WhiteCp = (Item.ScoreCp || Zero) * Sign;
+                const WhiteMate = (Item.MatePlies !== null && Item.MatePlies !== undefined)
+                    ? Item.MatePlies * Sign
+                    : null;
+                return {
+                    Rank: Item.Rank,
+                    WhiteCp: WhiteCp,
+                    WhiteMate: WhiteMate,
+                    EvalLabel: this.ReviewEngine.FormatEvalLabel(WhiteCp, WhiteMate),
+                    FirstMoveUci: (Item.PvMoves && Item.PvMoves.length > Zero) ? Item.PvMoves[Zero] : '',
+                    SanLine: this.ReviewEngine.PvToSanLine(FenString, Item.PvMoves, AnalysisPvPlies)
+                };
+            });
+            if (this.AnalysisLines.length > Zero) {
+                const Top = this.AnalysisLines[Zero];
+                this.UpdateLiveEvalBarValues(Top.WhiteCp, Top.WhiteMate);
+                if (Top.FirstMoveUci && Top.FirstMoveUci.length >= Four) {
+                    this.Board.SetReviewArrow(Top.FirstMoveUci.slice(Zero, Two), Top.FirstMoveUci.slice(Two, Four));
+                }
+            }
+            this.RenderToolsPanel();
+        });
+    }
+
+    // Updates the live Eval Bar directly from a White-perspective centipawn and mate evaluation.
+    UpdateLiveEvalBarValues(WhiteCp, WhiteMatePlies) {
+        // Syncs fill height, board orientation, and top/bottom numeric score readouts.
+        if (!this.EvalBarBox || !this.EvalBarFill) {
+            return;
+        }
+        const WhitePct = this.ReviewEngine.ComputeEvalBarPercent(WhiteCp, WhiteMatePlies);
+        const LabelText = this.ReviewEngine.FormatEvalLabel(WhiteCp, WhiteMatePlies);
+        const IsFlipped = Boolean(this.Board && this.Board.Flipped);
+        this.EvalBarBox.classList.toggle('EvalBarFlipped', IsFlipped);
+        this.EvalBarFill.style.height = `${WhitePct}%`;
+        const WhiteAhead = WhiteCp >= Zero;
+        const LabelAtTop = IsFlipped ? WhiteAhead : !WhiteAhead;
+        if (this.EvalBarTopLabel) {
+            this.EvalBarTopLabel.textContent = LabelAtTop ? LabelText : '';
+        }
+        if (this.EvalBarBottomLabel) {
+            this.EvalBarBottomLabel.textContent = LabelAtTop ? '' : LabelText;
+        }
+    }
+
+    // Opens the interactive Opening Explorer with master W/D/L bars and clickable book continuations.
+    StartOpeningExplorer() {
+        // Launches a free-play board synced with OpeningExplorerEngine.
+        this.ClearPublicGuestTimer();
+        this.Lobby.LeaveQueue();
+        this.Network.Disconnect();
+        this.ToolsMode = 'explorer';
+        this.SandboxTool = 'move';
+        this.SandboxPiece = '';
+        this.ConfigureMatchClock(Zero, Zero);
+        this.ActivateMatchSession(DefaultBotElo, '', One, 'w', false, true, 'standard', '');
+        if (this.SandboxBox) {
+            this.SandboxBox.classList.add('Hidden');
+        }
+        if (this.ToolsBox) {
+            this.ToolsBox.classList.remove('Hidden');
+        }
+        this.Status.SetRoomCode('');
+        this.Status.SetMessage('Opening Explorer — click book moves or play on the board to explore theory.');
+        this.UpdateSidebarNavActive('explorer');
+        this.ApplyState(this.Game.GetState());
+    }
+
+    // Launches a curated Endgame or Checkmate Drill against Stockfish.
+    StartEndgameDrills(DrillIndex) {
+        // Loads the selected EndgameDrillBank position as a live match against Stockfish.
+        const SafeIndex = Math.max(Zero, Math.min(EndgameDrillBank.length - One, Number(DrillIndex) || Zero));
+        const Drill = EndgameDrillBank[SafeIndex];
+        this.ActiveDrillIndex = SafeIndex;
+        this.ClearPublicGuestTimer();
+        this.Lobby.LeaveQueue();
+        this.Network.Disconnect();
+        this.ToolsMode = 'drill';
+        this.BotSpeechText = PickBotDialogue(Drill.BotElo, 'GameStart');
+        this.LastSpeechMoveKey = '';
+        this.ConfigureMatchClock(Zero, Zero);
+        this.ActivateMatchSession(Drill.BotElo, '', One, Drill.PlayerColor, false, false, 'standard', Drill.Fen);
+        if (this.ToolsBox) {
+            this.ToolsBox.classList.remove('Hidden');
+        }
+        this.Status.SetRoomCode('');
+        this.Status.SetMessage(`Endgame Drill: ${Drill.Title}`);
+        this.UpdateSidebarNavActive('drills');
+        this.ApplyState(this.Game.GetState());
+    }
+
+    // Renders the active Tools panel (Multi-Line Analysis Board, Opening Explorer, or Endgame Drills).
+    RenderToolsPanel() {
+        // Exits if ToolsPanel is not mounted or no tool mode is active.
+        if (!this.ToolsBox || !this.ToolsMode) {
+            return;
+        }
+        this.ToolsBox.classList.remove('Hidden');
+        this.ToolsBox.innerHTML = '';
+        const Panel = document.createElement('div');
+        Panel.className = 'Panel';
+
+        // Renders the Multi-Line Stockfish Analysis Board panel.
+        if (this.ToolsMode === 'analysis') {
+            const Title = document.createElement('h3');
+            const Icon = document.createElement('i');
+            Icon.setAttribute('data-lucide', 'microscope');
+            const Label = document.createElement('span');
+            Label.textContent = 'Analysis Board (MultiPV 3)';
+            Title.appendChild(Icon);
+            Title.appendChild(Label);
+            Panel.appendChild(Title);
+            const List = document.createElement('div');
+            List.className = 'AnalysisLineList';
+            if (this.AnalysisLines.length === Zero) {
+                const Wait = document.createElement('div');
+                Wait.className = 'ReviewCoachText';
+                Wait.textContent = 'Calculating top 3 Stockfish lines...';
+                List.appendChild(Wait);
+            } else {
+                for (let Index = Zero; Index < this.AnalysisLines.length; Index += One) {
+                    const Entry = this.AnalysisLines[Index];
+                    const Btn = document.createElement('button');
+                    Btn.type = 'button';
+                    Btn.className = 'AnalysisLineCard';
+                    const EvalBadge = document.createElement('span');
+                    EvalBadge.className = 'ReviewEvalSwing';
+                    EvalBadge.textContent = Entry.EvalLabel;
+                    const MovesSpan = document.createElement('span');
+                    MovesSpan.className = 'AnalysisLineMoves';
+                    MovesSpan.textContent = Entry.SanLine || Entry.FirstMoveUci;
+                    Btn.appendChild(EvalBadge);
+                    Btn.appendChild(MovesSpan);
+                    Btn.addEventListener('click', () => {
+                        if (Entry.FirstMoveUci && this.Game.PlayerMove(Entry.FirstMoveUci)) {
+                            this.ApplyState(this.Game.GetState());
+                        }
+                    });
+                    List.appendChild(Btn);
+                }
+            }
+            Panel.appendChild(List);
+            const Controls = document.createElement('div');
+            Controls.className = 'Controls';
+            const ResetBtn = document.createElement('button');
+            ResetBtn.type = 'button';
+            ResetBtn.className = 'SecondaryButton';
+            ResetBtn.textContent = 'Reset Board';
+            ResetBtn.addEventListener('click', () => this.StartAnalysisBoard(''));
+            Controls.appendChild(ResetBtn);
+            Panel.appendChild(Controls);
+            this.ToolsBox.appendChild(Panel);
+            this.RefreshIcons();
+            return;
+        }
+
+        // Renders the interactive Opening Explorer panel with master W/D/L bars.
+        if (this.ToolsMode === 'explorer') {
+            const Title = document.createElement('h3');
+            const Icon = document.createElement('i');
+            Icon.setAttribute('data-lucide', 'book-open');
+            const Label = document.createElement('span');
+            const CurrentOpening = this.Openings.DetectOpening((this.State && this.State.SanHistory) || []);
+            Label.textContent = CurrentOpening || 'Opening Explorer';
+            Title.appendChild(Icon);
+            Title.appendChild(Label);
+            Panel.appendChild(Title);
+            const NextMoves = this.Explorer.GetContinuations((this.State && this.State.SanHistory) || []);
+            const List = document.createElement('div');
+            List.className = 'AnalysisLineList';
+            if (NextMoves.length === Zero) {
+                const EndMsg = document.createElement('div');
+                EndMsg.className = 'ReviewCoachText';
+                EndMsg.textContent = 'End of book theory for this line — click Reset or Undo to explore another branch.';
+                List.appendChild(EndMsg);
+            } else {
+                for (let Index = Zero; Index < NextMoves.length; Index += One) {
+                    const Item = NextMoves[Index];
+                    const RowBtn = document.createElement('button');
+                    RowBtn.type = 'button';
+                    RowBtn.className = 'ExplorerMoveRow';
+                    const Top = document.createElement('div');
+                    Top.className = 'ExplorerMoveTop';
+                    const Left = document.createElement('strong');
+                    Left.textContent = `${Item.San} — ${Item.OpeningName}`;
+                    const Right = document.createElement('span');
+                    Right.className = 'StatsOpeningMeta';
+                    Right.textContent = `${Item.WhitePct}% / ${Item.DrawPct}% / ${Item.BlackPct}%`;
+                    Top.appendChild(Left);
+                    Top.appendChild(Right);
+                    const Bar = document.createElement('div');
+                    Bar.className = 'ExplorerWdlBar';
+                    const WSeg = document.createElement('div');
+                    WSeg.className = 'ExplorerWdlWhite';
+                    WSeg.style.width = `${Item.WhitePct}%`;
+                    const DSeg = document.createElement('div');
+                    DSeg.className = 'ExplorerWdlDraw';
+                    DSeg.style.width = `${Item.DrawPct}%`;
+                    const BSeg = document.createElement('div');
+                    BSeg.className = 'ExplorerWdlBlack';
+                    BSeg.style.width = `${Item.BlackPct}%`;
+                    Bar.appendChild(WSeg);
+                    Bar.appendChild(DSeg);
+                    Bar.appendChild(BSeg);
+                    RowBtn.appendChild(Top);
+                    RowBtn.appendChild(Bar);
+                    RowBtn.addEventListener('click', () => {
+                        const Uci = this.Explorer.ResolveBookSanToUci(this.Game, Item.San);
+                        if (Uci && this.Game.PlayerMove(Uci)) {
+                            this.ApplyState(this.Game.GetState());
+                        }
+                    });
+                    List.appendChild(RowBtn);
+                }
+            }
+            Panel.appendChild(List);
+            const Controls = document.createElement('div');
+            Controls.className = 'Controls';
+            const ResetBtn = document.createElement('button');
+            ResetBtn.type = 'button';
+            ResetBtn.className = 'SecondaryButton';
+            ResetBtn.textContent = 'Start Position';
+            ResetBtn.addEventListener('click', () => this.StartOpeningExplorer());
+            Controls.appendChild(ResetBtn);
+            Panel.appendChild(Controls);
+            this.ToolsBox.appendChild(Panel);
+            this.RefreshIcons();
+            return;
+        }
+
+        // Renders the Endgame & Checkmate Drills selector and objective panel.
+        const Drill = EndgameDrillBank[this.ActiveDrillIndex] || EndgameDrillBank[Zero];
+        const Title = document.createElement('h3');
+        const Icon = document.createElement('i');
+        Icon.setAttribute('data-lucide', 'target');
+        const Label = document.createElement('span');
+        Label.textContent = `${Drill.Title} (${Drill.Category})`;
+        Title.appendChild(Icon);
+        Title.appendChild(Label);
+        Panel.appendChild(Title);
+        const GoalBox = document.createElement('div');
+        GoalBox.className = 'PuzzleToDoBox';
+        GoalBox.textContent = `Goal: ${Drill.Goal}`;
+        Panel.appendChild(GoalBox);
+        const SelectRow = document.createElement('div');
+        SelectRow.className = 'SelectorRow';
+        const SelectLabel = document.createElement('label');
+        SelectLabel.textContent = 'Select Endgame Drill:';
+        const Select = document.createElement('select');
+        for (let Index = Zero; Index < EndgameDrillBank.length; Index += One) {
+            const Entry = EndgameDrillBank[Index];
+            const Opt = document.createElement('option');
+            Opt.value = String(Index);
+            Opt.textContent = `${Entry.Title} (${Entry.Category})`;
+            if (Index === this.ActiveDrillIndex) {
+                Opt.selected = true;
+            }
+            Select.appendChild(Opt);
+        }
+        Select.addEventListener('change', () => this.StartEndgameDrills(Number(Select.value)));
+        SelectRow.appendChild(SelectLabel);
+        SelectRow.appendChild(Select);
+        Panel.appendChild(SelectRow);
+        const ActionRow = document.createElement('div');
+        ActionRow.className = 'Controls';
+        const RetryBtn = document.createElement('button');
+        RetryBtn.type = 'button';
+        RetryBtn.className = 'SecondaryButton';
+        RetryBtn.textContent = 'Retry Drill';
+        RetryBtn.addEventListener('click', () => this.StartEndgameDrills(this.ActiveDrillIndex));
+        const NextBtn = document.createElement('button');
+        NextBtn.type = 'button';
+        NextBtn.className = 'PrimaryButton';
+        NextBtn.textContent = 'Next Drill';
+        NextBtn.addEventListener('click', () => {
+            const NextIdx = (this.ActiveDrillIndex + One) % EndgameDrillBank.length;
+            this.StartEndgameDrills(NextIdx);
+        });
+        ActionRow.appendChild(RetryBtn);
+        ActionRow.appendChild(NextBtn);
+        Panel.appendChild(ActionRow);
+        this.ToolsBox.appendChild(Panel);
+        this.RefreshIcons();
+    }
+
+    // Reads an optional ?Tournament= invite code from the browser query string.
+    GetTournamentFromUrl() {
+        // Parses window.location.search for the Tournament parameter.
+        if (typeof window === 'undefined' || !window.location || typeof URLSearchParams !== 'function') {
+            return '';
+        }
+        const Params = new URLSearchParams(window.location.search || '');
+        const Raw = Params.get('Tournament');
+        return Raw ? this.Tournament.ExtractCode(Raw) : '';
+    }
+
+    // Opens the Host / Join Knockout Tournament view from the sidebar or an invite link.
+    OpenTournamentPanel(PrefillCode) {
+        // Closes mobile drawer, clears other pre-game panels, and shows TournamentPanel.
+        this.CloseMobileSidebar();
+        this.ClearGameReviewState();
+        this.ShowPreGameSetup();
+        if (PrefillCode) {
+            this.TournamentPrefillCode = PrefillCode;
+        }
+        if (this.BotSelectorBox) {
+            this.BotSelectorBox.classList.add('Hidden');
+        }
+        if (this.StatsBox) {
+            this.StatsBox.classList.add('Hidden');
+        }
+        if (this.TournamentBox) {
+            this.TournamentBox.classList.remove('Hidden');
+        }
+        this.UpdateSidebarNavActive('tournament');
+        this.RenderTournamentPanel();
+    }
+
+    // Handles tournament state updates: auto-launches assigned matches and updates live spectating.
+    HandleTournamentUpdate(TState, LiveBoards) {
+        // Exits if no tournament is active.
+        if (!TState) {
+            return;
+        }
+
+        // Auto-launches the local player's active knockout match when a new round begins.
+        if (TState.Status === 'active') {
+            const MyMatch = this.Tournament.GetMyActiveMatch();
+            if (MyMatch && (!this.ActiveTournamentMatch || this.ActiveTournamentMatch.Id !== MyMatch.Id)) {
+                this.LaunchTournamentMatch(MyMatch, TState);
+            }
+        }
+
+        // Refreshes the spectated board if watching a live tournament match.
+        const SpecId = this.Tournament.SpectatingMatchId;
+        if (SpecId && LiveBoards && LiveBoards[SpecId] && !this.ActiveTournamentMatch) {
+            const Snap = LiveBoards[SpecId];
+            if (this.BoardColumnBox) {
+                this.BoardColumnBox.classList.remove('Hidden');
+            }
+            if (this.WorkspaceLayout) {
+                this.WorkspaceLayout.classList.remove('PreGameLayout');
+            }
+            this.Board.ApplyHistoricalFrame({
+                Fen: Snap.Fen,
+                LastMove: Snap.LastMove || null,
+                CheckedKingSquare: null,
+                CheckmatedKingSquare: null
+            });
+            this.StatusBox.classList.remove('Hidden');
+            this.Status.SetMessage(`Spectating: ${Snap.WhiteName} vs ${Snap.BlackName} ${Snap.StatusText ? `— ${Snap.StatusText}` : ''}`);
+            this.Status.Render({ Turn: 'w', GameOver: false, Result: '' });
+        }
+        this.RenderTournamentPanel();
+    }
+
+    // Connects White (host) and Black (guest) into their assigned knockout match room.
+    LaunchTournamentMatch(Match, TState) {
+        // Starts the deterministic multiplayer room for this bracket pairing.
+        this.ActiveTournamentMatch = Match;
+        this.Tournament.SpectatingMatchId = '';
+        const AmWhite = Match.WhiteId === this.Tournament.PeerId;
+        const MyName = this.Tournament.LocalName || (AmWhite ? Match.WhiteName : Match.BlackName);
+        if (AmWhite) {
+            this.Network.CreateRoom('w', MyName, TState.TimeSeconds, TState.IncrementSeconds, Match.RoomCode, '', TState.Variant);
+        } else {
+            setTimeout(() => {
+                if (this.ActiveTournamentMatch && this.ActiveTournamentMatch.Id === Match.Id) {
+                    this.Network.JoinRoom(Match.RoomCode, MyName);
+                }
+            }, PuzzleReplyDelayMs);
+        }
+    }
+
+    // Broadcasts live moves for spectators and reports tournament match results on game over.
+    SyncActiveTournamentMatchState(NewState) {
+        // Exits unless playing an active tournament multiplayer game.
+        if (!this.ActiveTournamentMatch || !NewState || !NewState.IsMultiplayer || !this.Tournament.State) {
+            return;
+        }
+        const Match = this.ActiveTournamentMatch;
+        this.Tournament.PublishLiveBoardSnapshot(
+            Match.Id,
+            NewState.Fen,
+            NewState.LastMove,
+            Match.WhiteName,
+            Match.BlackName,
+            NewState.GameOver ? NewState.Result : ''
+        );
+        if (NewState.GameOver) {
+            const Lower = String(NewState.Result || '').toLowerCase();
+            let WinnerId = Match.WhiteId;
+            let WinnerName = Match.WhiteName;
+            let LoserId = Match.BlackId;
+            if (Lower.includes('black wins')) {
+                WinnerId = Match.BlackId;
+                WinnerName = Match.BlackName;
+                LoserId = Match.WhiteId;
+            }
+            this.ActiveTournamentMatch = null;
+            this.Tournament.ReportMatchResult(Match.Id, WinnerId, WinnerName, LoserId, NewState.Result);
+        }
+    }
+
+    // Renders the Tournament setup, lobby, or live knockout bracket & spectate controls.
+    RenderTournamentPanel() {
+        // Exits if TournamentPanel is not mounted.
+        if (!this.TournamentBox) {
+            return;
+        }
+        const TState = this.Tournament.State;
+        if (!TState && this.TournamentBox.classList.contains('Hidden')) {
+            return;
+        }
+        this.TournamentBox.classList.remove('Hidden');
+        this.TournamentBox.innerHTML = '';
+        const Panel = document.createElement('div');
+        Panel.className = 'Panel';
+        const Title = document.createElement('h3');
+        const Icon = document.createElement('i');
+        Icon.setAttribute('data-lucide', 'trophy');
+        const TitleText = document.createElement('span');
+        TitleText.textContent = TState ? `Tournament ${TState.Code}` : 'Host or Join Tournament';
+        Title.appendChild(Icon);
+        Title.appendChild(TitleText);
+        Panel.appendChild(Title);
+
+        // Renders the Tournament setup, lobby, or live knockout bracket & spectate controls.
+        const Stack = document.createElement('div');
+        Stack.className = 'TournamentStack';
+        if (!TState) {
+            const NameRow = document.createElement('div');
+            NameRow.className = 'SelectorRow';
+            const NameLabel = document.createElement('label');
+            NameLabel.textContent = 'Your name:';
+            const NameInput = document.createElement('input');
+            NameInput.type = 'text';
+            NameInput.className = 'TextInput';
+            NameInput.placeholder = 'Enter your display name';
+            NameInput.value = this.TournamentPlayerName;
+            NameInput.addEventListener('input', () => {
+                this.TournamentPlayerName = NameInput.value;
+            });
+            NameRow.appendChild(NameLabel);
+            NameRow.appendChild(NameInput);
+            Stack.appendChild(NameRow);
+
+            // Lets the host choose whether to play in the bracket or spectate only.
+            const RoleRow = document.createElement('div');
+            RoleRow.className = 'SelectorRow';
+            const RoleLabel = document.createElement('label');
+            RoleLabel.textContent = 'Host mode:';
+            const RoleSelect = document.createElement('select');
+            const PlayOpt = document.createElement('option');
+            PlayOpt.value = 'play';
+            PlayOpt.textContent = 'Participate as Player';
+            const SpecOpt = document.createElement('option');
+            SpecOpt.value = 'spectate';
+            SpecOpt.textContent = 'Spectate Only';
+            if (this.TournamentHostParticipates) {
+                PlayOpt.selected = true;
+            } else {
+                SpecOpt.selected = true;
+            }
+            RoleSelect.appendChild(PlayOpt);
+            RoleSelect.appendChild(SpecOpt);
+            RoleSelect.addEventListener('change', () => {
+                this.TournamentHostParticipates = RoleSelect.value === 'play';
+            });
+            RoleRow.appendChild(RoleLabel);
+            RoleRow.appendChild(RoleSelect);
+            Stack.appendChild(RoleRow);
+
+            // Adds a full-width Host Tournament button row.
+            const HostRow = document.createElement('div');
+            HostRow.className = 'Controls';
+            const HostBtn = document.createElement('button');
+            HostBtn.type = 'button';
+            HostBtn.className = 'PrimaryButton';
+            const HostIcon = document.createElement('i');
+            HostIcon.setAttribute('data-lucide', 'plus-circle');
+            const HostLabel = document.createElement('span');
+            HostLabel.textContent = 'Host Tournament';
+            HostBtn.appendChild(HostIcon);
+            HostBtn.appendChild(HostLabel);
+            HostBtn.addEventListener('click', () => {
+                const Clean = String(this.TournamentPlayerName || '').trim();
+                if (!Clean) {
+                    this.TournamentNotice = 'Enter your name first.';
+                    this.RenderTournamentPanel();
+                    return;
+                }
+                this.TournamentNotice = '';
+                this.Tournament.HostTournament(Clean, this.TournamentHostParticipates, Zero, Zero, 'standard');
+            });
+            HostRow.appendChild(HostBtn);
+            Stack.appendChild(HostRow);
+
+            // Adds the Join Tournament code input and button.
+            const OrDiv = document.createElement('div');
+            OrDiv.className = 'DividerLabel';
+            OrDiv.textContent = '— or join an existing tournament —';
+            Stack.appendChild(OrDiv);
+            const JoinRow = document.createElement('div');
+            JoinRow.className = 'InlineInputRow';
+            const JoinInput = document.createElement('input');
+            JoinInput.type = 'text';
+            JoinInput.className = 'TextInput';
+            JoinInput.placeholder = 'Code or invite link';
+            JoinInput.value = this.TournamentPrefillCode;
+            JoinInput.addEventListener('input', () => {
+                this.TournamentPrefillCode = JoinInput.value;
+            });
+            const JoinBtn = document.createElement('button');
+            JoinBtn.type = 'button';
+            JoinBtn.className = 'SecondaryButton';
+            JoinBtn.textContent = 'Join';
+            JoinBtn.addEventListener('click', () => {
+                const Clean = String(this.TournamentPlayerName || '').trim();
+                if (!Clean) {
+                    this.TournamentNotice = 'Enter your name first.';
+                    this.RenderTournamentPanel();
+                    return;
+                }
+                if (!this.Tournament.JoinTournament(JoinInput.value, Clean)) {
+                    this.TournamentNotice = 'Invalid tournament code.';
+                    this.RenderTournamentPanel();
+                    return;
+                }
+                this.TournamentNotice = '';
+            });
+            JoinRow.appendChild(JoinInput);
+            JoinRow.appendChild(JoinBtn);
+            Stack.appendChild(JoinRow);
+            if (this.TournamentNotice) {
+                const Note = document.createElement('div');
+                Note.className = 'HistoryStatus';
+                Note.textContent = this.TournamentNotice;
+                Stack.appendChild(Note);
+            }
+            Panel.appendChild(Stack);
+            this.TournamentBox.appendChild(Panel);
+            this.RefreshIcons();
+            return;
+        }
+
+        // Renders Champion banner if tournament has finished.
+        if (TState.Status === 'finished' && TState.ChampionName) {
+            const Champ = document.createElement('div');
+            Champ.className = 'TournamentChampionBanner';
+            Champ.textContent = `Champion: ${TState.ChampionName}!`;
+            Stack.appendChild(Champ);
+        }
+
+        // Renders a Back to Bracket bar whenever actively spectating a live board.
+        if (this.Tournament.SpectatingMatchId && !this.ActiveTournamentMatch) {
+            const SpecBar = document.createElement('div');
+            SpecBar.className = 'TournamentSpectateBar';
+            const SpecTitle = document.createElement('div');
+            SpecTitle.className = 'StatsSectionTitle';
+            SpecTitle.textContent = 'Spectating Live Match';
+            const BackRow = document.createElement('div');
+            BackRow.className = 'Controls';
+            const BackBtn = document.createElement('button');
+            BackBtn.type = 'button';
+            BackBtn.className = 'SecondaryButton';
+            const BackIcon = document.createElement('i');
+            BackIcon.setAttribute('data-lucide', 'arrow-left');
+            const BackLabel = document.createElement('span');
+            BackLabel.textContent = 'Back to Bracket';
+            BackBtn.appendChild(BackIcon);
+            BackBtn.appendChild(BackLabel);
+            BackBtn.addEventListener('click', () => this.StopSpectatingMatch());
+            BackRow.appendChild(BackBtn);
+            SpecBar.appendChild(SpecTitle);
+            SpecBar.appendChild(BackRow);
+            Stack.appendChild(SpecBar);
+        }
+
+        // Renders Tournament Lobby with clean Invite Card, Players Box, and full-width controls.
+        if (TState.Status === 'lobby' || TState.Status === 'connecting') {
+            const CodeCard = document.createElement('div');
+            CodeCard.className = 'TournamentCodeCard';
+            const CodeHeader = document.createElement('div');
+            CodeHeader.className = 'TournamentCodeHeader';
+            const CodeText = document.createElement('span');
+            CodeText.className = 'TournamentCodeValue';
+            CodeText.textContent = TState.Code;
+            const ModeBadge = document.createElement('span');
+            ModeBadge.className = 'Badge';
+            ModeBadge.textContent = this.Tournament.IsLocalSpectator() ? 'Host: Spectating' : 'Host: Playing';
+            CodeHeader.appendChild(CodeText);
+            if (this.Tournament.IsHost) {
+                CodeHeader.appendChild(ModeBadge);
+            }
+            const CopyRow = document.createElement('div');
+            CopyRow.className = 'Controls';
+            const ShareUrl = this.Tournament.BuildShareLink(TState.Code);
+            const CopyBtn = document.createElement('button');
+            CopyBtn.type = 'button';
+            CopyBtn.className = 'SecondaryButton';
+            const CopyIcon = document.createElement('i');
+            CopyIcon.setAttribute('data-lucide', 'copy');
+            const CopyLabel = document.createElement('span');
+            CopyLabel.textContent = 'Copy Invite Link';
+            CopyBtn.appendChild(CopyIcon);
+            CopyBtn.appendChild(CopyLabel);
+            CopyBtn.addEventListener('click', () => {
+                this.Selector.CopyTextToClipboard(ShareUrl, 'Invite link copied!');
+                this.TournamentNotice = 'Tournament invite link copied!';
+                this.RenderTournamentPanel();
+            });
+            CopyRow.appendChild(CopyBtn);
+            CodeCard.appendChild(CodeHeader);
+            CodeCard.appendChild(CopyRow);
+            Stack.appendChild(CodeCard);
+
+            // Displays the joined player roster and even-count readiness status.
+            const Count = TState.Players.length;
+            const ValidCount = this.Tournament.IsValidPlayerCount(Count);
+            const RosterBox = document.createElement('div');
+            RosterBox.className = 'StatsSectionBox';
+            const RosterTitle = document.createElement('div');
+            RosterTitle.className = 'StatsSectionTitle';
+            RosterTitle.textContent = `Players Joined (${Count})`;
+            const StatusLine = document.createElement('div');
+            StatusLine.className = 'TournamentEmptyNote';
+            StatusLine.textContent = TState.Status === 'connecting'
+                ? 'Connecting to tournament host...'
+                : (ValidCount
+                    ? 'Ready to start! (Even count, 4+ players)'
+                    : 'Need at least 4 players and an even count (4, 6, 8, 10...).');
+            RosterBox.appendChild(RosterTitle);
+            RosterBox.appendChild(StatusLine);
+            if (Count > Zero) {
+                const Roster = document.createElement('div');
+                Roster.className = 'TournamentPlayerList';
+                for (let Index = Zero; Index < TState.Players.length; Index += One) {
+                    const Chip = document.createElement('span');
+                    Chip.className = 'TournamentPlayerChip';
+                    Chip.textContent = TState.Players[Index].Name;
+                    Roster.appendChild(Chip);
+                }
+                RosterBox.appendChild(Roster);
+            }
+            Stack.appendChild(RosterBox);
+
+            // Displays Start Tournament and Leave Tournament neatly side-by-side.
+            const FooterRow = document.createElement('div');
+            FooterRow.className = 'Controls';
+            if (this.Tournament.IsHost) {
+                const StartBtn = document.createElement('button');
+                StartBtn.type = 'button';
+                StartBtn.className = 'PrimaryButton';
+                StartBtn.disabled = !ValidCount;
+                const StartIcon = document.createElement('i');
+                StartIcon.setAttribute('data-lucide', 'play');
+                const StartLabel = document.createElement('span');
+                StartLabel.textContent = 'Start';
+                StartBtn.appendChild(StartIcon);
+                StartBtn.appendChild(StartLabel);
+                StartBtn.addEventListener('click', () => {
+                    const Res = this.Tournament.StartTournament();
+                    if (!Res.Ok) {
+                        this.TournamentNotice = Res.Reason;
+                        this.RenderTournamentPanel();
+                    }
+                });
+                FooterRow.appendChild(StartBtn);
+            }
+            FooterRow.appendChild(this.BuildLeaveTournamentButton());
+            Stack.appendChild(FooterRow);
+        } else {
+            // Renders every knockout round and match card with live Watch / Switch buttons.
+            if (this.Tournament.IsLocalSpectator() && !this.Tournament.SpectatingMatchId) {
+                const SpecHint = document.createElement('div');
+                SpecHint.className = 'PuzzleToDoBox';
+                SpecHint.textContent = 'Spectator Mode — click Watch Live on any active match below.';
+                Stack.appendChild(SpecHint);
+            }
+            const Rounds = TState.Rounds || [];
+            for (let RIdx = Zero; RIdx < Rounds.length; RIdx += One) {
+                const Round = Rounds[RIdx];
+                const RBox = document.createElement('div');
+                RBox.className = 'TournamentRoundBox';
+                const RTitle = document.createElement('div');
+                RTitle.className = 'StatsSectionTitle';
+                RTitle.textContent = `Round ${Round.Number}`;
+                RBox.appendChild(RTitle);
+                for (let MIdx = Zero; MIdx < Round.Matches.length; MIdx += One) {
+                    const Match = Round.Matches[MIdx];
+                    const MCard = document.createElement('div');
+                    MCard.className = Match.Status === 'playing' ? 'TournamentMatchCard TournamentMatchActive' : 'TournamentMatchCard';
+                    const MLabel = document.createElement('span');
+                    MLabel.textContent = `${Match.WhiteName} vs ${Match.BlackName} — ${Match.ResultText}`;
+                    MCard.appendChild(MLabel);
+                    if (Match.Status === 'playing' && !this.ActiveTournamentMatch) {
+                        const IsWatching = this.Tournament.SpectatingMatchId === Match.Id;
+                        const WatchBtn = document.createElement('button');
+                        WatchBtn.type = 'button';
+                        WatchBtn.className = IsWatching ? 'PrimaryButton' : 'HistoryButton';
+                        WatchBtn.textContent = IsWatching ? 'Watching' : 'Watch Live';
+                        WatchBtn.addEventListener('click', () => {
+                            this.Tournament.SpectatingMatchId = Match.Id;
+                            this.HandleTournamentUpdate(this.Tournament.State, this.Tournament.LiveBoards);
+                        });
+                        MCard.appendChild(WatchBtn);
+                    }
+                    RBox.appendChild(MCard);
+                }
+                Stack.appendChild(RBox);
+            }
+            const LeaveRow = document.createElement('div');
+            LeaveRow.className = 'Controls';
+            LeaveRow.appendChild(this.BuildLeaveTournamentButton());
+            Stack.appendChild(LeaveRow);
+        }
+
+        if (this.TournamentNotice) {
+            const Note = document.createElement('div');
+            Note.className = 'HistoryStatus';
+            Note.textContent = this.TournamentNotice;
+            Stack.appendChild(Note);
+        }
+        Panel.appendChild(Stack);
+        this.TournamentBox.appendChild(Panel);
+        this.RefreshIcons();
+    }
+
+    // Stops spectating the current live match and returns to the Tournament Bracket view.
+    StopSpectatingMatch() {
+        // Clears SpectatingMatchId, hides the spectated board, and refreshes the bracket panel.
+        this.Tournament.SpectatingMatchId = '';
+        if (!this.ActiveTournamentMatch) {
+            if (this.BoardColumnBox) {
+                this.BoardColumnBox.classList.add('Hidden');
+            }
+            if (this.WorkspaceLayout) {
+                this.WorkspaceLayout.classList.add('PreGameLayout');
+            }
+            if (this.StatusBox) {
+                this.StatusBox.classList.add('Hidden');
+            }
+        }
+        this.RenderTournamentPanel();
+    }
+
+    // Builds the Leave Tournament danger button used in both lobby and bracket views.
+    BuildLeaveTournamentButton() {
+        // Creates the button with icon and wires clean tournament teardown.
+        const LeaveBtn = document.createElement('button');
+        LeaveBtn.type = 'button';
+        LeaveBtn.className = 'DangerButton';
+        const LeaveIcon = document.createElement('i');
+        LeaveIcon.setAttribute('data-lucide', 'log-out');
+        const LeaveLabel = document.createElement('span');
+        LeaveLabel.textContent = 'Leave';
+        LeaveBtn.appendChild(LeaveIcon);
+        LeaveBtn.appendChild(LeaveLabel);
+        LeaveBtn.addEventListener('click', () => {
+            this.ActiveTournamentMatch = null;
+            this.Tournament.LeaveTournament();
+            this.ShowPreGameSetup();
+        });
+        return LeaveBtn;
     }
 }
 

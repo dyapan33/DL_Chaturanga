@@ -32,6 +32,9 @@ const TailoredAnalysisDepth = 9;
 const TailoredAnalysisTimeMs = 190;
 const ReviewAnalysisDepth = 13;
 const ReviewAnalysisTimeMs = 350;
+const MultiPvAnalysisDepth = 13;
+const MultiPvAnalysisTimeMs = 450;
+const MultiPvLineCount = Three;
 const TailoredMateCpValue = 9500;
 const TailoredFallbackDepth = Three;
 
@@ -57,6 +60,7 @@ class ChessBot {
         this.LastSearchScoreCp = Zero;
         this.LastSearchMatePlies = null;
         this.LastSearchPv = [];
+        this.LastMultiPvMap = {};
         this.InitStockfishWorker();
     }
 
@@ -109,7 +113,8 @@ class ChessBot {
                 BestMove: BestMove,
                 ScoreCp: this.LastSearchScoreCp,
                 MatePlies: this.LastSearchMatePlies,
-                PvMoves: this.LastSearchPv.slice()
+                PvMoves: this.LastSearchPv.slice(),
+                MultiPvMap: Object.assign({}, this.LastMultiPvMap)
             };
             this.ClearPendingSearch();
             if (Callback) {
@@ -120,21 +125,120 @@ class ChessBot {
 
     // Parses centipawn/mate evaluation and principal variation moves from a UCI info line.
     ParseStockfishInfoLine(Line) {
-        // Extracts score cp or score mate and any trailing pv move list.
+        // Extracts MultiPV rank, score cp or score mate, and trailing pv move list.
+        const MultiMatch = Line.match(/multipv (\d+)/);
+        const Rank = MultiMatch ? (Number(MultiMatch[One]) || One) : One;
         const CpMatch = Line.match(/score cp (-?\d+)/);
         const MateMatch = Line.match(/score mate (-?\d+)/);
+        let ScoreCp = Zero;
+        let MatePlies = null;
         if (CpMatch) {
-            this.LastSearchScoreCp = Number(CpMatch[One]) || Zero;
-            this.LastSearchMatePlies = null;
+            ScoreCp = Number(CpMatch[One]) || Zero;
         } else if (MateMatch) {
-            const MatePlies = Number(MateMatch[One]) || One;
-            this.LastSearchMatePlies = MatePlies;
-            this.LastSearchScoreCp = MatePlies > Zero ? TailoredMateCpValue : -TailoredMateCpValue;
+            MatePlies = Number(MateMatch[One]) || One;
+            ScoreCp = MatePlies > Zero ? TailoredMateCpValue : -TailoredMateCpValue;
         }
         const PvIndex = Line.indexOf(' pv ');
-        if (PvIndex >= Zero) {
-            const PvTail = Line.slice(PvIndex + Four).trim();
-            this.LastSearchPv = PvTail === '' ? [] : PvTail.split(/\s+/);
+        const PvTail = PvIndex >= Zero ? Line.slice(PvIndex + Four).trim() : '';
+        const PvMoves = PvTail === '' ? [] : PvTail.split(/\s+/);
+        if (Rank === One) {
+            this.LastSearchScoreCp = ScoreCp;
+            this.LastSearchMatePlies = MatePlies;
+            if (PvMoves.length > Zero) {
+                this.LastSearchPv = PvMoves;
+            }
+        }
+        if (PvMoves.length > Zero) {
+            this.LastMultiPvMap[Rank] = {
+                Rank: Rank,
+                ScoreCp: ScoreCp,
+                MatePlies: MatePlies,
+                PvMoves: PvMoves
+            };
+        }
+    }
+
+    // Evaluates a FEN position and returns the top MultiPV Stockfish candidate lines.
+    AnalyzeMultiPvAsync(FenString, OnResult) {
+        // Validates FEN and legal moves, providing local fallback lines if Stockfish is offline.
+        const Scratch = new ChessGame();
+        Scratch.Initialize();
+        Scratch.Start(DefaultBotElo, '', One, 'w', false, true);
+        if (!Scratch.LoadFen(FenString)) {
+            OnResult([]);
+            return;
+        }
+        const ForWhite = Scratch.WhiteTurn;
+        const LegalMoves = Scratch.GenerateLegalMoves(ForWhite);
+        if (LegalMoves.length === Zero) {
+            OnResult([]);
+            return;
+        }
+        const LineLimit = Math.min(MultiPvLineCount, LegalMoves.length);
+        if (!this.EngineWorker || !this.EngineReady) {
+            const Scored = LegalMoves.map((MoveUci) => {
+                const NextBoard = Scratch.SimulateMoveOnBoard(Scratch.Board, MoveUci);
+                const RawEval = this.EvaluateBoard(NextBoard);
+                return { Move: MoveUci, ScoreCp: ForWhite ? RawEval : -RawEval };
+            });
+            Scored.sort((A, B) => B.ScoreCp - A.ScoreCp);
+            const FallbackLines = Scored.slice(Zero, LineLimit).map((Item, Idx) => ({
+                Rank: Idx + One,
+                ScoreCp: Item.ScoreCp,
+                MatePlies: null,
+                PvMoves: [Item.Move]
+            }));
+            OnResult(FallbackLines);
+            return;
+        }
+
+        // Sends Stockfish MultiPV=3 search commands and resets MultiPV to 1 upon completion.
+        this.ClearPendingSearch();
+        this.LastSearchScoreCp = Zero;
+        this.LastSearchMatePlies = null;
+        this.LastSearchPv = [];
+        this.LastMultiPvMap = {};
+        this.PendingCallback = (BestMove, Analysis) => {
+            if (this.EngineWorker) {
+                try {
+                    this.EngineWorker.postMessage(`setoption name MultiPV value ${One}`);
+                } catch (Error) {
+                    // Ignores worker reset error if worker terminated.
+                }
+            }
+            const MapObj = Analysis && Analysis.MultiPvMap ? Analysis.MultiPvMap : {};
+            const Lines = Object.values(MapObj).sort((A, B) => A.Rank - B.Rank);
+            if (Lines.length > Zero) {
+                OnResult(Lines);
+                return;
+            }
+            if (BestMove && LegalMoves.includes(BestMove)) {
+                OnResult([{
+                    Rank: One,
+                    ScoreCp: Analysis ? Analysis.ScoreCp : Zero,
+                    MatePlies: Analysis ? Analysis.MatePlies : null,
+                    PvMoves: [BestMove]
+                }]);
+                return;
+            }
+            OnResult([]);
+        };
+        this.PendingTimeoutId = setTimeout(() => {
+            const Callback = this.PendingCallback;
+            this.ClearPendingSearch();
+            if (Callback) {
+                Callback('', { ScoreCp: this.LastSearchScoreCp, MatePlies: this.LastSearchMatePlies, MultiPvMap: this.LastMultiPvMap });
+            }
+        }, StockfishTimeoutMs);
+        try {
+            this.EngineWorker.postMessage('stop');
+            this.EngineWorker.postMessage(`setoption name Skill Level value ${MaxStockfishSkill}`);
+            this.EngineWorker.postMessage(`setoption name MultiPV value ${LineLimit}`);
+            this.EngineWorker.postMessage(`position fen ${FenString}`);
+            this.EngineWorker.postMessage(`go depth ${MultiPvAnalysisDepth} movetime ${MultiPvAnalysisTimeMs}`);
+        } catch (Error) {
+            this.ClearPendingSearch();
+            OnResult([]);
         }
     }
 

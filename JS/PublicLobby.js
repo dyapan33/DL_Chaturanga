@@ -143,8 +143,8 @@ class PublicLobbyManager {
             }
         }
 
-        // Connects via HTTPS EventSource as a firewall-safe fallback.
-        if (typeof EventSource === 'function') {
+        // Connects via HTTPS EventSource only when WebSocket is unavailable (avoids CORS noise).
+        if (!this.RelaySocket && typeof EventSource === 'function') {
             try {
                 const Stream = new EventSource(PublicLobbyRelaySse);
                 this.RelayStream = Stream;
@@ -249,6 +249,8 @@ class PublicLobbyManager {
             try {
                 fetch(PublicLobbyRelayHttp, {
                     method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain' },
                     body: JSON.stringify(Packet)
                 }).catch(() => {});
             } catch (Error) {

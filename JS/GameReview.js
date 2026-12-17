@@ -26,6 +26,8 @@ const ReviewMinEvalBarPercent = 5;
 const ReviewMaxEvalBarPercent = 95;
 const ReviewStepYieldMs = 15;
 const ReviewPvMaxPlies = 3;
+const ReviewOpeningMaxPly = 15;
+const ReviewMiddlegameMaxPly = 49;
 const ReviewCenterSquares = ['d4', 'e4', 'd5', 'e5'];
 const ReviewPieceNames = {
     P: 'pawn',
@@ -543,6 +545,9 @@ class GameReviewEngine {
         let WhiteMoveCount = Zero;
         let BlackAccSum = Zero;
         let BlackMoveCount = Zero;
+        const PhaseSums = { opening: Zero, middlegame: Zero, endgame: Zero };
+        const PhaseCounts = { opening: Zero, middlegame: Zero, endgame: Zero };
+        const BlunderedPieces = {};
 
         // Scores and classifies each played move transition from Frame[i] to Frame[i + 1].
         for (let PlyIndex = Zero; PlyIndex < Frames.length - One; PlyIndex += One) {
@@ -607,6 +612,17 @@ class GameReviewEngine {
                 || Classification.Key === 'miss'
                 || Classification.Key === 'blunder';
             const HungPiece = IsErrorClass ? this.DetectHungPiece(AfterFrame.Fen, EvalAfter.BestMoveUci) : null;
+            if (Actor.MoverIsPlayer) {
+                const PhaseKey = PlyIndex <= ReviewOpeningMaxPly
+                    ? 'opening'
+                    : (PlyIndex <= ReviewMiddlegameMaxPly ? 'middlegame' : 'endgame');
+                PhaseSums[PhaseKey] += MoveAcc;
+                PhaseCounts[PhaseKey] += One;
+                if (IsErrorClass && PlayedUci.length >= Two) {
+                    const MovedPieceName = this.GetPieceNameAtSquare(BeforeFrame.Fen, PlayedUci.slice(Zero, Two)) || 'piece';
+                    BlunderedPieces[MovedPieceName] = (BlunderedPieces[MovedPieceName] || Zero) + One;
+                }
+            }
             const BestPurpose = this.DescribeBestMovePurpose(BeforeFrame.Fen, EvalBefore.BestMoveUci, EvalBefore.BestMoveSan);
             const BestLineText = IsErrorClass
                 ? this.PvToSanLine(BeforeFrame.Fen, EvalBefore.PvMoves, ReviewPvMaxPlies)
@@ -656,6 +672,11 @@ class GameReviewEngine {
         const BlackAccuracy = BlackMoveCount > Zero ? Math.round((BlackAccSum / BlackMoveCount) * ReviewDecimalScale) / ReviewDecimalScale : ReviewFullPercent;
         const WhiteLabel = IsSandbox ? 'White Accuracy' : (PlayerIsWhite ? 'You (White)' : `${OpponentShortName} (White)`);
         const BlackLabel = IsSandbox ? 'Black Accuracy' : (PlayerIsWhite ? `${OpponentShortName} (Black)` : 'You (Black)');
+        const PhaseAccuracy = {
+            Opening: PhaseCounts.opening > Zero ? Math.round(PhaseSums.opening / PhaseCounts.opening) : null,
+            Middlegame: PhaseCounts.middlegame > Zero ? Math.round(PhaseSums.middlegame / PhaseCounts.middlegame) : null,
+            Endgame: PhaseCounts.endgame > Zero ? Math.round(PhaseSums.endgame / PhaseCounts.endgame) : null
+        };
         return {
             CoachName: CoachName || 'Coach Rowan (1000 Elo)',
             WhiteLabel: WhiteLabel,
@@ -664,6 +685,8 @@ class GameReviewEngine {
             BlackAccuracy: BlackAccuracy,
             WhiteCounts: WhiteCounts,
             BlackCounts: BlackCounts,
+            PhaseAccuracy: PhaseAccuracy,
+            BlunderedPieces: BlunderedPieces,
             FrameEvals: FrameEvals,
             MoveReviews: MoveReviews
         };

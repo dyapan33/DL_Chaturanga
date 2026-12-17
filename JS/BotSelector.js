@@ -27,6 +27,13 @@ const TimeControlOptions = [
     { Key: '600_0', Seconds: RapidTenMinSeconds, Increment: Zero, Label: '10 min Rapid' },
     { Key: '600_5', Seconds: RapidTenMinSeconds, Increment: Five, Label: '10 | 5 Rapid (+5s)' }
 ];
+const VariantOptions = [
+    { Value: 'standard', Label: 'Standard Chess' },
+    { Value: 'chess960', Label: 'Chess960 (Freestyle)' },
+    { Value: 'threecheck', Label: 'Three-Check' },
+    { Value: 'koth', Label: 'King of the Hill' },
+    { Value: 'fog', Label: 'Fog of War' }
+];
 
 // Renders the game setup panel for Bot, Multiplayer, Public Lobby, and Sandbox modes.
 class BotSelectorView {
@@ -347,7 +354,7 @@ class BotSelectorView {
                     Config.PlayerColor,
                     Config.TimeSeconds,
                     Config.IncrementSeconds,
-                    Config.IsChess960
+                    Config.Variant
                 );
             }
         });
@@ -385,7 +392,7 @@ class BotSelectorView {
                     Name,
                     TimeConfig.Seconds,
                     TimeConfig.Increment,
-                    this.SelectedVariant === 'chess960'
+                    this.SelectedVariant
                 );
             }
         });
@@ -581,7 +588,7 @@ class BotSelectorView {
         StartBtn.appendChild(StartLabel);
         StartBtn.addEventListener('click', () => {
             if (this.OnStartSandbox) {
-                this.OnStartSandbox(this.SelectedColor, this.SelectedVariant === 'chess960');
+                this.OnStartSandbox(this.SelectedColor, this.SelectedVariant);
             }
         });
         Box.appendChild(Info);
@@ -743,11 +750,11 @@ class BotSelectorView {
             PlayerColor: this.SelectedColor,
             TimeSeconds: TimeConfig.Seconds,
             IncrementSeconds: TimeConfig.Increment,
-            IsChess960: this.SelectedVariant === 'chess960'
+            Variant: this.SelectedVariant
         };
     }
 
-    // Constructs the Standard / Chess960 (Freestyle) variant selector dropdown row.
+    // Constructs the chess variant selector dropdown row (Standard, Chess960, Three-Check, KotH, Fog).
     BuildVariantRow() {
         // Creates the variant label and select element synced with SelectedVariant.
         const Row = document.createElement('div');
@@ -755,19 +762,16 @@ class BotSelectorView {
         const Label = document.createElement('label');
         Label.textContent = 'Chess variant:';
         const Select = document.createElement('select');
-        const StandardOpt = document.createElement('option');
-        StandardOpt.value = 'standard';
-        StandardOpt.textContent = 'Standard Chess';
-        const FreestyleOpt = document.createElement('option');
-        FreestyleOpt.value = 'chess960';
-        FreestyleOpt.textContent = 'Chess960 (Freestyle)';
-        if (this.SelectedVariant === 'chess960') {
-            FreestyleOpt.selected = true;
-        } else {
-            StandardOpt.selected = true;
+        for (let Index = Zero; Index < VariantOptions.length; Index += One) {
+            const Entry = VariantOptions[Index];
+            const Option = document.createElement('option');
+            Option.value = Entry.Value;
+            Option.textContent = Entry.Label;
+            if (this.SelectedVariant === Entry.Value) {
+                Option.selected = true;
+            }
+            Select.appendChild(Option);
         }
-        Select.appendChild(StandardOpt);
-        Select.appendChild(FreestyleOpt);
         Select.addEventListener('change', () => {
             this.SelectedVariant = Select.value;
         });

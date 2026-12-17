@@ -51,32 +51,88 @@
                     <span>Home</span>
                 </span>
             </button>
+            <button id="SidebarStatsButton" class="SecondaryButton SidebarActionBtn" type="button">
+                <span class="SidebarActionInner">
+                    <i data-lucide="bar-chart-3"></i>
+                    <span>Stats</span>
+                </span>
+            </button>
+            <button id="SidebarTournamentButton" class="SecondaryButton SidebarActionBtn" type="button">
+                <span class="SidebarActionInner">
+                    <i data-lucide="trophy"></i>
+                    <span>Tournaments</span>
+                </span>
+            </button>
             <div class="SidebarDivider"></div>
-            <div class="SidebarPuzzleGroup">
-                <button id="SidebarDailyPuzzleButton" class="SecondaryButton SidebarActionBtn" type="button">
-                    <span class="SidebarActionInner">
-                        <i data-lucide="sparkles"></i>
-                        <span>Daily Puzzle</span>
-                    </span>
-                </button>
-                <button id="SidebarRandomPuzzleButton" class="SecondaryButton SidebarActionBtn" type="button">
+            <div class="SidebarDropdown">
+                <button id="SidebarPuzzlesToggleButton" class="SecondaryButton SidebarActionBtn SidebarDropdownToggle" type="button" aria-expanded="false">
                     <span class="SidebarActionInner">
                         <i data-lucide="puzzle"></i>
-                        <span>Random Puzzle</span>
+                        <span>Puzzles</span>
                     </span>
+                    <i data-lucide="chevron-down" class="SidebarDropdownChevron"></i>
                 </button>
-                <button id="SidebarTailoredPuzzleButton" class="SecondaryButton SidebarActionBtn" type="button">
+                <div id="SidebarPuzzlesMenu" class="SidebarPuzzleGroup SidebarDropdownMenu Hidden">
+                    <button id="SidebarDailyPuzzleButton" class="SecondaryButton SidebarActionBtn" type="button">
+                        <span class="SidebarActionInner">
+                            <i data-lucide="sparkles"></i>
+                            <span>Daily Puzzle</span>
+                        </span>
+                    </button>
+                    <button id="SidebarRandomPuzzleButton" class="SecondaryButton SidebarActionBtn" type="button">
+                        <span class="SidebarActionInner">
+                            <i data-lucide="puzzle"></i>
+                            <span>Random Puzzle</span>
+                        </span>
+                    </button>
+                    <button id="SidebarTailoredPuzzleButton" class="SecondaryButton SidebarActionBtn" type="button">
+                        <span class="SidebarActionInner">
+                            <i data-lucide="brain"></i>
+                            <span>Tailored Puzzles</span>
+                        </span>
+                    </button>
+                    <button id="SidebarPuzzleRushButton" class="SecondaryButton SidebarActionBtn" type="button">
+                        <span class="SidebarActionInner">
+                            <i data-lucide="zap"></i>
+                            <span>Puzzle Rush</span>
+                        </span>
+                    </button>
+                    <button id="SidebarPuzzleBattleButton" class="SecondaryButton SidebarActionBtn" type="button">
+                        <span class="SidebarActionInner">
+                            <i data-lucide="swords"></i>
+                            <span>Puzzle Battle</span>
+                        </span>
+                    </button>
+                </div>
+            </div>
+            <div class="SidebarDropdown">
+                <button id="SidebarToolsToggleButton" class="SecondaryButton SidebarActionBtn SidebarDropdownToggle" type="button" aria-expanded="false">
                     <span class="SidebarActionInner">
-                        <i data-lucide="brain"></i>
-                        <span>Tailored Puzzles</span>
+                        <i data-lucide="compass"></i>
+                        <span>Tools</span>
                     </span>
+                    <i data-lucide="chevron-down" class="SidebarDropdownChevron"></i>
                 </button>
-                <button id="SidebarPuzzleRushButton" class="SecondaryButton SidebarActionBtn" type="button">
-                    <span class="SidebarActionInner">
-                        <i data-lucide="zap"></i>
-                        <span>Puzzle Rush</span>
-                    </span>
-                </button>
+                <div id="SidebarToolsMenu" class="SidebarPuzzleGroup SidebarDropdownMenu Hidden">
+                    <button id="SidebarAnalysisButton" class="SecondaryButton SidebarActionBtn" type="button">
+                        <span class="SidebarActionInner">
+                            <i data-lucide="microscope"></i>
+                            <span>Analysis Board</span>
+                        </span>
+                    </button>
+                    <button id="SidebarExplorerButton" class="SecondaryButton SidebarActionBtn" type="button">
+                        <span class="SidebarActionInner">
+                            <i data-lucide="book-open"></i>
+                            <span>Opening Explorer</span>
+                        </span>
+                    </button>
+                    <button id="SidebarDrillsButton" class="SecondaryButton SidebarActionBtn" type="button">
+                        <span class="SidebarActionInner">
+                            <i data-lucide="target"></i>
+                            <span>Endgame Drills</span>
+                        </span>
+                    </button>
+                </div>
             </div>
             <div class="SidebarDivider"></div>
             <div class="SidebarGamesHeader">
@@ -101,6 +157,9 @@
 
             <aside id="SideColumn" class="SideColumn">
                 <div id="BotSelector"></div>
+                <div id="StatsPanel" class="Hidden"></div>
+                <div id="TournamentPanel" class="Hidden"></div>
+                <div id="ToolsPanel" class="Hidden"></div>
                 <div id="PuzzlePanel" class="Hidden"></div>
                 <div id="GameReviewPanel" class="Hidden"></div>
                 <div id="SandboxPanel" class="Hidden"></div>
@@ -149,11 +208,15 @@
     <script src="JS/ChessBot.js"></script>
     <script src="JS/Multiplayer.js"></script>
     <script src="JS/PublicLobby.js"></script>
+    <script src="JS/Tournament.js"></script>
     <script src="JS/Physics.js"></script>
     <script src="JS/Feedback.js"></script>
     <script src="JS/Puzzles.js"></script>
     <script src="JS/Openings.js"></script>
     <script src="JS/GameStore.js"></script>
+    <script src="JS/BotPersonality.js"></script>
+    <script src="JS/StatsDashboard.js"></script>
+    <script src="JS/DrillsAndExplorer.js"></script>
     <script src="JS/GameReview.js"></script>
     <script src="JS/Board.js"></script>
     <script src="JS/BotSelector.js"></script>

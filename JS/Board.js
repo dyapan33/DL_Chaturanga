@@ -56,6 +56,7 @@ class BoardView {
         this.CheckedKingSquare = null;
         this.CheckmatedKingSquare = null;
         this.EnPassantSquare = null;
+        this.FogVisibleSet = null;
         this.Flipped = false;
         this.Interactive = false;
         this.ArrowSvgElement = null;
@@ -297,9 +298,15 @@ class BoardView {
             Cell.classList.add('KingInCheck');
         }
 
-        // Adds move target indicators, piece image, coordinate labels, and event handlers.
+        // Adds move target indicators, piece image (unless fog-hidden), coordinates, and events.
+        const IsFogHidden = this.FogVisibleSet !== null && !this.FogVisibleSet.has(SquareName);
+        if (IsFogHidden) {
+            Cell.classList.add('FogHiddenSquare');
+        }
         this.AddTargets(Cell, SquareName);
-        this.AddPiece(Cell, SquareName);
+        if (!IsFogHidden) {
+            this.AddPiece(Cell, SquareName);
+        }
         this.ApplyCoordinates(Cell, FileIndex, Rank, VisualRow, VisualCol);
         this.BindSquareEvents(Cell, SquareName);
         return Cell;
@@ -529,6 +536,7 @@ class BoardView {
             this.KingFallRestingTransform = '';
         }
         this.EnPassantSquare = State.EnPassantSquare || null;
+        this.FogVisibleSet = Array.isArray(State.VisibleSquares) ? new Set(State.VisibleSquares) : null;
         this.Interactive = AllowMoves !== false;
         this.Arrows = [];
         this.ApplySelection(null);
@@ -547,6 +555,7 @@ class BoardView {
             this.KingFallRestingTransform = '';
         }
         this.EnPassantSquare = null;
+        this.FogVisibleSet = null;
         this.Interactive = false;
         this.Arrows = [];
         this.ApplySelection(null);
