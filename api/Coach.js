@@ -28,6 +28,17 @@ function BuildUserPrompt(Body) {
     const HistoryBlock = Body.PlayerHistoryDigest
         ? `\nStudent's recent games & habits (last 10 games):\n${String(Body.PlayerHistoryDigest).slice(0, 950)}\n`
         : '';
+    if (Mode === 'evaluate_drill') {
+        return `Evaluate whether the student has achieved their Mastery Drill goal.\n`
+            + `Lesson: ${Body.LessonTitle || ''}\n`
+            + `Drill Goal: "${Body.DrillGoal || ''}"\n`
+            + `Moves played in drill: ${Body.PlayedMovesSan || 'None'}\n`
+            + `Current FEN: ${Body.Fen || ''}\n`
+            + `Stockfish evaluation for student (centipawns): ${Body.StudentCp || 0}\n`
+            + `Minimum moves expected: ${Body.TargetMoves || 3}\n`
+            + 'Return ONLY valid raw JSON (no markdown fences): {"Achieved":true|false,"Feedback":"1 crisp coaching sentence"}. '
+            + 'Set Achieved to true as soon as the student has clearly fulfilled the Drill Goal with solid moves (do not force a full game to checkmate unless the goal explicitly asks for checkmate).';
+    }
     if (Mode === 'generate_lesson') {
         const TopicReq = String(Body.RequestedTopic || 'Player Weaknesses').trim().slice(0, 95);
         return `Create a deeply engaging, original chess lesson JSON for this student.\n`

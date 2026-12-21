@@ -5183,6 +5183,7 @@ class Controller {
         }
         this.UpdateSidebarNavActive('lessons');
         this.RenderLessonsPanel();
+        this.MaybeAutoGenerateCourseFromGames();
     }
 
     // Starts Phase 1 (Interactive Walkthrough) for an unlocked lesson by LessonId.
@@ -5382,9 +5383,9 @@ class Controller {
         }
     }
 
-    // Evaluates whether the player has met the Mastery Drill pass objective.
+    // Evaluates whether the player has achieved the Mastery Drill goal using Stockfish + DeepSeek AI.
     EvaluateLessonDrillProgress(NewState) {
-        // Checks checkmate victory first, then Stockfish advantage after TargetMoves.
+        // Stops the drill immediately on checkmate win or once AI + Stockfish confirm the goal is done.
         if (!this.ActiveLessonEntry || this.LessonPhase !== 'drill' || !NewState) {
             return;
         }
@@ -5392,50 +5393,80 @@ class Controller {
         if (NewState.GameOver) {
             const Outcome = this.StatsView.ClassifyRecordOutcome(NewState);
             if (Outcome === 'win') {
-                this.CompleteActiveLesson();
+                this.CompleteActiveLesson('Checkmate! Mastery Drill complete!');
             } else {
                 this.LessonStepFeedback = 'Drill not passed yet — click Retry Drill to try again!';
                 this.RenderLessonsPanel();
             }
             return;
         }
-        if (Drill.ObjectiveType === 'advantage' && !this.LessonDrillChecking) {
-            this.LessonHintStage = Zero;
-            const PlayerMoves = Math.floor((NewState.History.length + One) / Two);
-            const JustFinishedPlayerTurn = NewState.Turn !== Drill.PlayerColor;
-            if (JustFinishedPlayerTurn && PlayerMoves >= Drill.TargetMoves) {
-                this.LessonDrillChecking = true;
-                this.Bot.AnalyzePositionAsync(NewState.Fen, (Analysis) => {
+        const JustFinishedPlayerTurn = NewState.Turn !== Drill.PlayerColor;
+        const PlayerMoves = Math.floor((NewState.History.length + One) / Two);
+        const MinEvalMoves = Drill.ObjectiveType === 'mate' ? Three : Two;
+        if (JustFinishedPlayerTurn && PlayerMoves >= MinEvalMoves && !this.LessonDrillChecking) {
+            this.LessonDrillChecking = true;
+            const CurrentFen = NewState.Fen;
+            const PlayedSan = (NewState.SanHistory || []).join(' ');
+            const Entry = this.ActiveLessonEntry;
+            this.Bot.AnalyzePositionAsync(CurrentFen, (Analysis) => {
+                if (this.LessonPhase !== 'drill' || !Analysis) {
                     this.LessonDrillChecking = false;
-                    if (this.LessonPhase !== 'drill' || !Analysis) {
+                    return;
+                }
+                const SideToMoveIsWhite = this.ReviewEngine.IsWhiteTurnFromFen(CurrentFen);
+                const WhiteCp = (Analysis.ScoreCp || Zero) * (SideToMoveIsWhite ? One : -One);
+                const PlayerCp = Drill.PlayerColor === 'w' ? WhiteCp : -WhiteCp;
+                this.AiCoach.EvaluateDrillGoal({
+                    CoachName: Entry.Course.CoachName,
+                    CoachTrait: GetBotPersonality(Entry.Course.CoachElo).Trait,
+                    LessonTitle: Entry.Lesson.Title,
+                    DrillGoal: Drill.GoalText,
+                    PlayedMovesSan: PlayedSan,
+                    Fen: CurrentFen,
+                    StudentCp: PlayerCp,
+                    TargetMoves: Drill.TargetMoves
+                }).then((AiEval) => {
+                    this.LessonDrillChecking = false;
+                    if (this.LessonPhase !== 'drill') {
                         return;
                     }
-                    const SideToMoveIsWhite = this.ReviewEngine.IsWhiteTurnFromFen(NewState.Fen);
-                    const WhiteCp = (Analysis.ScoreCp || Zero) * (SideToMoveIsWhite ? One : -One);
-                    const PlayerCp = Drill.PlayerColor === 'w' ? WhiteCp : -WhiteCp;
-                    if (PlayerCp >= Drill.TargetCp) {
-                        this.CompleteActiveLesson();
-                    } else {
-                        this.LessonStepFeedback = 'Keep pushing — stabilize your position or click Retry Drill!';
+                    if (AiEval && AiEval.Achieved) {
+                        this.CompleteActiveLesson(AiEval.Feedback || 'Goal achieved! Mastery Drill complete!');
+                        return;
+                    }
+                    if (AiEval && AiEval.Feedback) {
+                        this.LessonStepFeedback = AiEval.Feedback;
                         this.RenderLessonsPanel();
+                        return;
+                    }
+                    if (Drill.ObjectiveType === 'advantage' && PlayerMoves >= Drill.TargetMoves && PlayerCp >= Drill.TargetCp) {
+                        this.CompleteActiveLesson('Solid play! You achieved the drill goal!');
                     }
                 });
-            }
+            });
         }
         this.RenderLessonsPanel();
     }
 
-    // Marks the active lesson complete, unlocks the next lesson, and celebrates with sparks.
-    CompleteActiveLesson() {
-        // Saves completion to ValexChessLessons_v1 and displays Next Lesson controls.
+    // Stops the drill immediately, locks the board, unlocks the next lesson, and celebrates.
+    CompleteActiveLesson(CoachMessage) {
+        // Halts bot replies, locks board interaction, saves XP/Stars, and shows completion UI.
         if (!this.ActiveLessonEntry) {
             return;
         }
         this.ClearBotTimer();
+        this.GameStarted = false;
         this.LessonPhase = 'complete';
         this.Busy = false;
         this.Board.SetReviewArrow(null, null);
+        if (this.State) {
+            this.Board.ApplyState(this.State, false);
+        }
         this.LastLessonReward = this.Lessons.MarkLessonCompleted(this.ActiveLessonEntry.Lesson.Id, this.LessonHintsUsed);
+        if (CoachMessage) {
+            this.LessonStepFeedback = CoachMessage;
+            this.Feedback.SpeakBotLine(CoachMessage, this.ActiveLessonEntry.Course.CoachElo);
+        }
         this.Board.SetMood('MoodVictory');
         this.Board.SpawnVictorySparks();
         this.Feedback.PlayVictory();
@@ -5711,14 +5742,20 @@ class Controller {
                 const Meta = document.createElement('div');
                 Meta.className = 'LessonCourseMeta';
                 Meta.textContent = `${Course.CoachName} · ${Prog.Percent}% complete`;
+                CourseCard.appendChild(Head);
+                CourseCard.appendChild(Meta);
+                if (Course.Goal) {
+                    const GoalEl = document.createElement('div');
+                    GoalEl.className = 'ReviewCoachText';
+                    GoalEl.textContent = `Goal: ${Course.Goal}`;
+                    CourseCard.appendChild(GoalEl);
+                }
                 const Track = document.createElement('div');
                 Track.className = 'ReviewProgressTrack';
                 const Fill = document.createElement('div');
                 Fill.className = 'ReviewProgressFill';
                 Fill.style.width = `${Prog.Percent}%`;
                 Track.appendChild(Fill);
-                CourseCard.appendChild(Head);
-                CourseCard.appendChild(Meta);
                 CourseCard.appendChild(Track);
                 const TreeBranch = document.createElement('div');
                 TreeBranch.className = 'SkillTreeBranch';
@@ -6270,8 +6307,27 @@ class Controller {
         }
     }
 
+    // Automatically generates a personalized AI course lesson from the player's last 10 games.
+    MaybeAutoGenerateCourseFromGames() {
+        // Triggers once per newly played game so the AI course stays fresh without manual prompting.
+        if (this.LessonGenerating) {
+            return;
+        }
+        const RecentGames = this.Store.LoadGames();
+        if (RecentGames.length === Zero) {
+            return;
+        }
+        const LatestGameId = RecentGames[Zero].Id || '';
+        const LastBuiltId = (this.Lessons.Profile && this.Lessons.Profile.LastAutoCourseGameId) || '';
+        if (!LatestGameId || LatestGameId === LastBuiltId) {
+            return;
+        }
+        this.Lessons.MarkAutoCourseBuilt(LatestGameId);
+        this.GenerateAndAddAiLesson('', true);
+    }
+
     // Generates a brand-new Stockfish-verified AI lesson via DeepSeek and adds it to the Academy.
-    GenerateAndAddAiLesson(TopicInput) {
+    GenerateAndAddAiLesson(TopicInput, IsAutoBackground) {
         // Picks a position from the player's last 10 games or a thematic seed, then verifies with Stockfish.
         if (this.LessonGenerating) {
             return;
@@ -6370,8 +6426,14 @@ class Controller {
                     this.RenderLessonsPanel();
                     return;
                 }
-                this.LessonGenStatus = `Added "${SavedEntry.Lesson.Title}"! Launching now...`;
-                this.StartLessonWalkthrough(SavedEntry.Lesson.Id);
+                this.LessonGenStatus = IsAutoBackground
+                    ? `AI auto-created "${SavedEntry.Lesson.Title}" from your last 10 games!`
+                    : `Added "${SavedEntry.Lesson.Title}"! Launching now...`;
+                if (IsAutoBackground) {
+                    this.RenderLessonsPanel();
+                } else {
+                    this.StartLessonWalkthrough(SavedEntry.Lesson.Id);
+                }
             });
         });
     }

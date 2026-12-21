@@ -52,6 +52,7 @@ const LessonCourses = [
         Id: 'band_100_600',
         BandLabel: '100 - 600 Elo',
         Title: 'Zero to First Wins',
+        Goal: 'Control the center, develop pieces, spot hanging pieces, deliver first mates, and escape danger.',
         CoachName: 'Coach Milo',
         CoachElo: 500,
         Lessons: [
@@ -267,6 +268,7 @@ const LessonCourses = [
         Id: 'band_600_1200',
         BandLabel: '600 - 1200 Elo',
         Title: 'Club Builder',
+        Goal: 'Master forks, pins, opening traps, queen-bishop batteries, and active defense.',
         CoachName: 'Coach Rowan',
         CoachElo: 1000,
         Lessons: [
@@ -484,6 +486,7 @@ const LessonCourses = [
         Id: 'band_1200_1800',
         BandLabel: '1200 - 1800 Elo',
         Title: 'Tactical Sharpening',
+        Goal: 'Sharpen discovered attacks, skewers, prophylaxis, and adapt to different playing styles.',
         CoachName: 'Coach Nadia',
         CoachElo: 1600,
         Lessons: [
@@ -701,6 +704,7 @@ const LessonCourses = [
         Id: 'band_1800_plus',
         BandLabel: '1800+ Elo',
         Title: 'Master Concepts',
+        Goal: 'Convert sacrifices, in-between moves, strategic outposts, opposition, and winning rook endgames.',
         CoachName: 'Coach Viktor',
         CoachElo: 2200,
         Lessons: [
@@ -946,7 +950,8 @@ class LessonManager {
             const AiCourse = {
                 Id: 'band_ai_custom',
                 BandLabel: 'AI Tailored',
-                Title: 'AI-Created Lessons',
+                Title: 'AI-Created Courses For You',
+                Goal: 'Fix recurring mistakes and sharpen your playing style based on your last 10 games.',
                 CoachName: 'AI Grandmaster Coach',
                 CoachElo: 1800,
                 Lessons: this.AiCustomLessons
@@ -1087,6 +1092,7 @@ class LessonManager {
             StarsByLesson: {},
             StreakDays: Zero,
             LastActiveDay: '',
+            LastAutoCourseGameId: '',
             QuestDay: TodayKey,
             Quests: {
                 WatchMovie: false,
@@ -1125,6 +1131,16 @@ class LessonManager {
         } catch (Error) {
             // Ignores storage quota errors cleanly.
         }
+    }
+
+    // Records the latest game ID used to auto-generate an AI course so it runs once per new game.
+    MarkAutoCourseBuilt(LatestGameId) {
+        // Saves LastAutoCourseGameId to Profile in localStorage.
+        if (!this.Profile || !LatestGameId) {
+            return;
+        }
+        this.Profile.LastAutoCourseGameId = String(LatestGameId);
+        this.SaveGamifyProfile();
     }
 
     // Resolves the player's current Academy Rank name and progress toward the next rank.

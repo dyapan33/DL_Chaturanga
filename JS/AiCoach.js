@@ -92,6 +92,26 @@ class AiCoachClient {
         }
     }
 
+    // Asks DeepSeek v4.1 Flash + Stockfish whether the student has completed the Mastery Drill goal.
+    async EvaluateDrillGoal(Params) {
+        // Calls /api/Coach in evaluate_drill mode and parses { Achieved, Feedback }.
+        const RawText = await this.PostCoachRequest(Object.assign({ Mode: 'evaluate_drill' }, Params));
+        if (!RawText) {
+            return null;
+        }
+        try {
+            const StartIdx = RawText.indexOf('{');
+            const EndIdx = RawText.lastIndexOf('}');
+            if (StartIdx < Zero || EndIdx <= StartIdx) {
+                return null;
+            }
+            const Parsed = JSON.parse(RawText.slice(StartIdx, EndIdx + One));
+            return (Parsed && typeof Parsed.Achieved === 'boolean') ? Parsed : null;
+        } catch (Error) {
+            return null;
+        }
+    }
+
     // Sends a POST request to /api/Coach and returns the reply string or empty string on fallback.
     async PostCoachRequest(Body) {
         // Exits gracefully in offline or non-HTTP environments.
