@@ -196,6 +196,7 @@ class StatsDashboardView {
         let FideProvisionalOppSum = Zero;
         let FideProvisionalScoreSum = Zero;
         let FideReachedMaster = false;
+        let VoidedGamesCount = Zero;
         let Wins = Zero;
         let Losses = Zero;
         let Draws = Zero;
@@ -215,7 +216,12 @@ class StatsDashboardView {
                 continue;
             }
             const GameTs = Record.UpdatedAt || Record.CreatedAt || Zero;
-            if (GameTs > ResetTs) {
+            const IsTampered = typeof FairPlayMonitor === 'function' && FairPlayMonitor.IsRecordTampered(Record);
+            const IsFairPlayVoided = Boolean(Record.FairPlayFlagged) || IsTampered;
+            if (IsFairPlayVoided) {
+                VoidedGamesCount += One;
+            }
+            if (GameTs > ResetTs && !IsFairPlayVoided) {
                 const ActualScore = Outcome === 'win' ? One : (Outcome === 'draw' ? StatsDrawScore : Zero);
                 const OppElo = Record.IsMultiplayer ? StatsMultiplayerElo : (Number(Record.BotElo) || DefaultBotElo);
                 const Expected = One / (One + Math.pow(StatsEloExpBase, (OppElo - Rating) / StatsEloScale));
@@ -296,6 +302,7 @@ class StatsDashboardView {
             FideElo: FideRating,
             FideGamesPlayed: FideGamesPlayed,
             FideProvisional: FideGamesPlayed < FideProvisionalGames,
+            VoidedGamesCount: VoidedGamesCount,
             TotalGames: Total,
             Wins: Wins,
             Draws: Draws,
@@ -438,7 +445,7 @@ class StatsDashboardView {
         }
 
         // Builds the Deep Insights section and Reset Elo action button.
-        Panel.appendChild(this.BuildDeepInsightsBox(Games || []));
+        Panel.appendChild(this.BuildDeepInsightsBox(Games || [], Data.VoidedGamesCount));
         if (typeof this.OnResetElo === 'function') {
             const ActionRow = document.createElement('div');
             ActionRow.className = 'Controls';
@@ -462,7 +469,7 @@ class StatsDashboardView {
     }
 
     // Builds the Deep Insights card summarizing phase accuracy, blundered pieces, and game length.
-    BuildDeepInsightsBox(Games) {
+    BuildDeepInsightsBox(Games, VoidedGamesCount) {
         // Computes average move length and aggregates persisted Game Review insights.
         const Box = document.createElement('div');
         Box.className = 'StatsSectionBox';
@@ -549,6 +556,18 @@ class StatsDashboardView {
         BlunderRow.appendChild(BlunderLabel);
         BlunderRow.appendChild(BlunderVal);
         Box.appendChild(BlunderRow);
+        if ((Number(VoidedGamesCount) || Zero) > Zero) {
+            const FairRow = document.createElement('div');
+            FairRow.className = 'StatsOpeningRow';
+            const FairLabel = document.createElement('span');
+            FairLabel.textContent = 'Fair Play Voided / Tampered';
+            const FairVal = document.createElement('span');
+            FairVal.className = 'StatsOpeningMeta';
+            FairVal.textContent = `${VoidedGamesCount} excluded from Elo`;
+            FairRow.appendChild(FairLabel);
+            FairRow.appendChild(FairVal);
+            Box.appendChild(FairRow);
+        }
         return Box;
     }
 

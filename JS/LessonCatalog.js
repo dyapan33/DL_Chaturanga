@@ -16,15 +16,16 @@ const CoachRowanElo = 1000;
 const CoachNadiaElo = 1600;
 const CoachViktorElo = 2150;
 
-// Builds a normalized interactive step object for a lesson.
-function MakeStep(Fen, Prompt, CoachNote, ExpectedMoves, HighlightSquare, ArrowFrom, ArrowTo) {
-    // Returns a play step with optional board arrow and highlight metadata.
+// Builds a normalized interactive step object (supports single move or multi-move opponent-reply sequence).
+function MakeStep(Fen, Prompt, CoachNote, ExpectedMoves, HighlightSquare, ArrowFrom, ArrowTo, Sequence) {
+    // Returns a play step with optional multi-move sequence, board arrow, and highlight metadata.
     return {
         Type: 'play',
         Fen: Fen,
         Prompt: Prompt,
         CoachNote: CoachNote,
         ExpectedMoves: ExpectedMoves,
+        Sequence: Array.isArray(Sequence) ? Sequence : null,
         HighlightSquare: HighlightSquare || '',
         ArrowFrom: ArrowFrom || '',
         ArrowTo: ArrowTo || ''
@@ -276,11 +277,17 @@ const LessonCourses = [
                         'e8'
                     ),
                     MakeStep(
-                        '3r2k1/5ppp/8/8/8/8/5PPP/3QR1K1 w - - 0 1',
-                        'Black\'s rook guards the 8th rank, but you have TWO heavy pieces! Sacrifice with `Qxd8+` or `Re8+` to clear the defender.',
-                        '**Overloading the back rank!** Counting attackers beats a lone defender every time.',
-                        ['d1d8', 'e1e8'],
-                        'd1'
+                        'r2r2k1/5ppp/8/8/8/8/5PPP/3QR1K1 w - - 0 1',
+                        'Black has TWO rooks guarding the back rank, but `d8` is overloaded! Sacrifice with `Qxd8+`, wait for `Rxd8`, then finish with `Re8#`!',
+                        '**Overloading the back rank!** `Qxd8+ Rxd8 Re8#` overwhelms back-rank defenders every time.',
+                        ['d1d8'],
+                        'd1',
+                        'd1',
+                        'd8',
+                        [
+                            { ExpectedMoves: ['d1d8'], ReplyUci: 'a8d8', MidNote: '**Queen sacrifice accepted (`Rxd8`)!** Now Black\'s `d8` rook blocks the king — finish with `Re8#`!' },
+                            { ExpectedMoves: ['e1e8'], CoachNote: '**Checkmate!** Back-rank deflection is one of the highest-ROI patterns in chess.' }
+                        ]
                     ),
                     MakeStep(
                         '3r2k1/5ppp/8/8/8/8/5PPP/6K1 w - - 0 1',
@@ -309,12 +316,16 @@ const LessonCourses = [
                 Steps: [
                     MakeStep(
                         '4k3/8/8/8/8/8/1R6/R3K3 w - - 0 1',
-                        'Two rooks form a "ladder"! Slide your a1 rook to `a8` (`Ra8#`) — wait, the king is on e8 and your b2 rook guards the 2nd rank. Push `Ra7` first to cut off the 7th rank!',
-                        '**Shrinking the box!** Now the Black king is trapped on the 8th rank and `Rb8#` is unstoppable.',
-                        ['a1a7', 'b2b7', 'a1a8'],
+                        'Execute the full 2-move Rook Ladder! First cut off the 7th rank with `Ra7` — Black\'s king steps aside, then finish with `Rb8#`!',
+                        '**Clinical ladder mate!** `Ra7 Kd8 Rb8#` marches any lone king off the edge.',
+                        ['a1a7'],
                         'a1',
                         'a1',
-                        'a7'
+                        'a7',
+                        [
+                            { ExpectedMoves: ['a1a7'], ReplyUci: 'e8d8', MidNote: '**Box shrunk!** Black is trapped on the 8th rank — now finish the ladder with `Rb8#`!' },
+                            { ExpectedMoves: ['b2b8'], CoachNote: '**Checkmate!** Alternating rooks delivers effortless ladder mate.' }
+                        ]
                     ),
                     MakeStep(
                         '3k4/R7/8/8/8/8/1R6/4K3 w - - 0 2',
@@ -393,12 +404,16 @@ const LessonCourses = [
                 Steps: [
                     MakeStep(
                         'r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1',
-                        'Black\'s king (`e8`) and rook (`a8`) are both on dark squares. Jump your knight to `c7+` to fork both!',
-                        '**Fork!** Because the king MUST escape check, the `a8` rook is completely yours.',
+                        'Black\'s king (`e8`) and rook (`a8`) are both on dark squares. Fork them with `Nc7+`, wait for the king to move, and win the rook!',
+                        '**Royal Fork complete!** `Nc7+ Kd7 Nxa8` wins a full rook by force.',
                         ['d5c7'],
                         'd5',
                         'd5',
-                        'c7'
+                        'c7',
+                        [
+                            { ExpectedMoves: ['d5c7'], ReplyUci: 'e8d7', MidNote: '**Forked!** Black\'s king escaped to `d7` — now collect your free rook on `a8`!' },
+                            { ExpectedMoves: ['c7a8'], CoachNote: '**+5 material!** Always cash in on the forked piece immediately.' }
+                        ]
                     ),
                     MakeStep(
                         '4k3/8/5q2/8/4N3/8/8/4K3 w - - 0 1',
@@ -537,12 +552,16 @@ const LessonCourses = [
                     ),
                     MakeStep(
                         '4k2r/8/8/8/8/8/8/R3K3 w - - 0 1',
-                        'Textbook skewer! Black\'s king (`e8`) stands in front of the `h8` rook. Slide your rook to `a8+` (`Ra8+`) to force the king aside and win the rook!',
-                        '**Classic skewer!** When the king steps off the 8th rank, `Rxh8` wins a full rook.',
+                        'Textbook 2-move skewer! Check with `Ra8+`, wait for Black\'s king to step off the 8th rank, then capture the `h8` rook!',
+                        '**Classic skewer!** `Ra8+ Kd7 Rxh8` wins a full rook cleanly.',
                         ['a1a8'],
                         'a1',
                         'a1',
-                        'a8'
+                        'a8',
+                        [
+                            { ExpectedMoves: ['a1a8'], ReplyUci: 'e8d7', MidNote: '**King forced aside!** Now sweep across the 8th rank and capture the `h8` rook!' },
+                            { ExpectedMoves: ['a8h8'], CoachNote: '**Full rook won!** Skewers punish any king standing in front of a heavy piece.' }
+                        ]
                     ),
                     MakeStep(
                         '4k3/8/8/8/8/8/4q3/R3K3 w - - 0 1',
@@ -578,12 +597,16 @@ const LessonCourses = [
                     ),
                     MakeStep(
                         '4k3/4q3/8/8/4N3/8/4R3/4K3 w - - 0 1',
-                        'Black\'s queen sits in front of the king on the e-file! Jump your knight to `f6+` or `d6+` for a devastating discovered check winning the queen!',
-                        '**Double threat!** Black MUST answer your knight check and loses the `e7` queen to `Rxe7`.',
-                        ['e4f6', 'e4d6'],
+                        'Black\'s queen sits in front of the king on the e-file! Jump `Nf6+` (discovered check), let the king flee, then capture the queen with `Rxe7`!',
+                        '**Devastating discovered check!** `Nf6+ Kf8 Rxe7` wins the Black queen for free.',
+                        ['e4f6'],
                         'e4',
                         'e4',
-                        'f6'
+                        'f6',
+                        [
+                            { ExpectedMoves: ['e4f6', 'e4d6'], ReplyUci: 'e8f8', MidNote: '**Discovered check!** Black\'s king had to flee — now capture the undefended queen on `e7`!' },
+                            { ExpectedMoves: ['e2e7'], CoachNote: '**Queen won!** Moving the blocker with check leaves the opponent helpless.' }
+                        ]
                     ),
                     MakeStep(
                         'r3k3/8/8/3N4/8/8/4R3/4K3 w - - 0 1',
@@ -1019,12 +1042,16 @@ const LessonCourses = [
                     ),
                     MakeStep(
                         'r4r1k/ppp3pp/7N/8/8/1Q6/PPP2PPP/6K1 w - - 0 1',
-                        'HERE IT IS! Your queen sits on the `a2-g8` diagonal. Sacrifice your QUEEN on `g8` (`Qg8+`) — forcing `Rxg8` so `Nf7#` is unstoppable!',
+                        'Execute the full Philidor\'s Legacy! Sacrifice your QUEEN on `g8` (`Qg8+`), watch Black\'s forced `Rxg8`, then deliver `Nf7#`!',
                         '**Philidor\'s Legacy!** `Qg8+!! Rxg8 Nf7#` is the most famous smothered mate in chess history.',
                         ['b3g8'],
                         'b3',
                         'b3',
-                        'g8'
+                        'g8',
+                        [
+                            { ExpectedMoves: ['b3g8'], ReplyUci: 'f8g8', MidNote: '**Brilliant Queen Sacrifice!** Black was forced to play `Rxg8`, walling in their own king — now finish with `Nf7#`!' },
+                            { ExpectedMoves: ['h6f7'], CoachNote: '**Smothered Mate!** `Qg8+!! Rxg8 Nf7#` — pure chess poetry.' }
+                        ]
                     )
                 ],
                 Drill: MakeDrill(
@@ -1053,12 +1080,16 @@ const LessonCourses = [
                     ),
                     MakeStep(
                         'r1bq1rk1/pppn1ppp/4p3/3pP3/3P4/2NB1N2/PPP2PPP/R2QK2R w KQ - 0 9',
-                        'Now your `e5` pawn kicked Black\'s `f6` knight away! Unleash the classic Greek Gift: `Bxh7+`!',
+                        'Unleash the full Greek Gift sequence! Sacrifice `Bxh7+`, watch Black play `Kxh7`, then follow up immediately with `Ng5+`!',
                         '**Greek Gift!** `Bxh7+ Kxh7 Ng5+` drags the Black king straight into the firing line.',
                         ['d3h7'],
                         'd3',
                         'd3',
-                        'h7'
+                        'h7',
+                        [
+                            { ExpectedMoves: ['d3h7'], ReplyUci: 'g8h7', MidNote: '**Sacrifice accepted (`Kxh7`)!** Now leap `Ng5+` to drag the king forward and open the diagonal for `Qh5`!' },
+                            { ExpectedMoves: ['f3g5'], CoachNote: '**Unstoppable attack!** Next comes `Qh5` and mate on `h7` or `h8`.' }
+                        ]
                     ),
                     MakeStep(
                         'r1bq1r2/pppn1ppk/4p3/3pP3/3P4/2N2N2/PPP2PPP/R2QK2R w KQ - 0 10',
@@ -1296,12 +1327,16 @@ const LessonCourses = [
                 Steps: [
                     MakeStep(
                         'r3r1k1/pp3ppp/8/8/8/4Q3/PPP2PPP/4R1K1 w - - 0 1',
-                        'Work backwards: you WISH `Rxe8#` was mate, except Black\'s `e8` rook is defended by `a8`. Sacrifice `Qxe8+` to lure the `a8` rook away!',
+                        'Work backwards and execute the 2-move finish! Sacrifice `Qxe8+` to deflect the `a8` rook, then deliver `Rxe8#`!',
                         '**Backwards thinking works!** `Qxe8+ Rxe8 Rxe8#` removes the defender by force.',
                         ['e3e8'],
                         'e3',
                         'e3',
-                        'e8'
+                        'e8',
+                        [
+                            { ExpectedMoves: ['e3e8'], ReplyUci: 'a8e8', MidNote: '**Defender deflected (`Rxe8`)!** Now finish the sequence you pictured with `Rxe8#`!' },
+                            { ExpectedMoves: ['e1e8'], CoachNote: '**Checkmate!** Seeing the final picture first makes sacrifices effortless.' }
+                        ]
                     ),
                     MakeStep(
                         '4r1k1/pp3ppp/8/8/8/8/PPP2PPP/4R1K1 w - - 0 2',
@@ -1558,10 +1593,16 @@ const LessonCourses = [
                 Steps: [
                     MakeStep(
                         '4k3/8/4K3/4P3/8/8/8/8 w - - 0 1',
-                        'Do not push `e6` yet if it allows a draw! Outflank Black\'s king cleanly by stepping to `d6` or `f6`!',
-                        '**Key squares!** Outflanking forces Black\'s king off the promotion square.',
-                        ['e6d6', 'e6f6'],
-                        'e6'
+                        'Outflank Black\'s king (`Kd6`), watch Black respond `Kd8`, then push `e6` to lock in promotion!',
+                        '**Textbook king-and-pawn conversion!** `Kd6 Kd8 e6` guarantees promotion.',
+                        ['e6d6'],
+                        'e6',
+                        'e6',
+                        'd6',
+                        [
+                            { ExpectedMoves: ['e6d6'], ReplyUci: 'e8d8', MidNote: '**Key square claimed!** Now push `e6` so Black can never stop your pawn!' },
+                            { ExpectedMoves: ['e5e6'], CoachNote: '**Winning endgame!** King ahead of pawn wins every time.' }
+                        ]
                     ),
                     MakeStep(
                         '3k4/8/3K4/4P3/8/8/8/8 w - - 2 2',
@@ -1640,10 +1681,16 @@ const LessonCourses = [
                 Steps: [
                     MakeStep(
                         '1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1',
-                        'Cut off the Black king by checking it away (`Rc8+`) or lift your rook right away to the 4th rank (`Rc4`)!',
-                        '**Lucena setup!** Pushing the king away or lifting to the 4th rank guarantees promotion.',
-                        ['c1c4', 'c1c8'],
-                        'c1'
+                        'Execute the Lucena Bridge! First lift your rook to the 4th rank (`Rc4`), watch Black step to `e7`, then clear the promotion square with `Kc7`!',
+                        '**Lucena Bridge built!** `Rc4 Ke7 Kc7` sets up the winning 4th-rank shield.',
+                        ['c1c4'],
+                        'c1',
+                        'c1',
+                        'c4',
+                        [
+                            { ExpectedMoves: ['c1c4'], ReplyUci: 'd8e7', MidNote: '**Bridge built on the 4th rank!** Now step your king out to `c7` (`Kc7`) so `b8=Q` is unstoppable!' },
+                            { ExpectedMoves: ['b8c7'], CoachNote: '**Textbook Lucena!** When Black checks from behind, your rook blocks on `b4`.' }
+                        ]
                     ),
                     MakeStep(
                         '1K6/1P2k3/8/8/2R5/8/r7/8 w - - 2 2',

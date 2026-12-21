@@ -435,6 +435,41 @@
     color: var(--AccentHover);
 }
 
+.FairPlayPill {
+    display: inline-flex;
+    align-items: center;
+    padding: var(--CoordOffsetY) var(--BadgePadX);
+    border-radius: var(--BadgeRadius);
+    font-size: var(--SmallFontSize);
+    font-weight: var(--CoordWeight);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+}
+
+.FairPlay_verified {
+    color: var(--ClassBestColor);
+    border-color: var(--ClassBestColor);
+}
+
+.FairPlay_caution {
+    color: var(--VictoryColor);
+    border-color: var(--VictoryColor);
+}
+
+.FairPlay_flagged {
+    color: var(--CheckColor);
+    border-color: var(--CheckColor);
+}
+
+.FairPlayReportCard {
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--ControlRadius);
+    padding: var(--ControlPadding);
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowGap);
+}
+
 .BoardColumn {
     display: flex;
     flex-direction: column;

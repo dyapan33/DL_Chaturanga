@@ -212,6 +212,73 @@ class TournamentManager {
         });
     }
 
+    // Broadcasts a live Fair Play status update for a tournament match so the Host can monitor it.
+    PublishFairPlayStatus(MatchId, SubjectPlayerId, Tier, Score) {
+        // Publishes a FairPlayReport packet and applies it locally if this peer is the Host.
+        if (!MatchId || !SubjectPlayerId) {
+            return;
+        }
+        const Packet = {
+            Kind: 'FairPlayReport',
+            SenderId: this.PeerId,
+            MatchId: MatchId,
+            SubjectPlayerId: SubjectPlayerId,
+            Tier: String(Tier || 'verified'),
+            Score: Number(Score) || Zero
+        };
+        this.PublishPacket(Packet);
+        if (this.IsHost) {
+            this.ApplyFairPlayReportAsHost(Packet);
+        }
+    }
+
+    // Updates a match's live Fair Play status on the authoritative Tournament Host.
+    ApplyFairPlayReportAsHost(Packet) {
+        // Stores the reported tier and score against the White or Black slot of the active match.
+        if (!this.IsHost || !this.State || !this.State.Rounds || this.State.Rounds.length === Zero) {
+            return;
+        }
+        const LatestRound = this.State.Rounds[this.State.Rounds.length - One];
+        const Match = LatestRound.Matches.find((Item) => Item.Id === Packet.MatchId);
+        if (!Match) {
+            return;
+        }
+        if (!Match.FairPlay) {
+            Match.FairPlay = { WhiteTier: 'verified', BlackTier: 'verified', WhiteScore: Zero, BlackScore: Zero };
+        }
+        if (Packet.SubjectPlayerId === Match.WhiteId) {
+            Match.FairPlay.WhiteTier = Packet.Tier;
+            Match.FairPlay.WhiteScore = Packet.Score;
+        } else if (Packet.SubjectPlayerId === Match.BlackId) {
+            Match.FairPlay.BlackTier = Packet.Tier;
+            Match.FairPlay.BlackScore = Packet.Score;
+        }
+        this.BroadcastState();
+        this.NotifyUi();
+    }
+
+    // Allows the Tournament Host to disqualify a flagged player and award the match to their opponent.
+    HostDisqualifyPlayer(MatchId, DisqualifiedPlayerId) {
+        // Resolves the opponent as winner with a Fair Play disqualification result and advances the bracket.
+        if (!this.IsHost || !this.State || !this.State.Rounds || this.State.Rounds.length === Zero) {
+            return false;
+        }
+        const LatestRound = this.State.Rounds[this.State.Rounds.length - One];
+        const Match = LatestRound.Matches.find((Item) => Item.Id === MatchId);
+        if (!Match || Match.Status === 'done') {
+            return false;
+        }
+        const IsWhiteDq = DisqualifiedPlayerId === Match.WhiteId;
+        const WinnerId = IsWhiteDq ? Match.BlackId : Match.WhiteId;
+        const WinnerName = IsWhiteDq ? Match.BlackName : Match.WhiteName;
+        const LoserId = IsWhiteDq ? Match.WhiteId : Match.BlackId;
+        if (!WinnerId || !LoserId) {
+            return false;
+        }
+        this.ReportMatchResult(MatchId, WinnerId, WinnerName, LoserId, `${WinnerName} wins (Opponent Disqualified — Fair Play)`);
+        return true;
+    }
+
     // Reports a finished tournament match result so the host can advance winners and eliminate losers.
     ReportMatchResult(MatchId, WinnerId, WinnerName, LoserId, ResultText) {
         // Broadcasts the MatchResult packet and applies it immediately if local peer is host.
@@ -469,6 +536,10 @@ class TournamentManager {
         }
         if (Packet.Kind === 'MatchResult' && this.IsHost) {
             this.ApplyMatchResultAsHost(Packet);
+            return;
+        }
+        if (Packet.Kind === 'FairPlayReport' && this.IsHost) {
+            this.ApplyFairPlayReportAsHost(Packet);
             return;
         }
 

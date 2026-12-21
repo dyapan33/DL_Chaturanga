@@ -48,6 +48,9 @@ class GameStorageManager {
         if (!Record || typeof Record.Id !== 'string' || Record.Id === '') {
             return;
         }
+        if (typeof FairPlayMonitor === 'function' && typeof FairPlayMonitor.ComputeRecordSeal === 'function') {
+            Record.IntegritySeal = FairPlayMonitor.ComputeRecordSeal(Record);
+        }
         const Games = this.LoadGames().filter((Item) => Item.Id !== Record.Id);
         Games.unshift(Record);
         const Trimmed = Games.slice(Zero, MaxStoredGames);

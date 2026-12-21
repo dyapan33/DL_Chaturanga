@@ -26,6 +26,52 @@ const DefaultStartElo = 100;
 const BandOneMaxElo = 600;
 const BandTwoMaxElo = 1200;
 const BandThreeMaxElo = 1800;
+const SpacedIntervalOneStar = One;
+const SpacedIntervalTwoStars = Three;
+const SpacedIntervalThreeStars = Seven;
+const MaxDueReviewItems = Five;
+const CategoryDemoExamples = {
+    Opening: {
+        Fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+        MoveUci: 'g1f3',
+        Caption: 'Watch how `Nf3` develops a piece while attacking the center at the exact same time.'
+    },
+    Strategy: {
+        Fen: 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 0 5',
+        MoveUci: 'e1g1',
+        Caption: 'Watch how castling tucks the king away and activates the rook without losing a tempo.'
+    },
+    Tactics: {
+        Fen: 'r3k3/ppp2ppp/8/8/3N4/8/PPP2PPP/4K3 w - - 0 1',
+        MoveUci: 'd4b5',
+        Caption: 'Notice how pieces leap onto active squares (`Nb5`) to create double threats against loose targets.'
+    },
+    Checkmate: {
+        Fen: '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1',
+        MoveUci: 'd1d8',
+        Caption: 'Watch how cutting off every escape square turns a single check into an unstoppable checkmate.'
+    },
+    Escapes: {
+        Fen: 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 4 4',
+        MoveUci: 'g7g6',
+        Caption: 'Notice how calm defense blocks the threat AND kicks the attacking piece back with tempo.'
+    },
+    Traps: {
+        Fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4',
+        MoveUci: 'f3g5',
+        Caption: 'Notice how tactical traps target weak squares like `f7` — knowing the counter-strike shuts them down.'
+    },
+    'Playing Styles': {
+        Fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+        MoveUci: 'f2f4',
+        Caption: 'Compare sharp gambits like `f4` with calm development — your style dictates the battleground.'
+    },
+    'Predict Opponent': {
+        Fen: 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 6',
+        MoveUci: 'h2h3',
+        Caption: 'Notice how a prophylactic move like `h3` stops the opponent\'s `Bg4` pin before it even starts.'
+    }
+};
 const AcademyRanks = [
     { MinXp: Zero, Name: 'Novice' },
     { MinXp: 150, Name: 'Apprentice' },
@@ -193,51 +239,51 @@ class LessonManager {
         return AiLessonSeedFens[Pick];
     }
 
-    // Builds a rich 3-beat interactive Coach Briefing (Hook, Concept & Visual Proof, Game Plan).
+    // Builds a non-spoiling 3-beat Coach Briefing using a dedicated teaching example and Mental Trick.
     SynthesizeBoardMovie(Lesson, Course) {
-        // Crafts category-specific teaching dialogue paired with live board animations and arrows.
-        const Steps = Lesson.Steps || [];
-        const FirstStep = Steps[Zero] || { Fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', ExpectedMoves: [] };
-        const SecondStep = Steps[One] || FirstStep;
-        const FirstMove = (FirstStep.ExpectedMoves && FirstStep.ExpectedMoves[Zero]) || '';
-        const SecondMove = (SecondStep.ExpectedMoves && SecondStep.ExpectedMoves[Zero]) || '';
+        // Uses a separate category teaching example so Practice Steps remain fresh, unspoiled tests.
+        const Demo = Lesson.Demo || CategoryDemoExamples[Lesson.Category] || CategoryDemoExamples.Tactics;
+        const DemoMove = Demo.MoveUci || '';
+        const FromSq = DemoMove.length >= Four ? DemoMove.slice(Zero, Two) : '';
+        const ToSq = DemoMove.length >= Four ? DemoMove.slice(Two, Four) : '';
         const CategoryHooks = {
-            Opening: `Welcome! Today we are mastering "${Lesson.Title}". Most players lose the opening not because they forget memorized lines, but because they ignore space, king safety, and piece activity. ${Lesson.Summary}`,
-            Tactics: `Ready to spot winning shots? "${Lesson.Title}" is how you turn equal games into instant knockouts. Tactics happen when pieces are loose, kings are exposed, or defenders are overloaded. ${Lesson.Summary}`,
-            Checkmate: `Every chess game ends with the king. In "${Lesson.Title}", you will learn how to take away every escape square before delivering the final blow. ${Lesson.Summary}`,
-            'Predict Opponent': `The biggest leap from beginner to strong player is stopping tunnel vision. In "${Lesson.Title}", we train the #1 grandmaster habit: always ask "What is my opponent threatening next?" before touching a piece.`
+            Opening: `**${Lesson.Title}** — Most players lose the opening not from forgetting memorized theory, but from ignoring center control, development, and king safety.\n\n${Lesson.Summary}`,
+            Tactics: `**${Lesson.Title}** — Tactics turn equal positions into instant wins whenever pieces are undefended, kings are exposed, or defenders are overloaded.\n\n${Lesson.Summary}`,
+            Checkmate: `**${Lesson.Title}** — Every chess game ends with the king. Take away the king's escape squares first, then deliver the final blow.\n\n${Lesson.Summary}`,
+            'Predict Opponent': `**${Lesson.Title}** — Stop tunnel vision! Grandmasters always ask *"What is my opponent threatening next?"* before committing to their own move.\n\n${Lesson.Summary}`
         };
         const HookText = CategoryHooks[Lesson.Category] || `**${Lesson.Title}** — ${Lesson.Summary}`;
-        const VisualProofText = `Watch the board carefully: ${FirstStep.Prompt} ${FirstStep.CoachNote || ''}`;
-        const TrickLine = Lesson.MentalTrick ? `\n\n**Mental Trick:** ${Lesson.MentalTrick}` : '';
-        const FollowUpText = `Now look one step deeper: ${SecondStep.Prompt} ${SecondStep.CoachNote || ''}${TrickLine}`;
+        const VisualProofText = `**Concept Example:** ${Demo.Caption} Now get ready to apply this exact pattern on **3 fresh, unseen positions** in Practice!`;
+        const TrickLine = Lesson.MentalTrick
+            ? `**Mental Trick To Remember:** ${Lesson.MentalTrick}\n\nKeep this checklist in mind during Practice and your Mastery Drill — if you make a mistake, I will show you the opponent's refutation right on the board!`
+            : 'Pause for two seconds before every move: scan **Checks, Captures, and Attacks**, then click **Start Practice**!';
         return [
             {
                 Title: '1. Why This Matters',
-                Fen: FirstStep.Fen,
+                Fen: Demo.Fen,
                 MoveUci: '',
-                ArrowFrom: FirstStep.ArrowFrom || (FirstMove.length >= Four ? FirstMove.slice(Zero, Two) : ''),
-                ArrowTo: FirstStep.ArrowTo || (FirstMove.length >= Four ? FirstMove.slice(Two, Four) : ''),
-                HighlightSquare: FirstStep.HighlightSquare || '',
+                ArrowFrom: FromSq,
+                ArrowTo: ToSq,
+                HighlightSquare: FromSq,
                 Narration: HookText
             },
             {
-                Title: '2. See It In Action',
-                Fen: FirstStep.Fen,
-                MoveUci: FirstMove,
-                ArrowFrom: FirstMove.length >= Four ? FirstMove.slice(Zero, Two) : '',
-                ArrowTo: FirstMove.length >= Four ? FirstMove.slice(Two, Four) : '',
-                HighlightSquare: FirstStep.HighlightSquare || '',
+                Title: '2. Concept In Action',
+                Fen: Demo.Fen,
+                MoveUci: DemoMove,
+                ArrowFrom: FromSq,
+                ArrowTo: ToSq,
+                HighlightSquare: FromSq,
                 Narration: VisualProofText
             },
             {
-                Title: '3. The Winning Follow-Up',
-                Fen: SecondStep.Fen,
-                MoveUci: SecondMove,
-                ArrowFrom: SecondMove.length >= Four ? SecondMove.slice(Zero, Two) : '',
-                ArrowTo: SecondMove.length >= Four ? SecondMove.slice(Two, Four) : '',
-                HighlightSquare: SecondStep.HighlightSquare || '',
-                Narration: FollowUpText
+                Title: '3. Your Mental Checklist',
+                Fen: Demo.Fen,
+                MoveUci: '',
+                ArrowFrom: '',
+                ArrowTo: '',
+                HighlightSquare: '',
+                Narration: TrickLine
             }
         ];
     }
@@ -253,6 +299,8 @@ class LessonManager {
             LastActiveDay: '',
             LastAutoCourseGameId: '',
             MentalTricks: [],
+            UnlockedBands: [Zero],
+            ReviewSchedule: {},
             QuestDay: TodayKey,
             Quests: {
                 WatchMovie: false,
@@ -503,35 +551,141 @@ class LessonManager {
         return this.CompletedIds.includes(LessonId);
     }
 
-    // Checks whether LessonId is unlocked under strict linear progression (AI custom lessons always unlocked).
-    IsLessonUnlocked(LessonId) {
-        // Unlocks AI-generated lessons immediately; core Elo lessons unlock strictly linearly.
+    // Returns the Elo rating threshold that automatically unlocks BandIndex.
+    GetBandUnlockThreshold(BandIndex) {
+        // Maps Band 0->0, Band 1->600, Band 2->1200, Band 3->1800.
+        if (BandIndex <= Zero) {
+            return Zero;
+        }
+        if (BandIndex === One) {
+            return BandOneMaxElo;
+        }
+        if (BandIndex === Two) {
+            return BandTwoMaxElo;
+        }
+        return BandThreeMaxElo;
+    }
+
+    // Marks BandIndex as unlocked via Placement / Test-Out challenge and saves Profile.
+    UnlockBand(BandIndex) {
+        // Persists BandIndex in Profile.UnlockedBands so the user can jump right into that Elo band.
+        if (!this.Profile) {
+            return;
+        }
+        if (!Array.isArray(this.Profile.UnlockedBands)) {
+            this.Profile.UnlockedBands = [Zero];
+        }
+        if (!this.Profile.UnlockedBands.includes(BandIndex)) {
+            this.Profile.UnlockedBands.push(BandIndex);
+            this.SaveGamifyProfile();
+        }
+    }
+
+    // Builds a 3-position Test-Out challenge from the previous band to unlock BandIndex.
+    BuildBandTestPositions(BandIndex) {
+        // Selects 3 signature positions from BandIndex - 1 so stronger players can prove mastery and skip ahead.
+        const SourceBand = Math.max(Zero, BandIndex - One);
+        const SourceCourse = LessonCourses[SourceBand];
+        if (!SourceCourse || !SourceCourse.Lessons || SourceCourse.Lessons.length === Zero) {
+            return [];
+        }
+        const PickIndices = [Two, Five, Eight];
+        const Positions = [];
+        for (let Index = Zero; Index < PickIndices.length; Index += One) {
+            const Lesson = SourceCourse.Lessons[Math.min(PickIndices[Index], SourceCourse.Lessons.length - One)];
+            if (Lesson && Lesson.Steps && Lesson.Steps.length > Zero) {
+                const Step = Lesson.Steps[Zero];
+                Positions.push({
+                    LessonTitle: Lesson.Title,
+                    Fen: Step.Fen,
+                    Prompt: Step.Prompt,
+                    ExpectedMoves: Step.ExpectedMoves,
+                    HighlightSquare: Step.HighlightSquare || ''
+                });
+            }
+        }
+        return Positions;
+    }
+
+    // Returns completed lessons due for Spaced Repetition review (or earned fewer than 3 stars).
+    GetDueReviewLessons() {
+        // Collects lessons whose spaced-repetition timer has elapsed or whose mastery is below 3 stars.
+        const Now = Date.now();
+        const Schedule = (this.Profile && this.Profile.ReviewSchedule) || {};
+        const Due = [];
+        for (let Index = Zero; Index < this.CompletedIds.length; Index += One) {
+            const LessonId = this.CompletedIds[Index];
+            const Entry = this.FindLessonEntry(LessonId);
+            if (!Entry) {
+                continue;
+            }
+            const Stars = this.GetLessonStars(LessonId);
+            const Rec = Schedule[LessonId];
+            const DueAt = Rec ? (Rec.LastReviewedAt + (Rec.IntervalDays || One) * AcademyMsPerDay) : Zero;
+            if (Stars < MaxStarsPerLesson || Now >= DueAt) {
+                Due.push({
+                    LessonId: LessonId,
+                    Title: Entry.Lesson.Title,
+                    Category: Entry.Lesson.Category,
+                    Stars: Stars,
+                    Reason: Stars < MaxStarsPerLesson ? `Improve (${Stars}/${MaxStarsPerLesson} ★)` : 'Due for review'
+                });
+            }
+        }
+        return Due.slice(Zero, MaxDueReviewItems);
+    }
+
+    // Checks whether LessonId is unlocked (AI lessons, Elo/Test-Out band starts, or linear completion).
+    IsLessonUnlocked(LessonId, CurrentElo) {
+        // Unlocks AI lessons immediately, band starters via Elo/Test-Out, and subsequent lessons linearly.
         if (String(LessonId || '').startsWith('ai_')) {
             return true;
         }
-        const CoreLessons = this.FlatLessons.filter((Item) => !String(Item.Lesson.Id).startsWith('ai_'));
-        const CoreIndex = CoreLessons.findIndex((Item) => Item.Lesson.Id === LessonId);
-        if (CoreIndex <= Zero) {
-            return CoreIndex === Zero;
+        const Entry = this.FindLessonEntry(LessonId);
+        if (!Entry) {
+            return false;
         }
-        const PreviousId = CoreLessons[CoreIndex - One].Lesson.Id;
-        return this.IsLessonCompleted(PreviousId);
+        const BandIdx = Entry.CourseIndex;
+        const CoreInBand = Entry.Course.Lessons.filter((Item) => !String(Item.Id).startsWith('ai_'));
+        const PosInBand = CoreInBand.findIndex((Item) => Item.Id === LessonId);
+        if (PosInBand === Zero) {
+            if (BandIdx === Zero) {
+                return true;
+            }
+            const UnlockedList = (this.Profile && Array.isArray(this.Profile.UnlockedBands))
+                ? this.Profile.UnlockedBands
+                : [Zero];
+            if (UnlockedList.includes(BandIdx)) {
+                return true;
+            }
+            if ((Number(CurrentElo) || Zero) >= this.GetBandUnlockThreshold(BandIdx)) {
+                return true;
+            }
+            const PrevCourse = LessonCourses[BandIdx - One];
+            if (PrevCourse && PrevCourse.Lessons.length > Zero) {
+                return this.IsLessonCompleted(PrevCourse.Lessons[PrevCourse.Lessons.length - One].Id);
+            }
+            return false;
+        }
+        const PrevInBand = CoreInBand[PosInBand - One];
+        return PrevInBand ? this.IsLessonCompleted(PrevInBand.Id) : false;
     }
 
     // Checks whether CourseIndex has at least its first lesson unlocked.
-    IsCourseUnlocked(CourseIndex) {
-        // Delegates to IsLessonUnlocked on the first lesson of the course.
+    IsCourseUnlocked(CourseIndex, CurrentElo) {
+        // Delegates to IsLessonUnlocked on the first core lesson of the course.
         const AllCourses = this.GetAllCourses();
         const Course = AllCourses[CourseIndex];
         if (!Course || !Course.Lessons || Course.Lessons.length === Zero) {
             return false;
         }
-        return this.IsLessonUnlocked(Course.Lessons[Zero].Id);
+        const FirstCore = Course.Lessons.find((Item) => !String(Item.Id).startsWith('ai_')) || Course.Lessons[Zero];
+        return this.IsLessonUnlocked(FirstCore.Id, CurrentElo);
     }
 
-    // Marks LessonId as completed, awards XP & 1-3 Stars, updates Quests & Streak, and saves.
+    // Marks LessonId as completed, awards XP & 1-3 Stars, updates Spaced Repetition, Quests & Streak.
     MarkLessonCompleted(LessonId, HintsUsed) {
-        // Calculates mastery stars and XP gains, updating daily quests and learning streak.
+        // Calculates mastery stars, spaced repetition interval, and XP gains.
         if (!LessonId) {
             return { XpEarned: Zero, Stars: One };
         }
@@ -546,6 +700,21 @@ class LessonManager {
         if (Stars > PrevStars) {
             this.Profile.StarsByLesson[LessonId] = Stars;
         }
+        if (!this.Profile.ReviewSchedule) {
+            this.Profile.ReviewSchedule = {};
+        }
+        const PrevSched = this.Profile.ReviewSchedule[LessonId];
+        let NextInterval = Stars === MaxStarsPerLesson
+            ? SpacedIntervalThreeStars
+            : (Stars === Two ? SpacedIntervalTwoStars : SpacedIntervalOneStar);
+        if (PrevSched && Stars === MaxStarsPerLesson && PrevSched.IntervalDays >= SpacedIntervalThreeStars) {
+            NextInterval = PrevSched.IntervalDays * Two;
+        }
+        this.Profile.ReviewSchedule[LessonId] = {
+            LastReviewedAt: Date.now(),
+            IntervalDays: NextInterval,
+            Stars: Math.max(Stars, PrevStars)
+        };
         let XpEarned = FirstTime ? (XpPerLessonBase + Stars * XpPerStarBonus) : XpPerStarBonus;
         if (this.Profile.Quests && !this.Profile.Quests.CompleteLesson) {
             this.Profile.Quests.CompleteLesson = true;

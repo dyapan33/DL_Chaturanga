@@ -34,6 +34,7 @@ const EvalGraphMidY = 50;
 const EvalGraphLineW = 1.5;
 const EvalGraphDotR = 3;
 const DrillDecisiveCp = 350;
+const RefutationRewindMs = 1550;
 const BattleMinSolveSec = 9;
 const BattleSolveRangeSec = 11;
 const AnalysisPvPlies = 5;
@@ -186,6 +187,28 @@ class Controller {
         this.LastSpeechMoveKey = '';
         this.Network = new MultiplayerManager();
         this.Network.Initialize((Payload) => this.HandleNetworkEvent(Payload));
+        this.FairPlay = new FairPlayMonitor();
+        this.FairPlay.Initialize();
+        this.FairPlay.OnLocalReminder = (Msg) => {
+            this.Status.SetMessage(Msg);
+            this.Status.Render(this.State);
+        };
+        this.FairPlay.OnPulseReady = (Pulse) => {
+            if (this.State && this.State.IsMultiplayer && !this.State.GameOver) {
+                this.Network.SendPayload(Pulse);
+            }
+        };
+        this.FairPlay.OnStatusUpdated = (Eval) => {
+            if (this.State && this.State.IsMultiplayer) {
+                this.RenderOpponentBanner(this.State);
+                if (this.ActiveTournamentMatch && this.Tournament && this.Tournament.State) {
+                    const OppId = this.ActiveTournamentMatch.WhiteId === this.Tournament.PeerId
+                        ? this.ActiveTournamentMatch.BlackId
+                        : this.ActiveTournamentMatch.WhiteId;
+                    this.Tournament.PublishFairPlayStatus(this.ActiveTournamentMatch.Id, OppId, Eval.Tier, Eval.Score);
+                }
+            }
+        };
         this.Lobby = new PublicLobbyManager();
         this.Lobby.Initialize((Payload) => this.HandlePublicLobbyEvent(Payload));
         this.Board = new BoardView();
@@ -507,6 +530,9 @@ class Controller {
         this.ResetRequestLimits();
         this.Lobby.LeaveQueue();
         this.Network.Disconnect();
+        if (this.FairPlay) {
+            this.FairPlay.StopMatch();
+        }
         this.InPuzzleMode = false;
         this.InTailoredPuzzleMode = false;
         this.TailoredScanning = false;
@@ -607,6 +633,9 @@ class Controller {
         this.ClearPublicGuestTimer();
         this.Lobby.LeaveQueue();
         this.Network.Disconnect();
+        if (this.FairPlay) {
+            this.FairPlay.StopMatch();
+        }
         const ChosenColor = PlayerColor || 'w';
         const BotName = GetBotName(Elo);
         this.BotSpeechText = PickBotDialogue(Elo, 'GameStart');
@@ -631,6 +660,9 @@ class Controller {
         this.ClearPublicGuestTimer();
         this.Lobby.LeaveQueue();
         this.Network.Disconnect();
+        if (this.FairPlay) {
+            this.FairPlay.StopMatch();
+        }
         const ChosenColor = PlayerColor || 'w';
         this.SandboxTool = 'move';
         this.SandboxPiece = '';
@@ -1233,6 +1265,13 @@ class Controller {
             const PresetFen = typeof Payload.InitialFen === 'string' ? Payload.InitialFen : '';
             const VariantName = typeof Payload.Variant === 'string' && Payload.Variant ? Payload.Variant : 'standard';
             this.ActivateMatchSession(DefaultBotElo, '', One, AssignedColor, true, false, VariantName, PresetFen);
+            if (this.FairPlay) {
+                this.FairPlay.StartMatch({
+                    IsMultiplayer: true,
+                    IsTournament: Boolean(this.ActiveTournamentMatch),
+                    LocalColor: AssignedColor
+                });
+            }
             this.Status.SetRoomCode(this.Network.RoomCode);
             const VariantTag = this.FormatVariantTag(VariantName);
             this.Status.SetMessage(`Multiplayer vs ${this.OpponentName} (${AssignedColor === 'w' ? 'White' : 'Black'})${VariantTag}.`);
@@ -1262,13 +1301,24 @@ class Controller {
     ProcessMatchNetworkPayload(Payload) {
         // Validates turn ownership and UCI format before applying an opponent's move.
         const OpponentColor = this.State.PlayerColor === 'w' ? 'b' : 'w';
+        if (Payload.Type === 'FairPlayPulse') {
+            if (this.FairPlay) {
+                this.FairPlay.ReceiveOpponentPulse(Payload);
+            }
+            return;
+        }
         if (Payload.Type === 'Move' && typeof Payload.MoveUci === 'string') {
             if (this.State.Turn !== OpponentColor || !ValidUciPattern.test(Payload.MoveUci)) {
                 return;
             }
+            const BeforeFen = this.State.Fen || '';
+            const IsBook = Boolean(this.Openings && this.Openings.DetectOpening(this.State.SanHistory || []));
             this.HideDrawOfferPrompt();
             this.Game.PlayerMove(Payload.MoveUci);
             this.ApplyClockIncrement(OpponentColor);
+            if (this.FairPlay) {
+                this.FairPlay.RecordOpponentMovePlayed(BeforeFen, Payload.MoveUci, IsBook, this.Bot);
+            }
             this.ApplyState(this.Game.GetState());
             return;
         }
@@ -1646,7 +1696,11 @@ class Controller {
 
     // Applies a player move and broadcasts it or schedules the bot's reply.
     SendMove(MoveUci) {
-        // Routes moves to the local puzzle verifier or active Lesson walkthrough.
+        // Routes moves to the local puzzle verifier, Band Test-Out, or active Lesson walkthrough.
+        if (this.LessonPhase === 'testout') {
+            this.HandleBandTestMove(MoveUci);
+            return;
+        }
         if (this.LessonPhase === 'walkthrough') {
             this.HandleLessonWalkthroughMove(MoveUci);
             return;
@@ -1678,6 +1732,9 @@ class Controller {
             return;
         }
         if (this.State.IsMultiplayer) {
+            if (this.FairPlay) {
+                this.FairPlay.RecordLocalMovePlayed();
+            }
             this.Network.SendPayload({ Type: 'Move', MoveUci: MoveUci });
             return;
         }
@@ -1969,6 +2026,8 @@ class Controller {
             OddsTimes: State.OddsTimes || One,
             IsMultiplayer: Boolean(State.IsMultiplayer),
             IsSandbox: Boolean(State.IsSandbox),
+            FairPlayFlagged: Boolean(State.IsMultiplayer && this.FairPlay && this.FairPlay.LastEvaluation && this.FairPlay.LastEvaluation.Tier === 'flagged'),
+            FairPlaySummary: State.IsMultiplayer && this.FairPlay ? Object.assign({}, this.FairPlay.LastEvaluation) : null,
             GameOver: Boolean(State.GameOver),
             Result: State.Result || '',
             Turn: State.Turn || 'w',
@@ -2184,6 +2243,9 @@ class Controller {
         this.StopClockTimer();
         this.Lobby.LeaveQueue();
         this.Network.Disconnect();
+        if (this.FairPlay) {
+            this.FairPlay.StopMatch();
+        }
         this.Physics.Reset();
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
@@ -2564,7 +2626,22 @@ class Controller {
             Card.appendChild(Left);
             Card.appendChild(NameSpan);
             Panel.appendChild(Card);
-            if (State.Variant === 'threecheck') {
+            const FpEval = this.FairPlay ? this.FairPlay.LastEvaluation : null;
+            if (FpEval) {
+                const FpRow = document.createElement('div');
+                FpRow.className = 'ReviewMetaLine OpponentTraitRow';
+                const FpPill = document.createElement('span');
+                FpPill.className = `FairPlayPill FairPlay_${FpEval.Tier}`;
+                FpPill.textContent = `Fair Play: ${FpEval.Label}`;
+                FpRow.appendChild(FpPill);
+                if (State.Variant === 'threecheck') {
+                    const CheckBadge = document.createElement('span');
+                    CheckBadge.className = 'ReviewEvalSwing';
+                    CheckBadge.textContent = `Checks: W ${State.WhiteChecksGiven || Zero}/3 · B ${State.BlackChecksGiven || Zero}/3`;
+                    FpRow.appendChild(CheckBadge);
+                }
+                Panel.appendChild(FpRow);
+            } else if (State.Variant === 'threecheck') {
                 const CheckRow = document.createElement('div');
                 CheckRow.className = 'ReviewMetaLine OpponentTraitRow';
                 const CheckBadge = document.createElement('span');
@@ -2827,6 +2904,9 @@ class Controller {
         this.StopClockTimer();
         this.Lobby.LeaveQueue();
         this.Network.Disconnect();
+        if (this.FairPlay) {
+            this.FairPlay.StopMatch();
+        }
         this.Physics.Reset();
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
@@ -2910,6 +2990,9 @@ class Controller {
         this.StopClockTimer();
         this.Lobby.LeaveQueue();
         this.Network.Disconnect();
+        if (this.FairPlay) {
+            this.FairPlay.StopMatch();
+        }
         this.Physics.Reset();
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
@@ -3022,6 +3105,9 @@ class Controller {
         this.StopClockTimer();
         this.Lobby.LeaveQueue();
         this.Network.Disconnect();
+        if (this.FairPlay) {
+            this.FairPlay.StopMatch();
+        }
         this.Physics.Reset();
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
@@ -3764,6 +3850,12 @@ class Controller {
 
     // Starts a full Stockfish Game Review pass over the current finished or saved game.
     StartGameReview() {
+        // Blocks Game Review if another browser tab holds an active Multiplayer/Tournament match lock.
+        if (this.FairPlay && this.FairPlay.IsLockedByOtherTab()) {
+            this.Status.SetMessage('Fair Play Lock: Game Review is disabled while a live Multiplayer/Tournament match is open in another tab.');
+            this.Status.Render(this.State);
+            return;
+        }
         // Validates that a multi-frame game is available to analyze.
         const SourceState = this.ReviewingGame || this.State;
         if (!SourceState || !SourceState.Frames || SourceState.Frames.length <= One || !this.ReviewEngine) {
@@ -3797,6 +3889,12 @@ class Controller {
                     return;
                 }
                 this.ActiveReviewReport = Report;
+                if (SourceState.IsMultiplayer && this.FairPlay) {
+                    const OppIsWhite = SourceState.PlayerColor === 'b';
+                    Report.FairPlaySummary = this.FairPlay.IngestReviewReport(Report, OppIsWhite);
+                } else if (SourceState.FairPlaySummary) {
+                    Report.FairPlaySummary = SourceState.FairPlaySummary;
+                }
                 if (this.StatsView) {
                     this.StatsView.RecordReviewInsights(Report);
                 }
@@ -4118,6 +4216,26 @@ class Controller {
         if (SummaryRow.children.length > Zero) {
             Panel.appendChild(SummaryRow);
         }
+        if (Report.FairPlaySummary) {
+            const Fp = Report.FairPlaySummary;
+            const FpCard = document.createElement('div');
+            FpCard.className = 'FairPlayReportCard';
+            const FpHead = document.createElement('div');
+            FpHead.className = 'LessonCourseHeader';
+            const FpTitle = document.createElement('strong');
+            FpTitle.textContent = 'Fair Play Report';
+            const FpBadge = document.createElement('span');
+            FpBadge.className = `FairPlayPill FairPlay_${Fp.Tier}`;
+            FpBadge.textContent = Fp.Label;
+            FpHead.appendChild(FpTitle);
+            FpHead.appendChild(FpBadge);
+            FpCard.appendChild(FpHead);
+            const FpMeta = document.createElement('div');
+            FpMeta.className = 'LessonCourseMeta';
+            FpMeta.textContent = `Engine Match: ${Fp.EngineMatchPct}% · Timing CV: ${Fp.TimingCv} · Tab Switches: ${Fp.TabSwitches} · Rating: ${Fp.RatingVoided ? 'Voided' : 'Counted'}`;
+            FpCard.appendChild(FpMeta);
+            Panel.appendChild(FpCard);
+        }
         if (this.ReviewLessonNotice) {
             const LessonSyncBox = document.createElement('div');
             LessonSyncBox.className = 'LessonCoachCard';
@@ -4402,10 +4520,19 @@ class Controller {
 
     // Opens the Multi-Line Self-Analysis Board (Stockfish MultiPV = 3) with live Eval Bar.
     StartAnalysisBoard(InitialFen) {
-        // Launches a free-play board with live 3-line Stockfish engine analysis.
+        // Blocks Analysis Board when another tab holds an active Multiplayer or Tournament match lock.
+        if (this.FairPlay && this.FairPlay.IsLockedByOtherTab()) {
+            this.Status.SetMessage('Fair Play Lock: Analysis Board is locked while a live Multiplayer/Tournament match is open in another tab.');
+            this.Status.Render(this.State);
+            return;
+        }
+        // Launches a free-play board with live 3-line engine analysis.
         this.ClearPublicGuestTimer();
         this.Lobby.LeaveQueue();
         this.Network.Disconnect();
+        if (this.FairPlay) {
+            this.FairPlay.StopMatch();
+        }
         this.ToolsMode = 'analysis';
         this.AnalysisLines = [];
         this.SandboxTool = 'move';
@@ -4488,10 +4615,19 @@ class Controller {
 
     // Opens the interactive Opening Explorer with master W/D/L bars and clickable book continuations.
     StartOpeningExplorer() {
+        // Blocks Opening Explorer when another tab holds an active Multiplayer or Tournament match lock.
+        if (this.FairPlay && this.FairPlay.IsLockedByOtherTab()) {
+            this.Status.SetMessage('Fair Play Lock: Opening Explorer is locked while a live Multiplayer/Tournament match is open in another tab.');
+            this.Status.Render(this.State);
+            return;
+        }
         // Launches a free-play board synced with OpeningExplorerEngine.
         this.ClearPublicGuestTimer();
         this.Lobby.LeaveQueue();
         this.Network.Disconnect();
+        if (this.FairPlay) {
+            this.FairPlay.StopMatch();
+        }
         this.ToolsMode = 'explorer';
         this.SandboxTool = 'move';
         this.SandboxPiece = '';
@@ -4518,6 +4654,9 @@ class Controller {
         this.ClearPublicGuestTimer();
         this.Lobby.LeaveQueue();
         this.Network.Disconnect();
+        if (this.FairPlay) {
+            this.FairPlay.StopMatch();
+        }
         this.ToolsMode = 'drill';
         this.BotSpeechText = PickBotDialogue(Drill.BotElo, 'GameStart');
         this.LastSpeechMoveKey = '';
@@ -5144,6 +5283,27 @@ class Controller {
                     const MLabel = document.createElement('span');
                     MLabel.textContent = `${Match.WhiteName} vs ${Match.BlackName} — ${Match.ResultText}`;
                     MCard.appendChild(MLabel);
+                    if (Match.FairPlay && Match.Status === 'playing') {
+                        const WorstTier = (Match.FairPlay.WhiteTier === 'flagged' || Match.FairPlay.BlackTier === 'flagged')
+                            ? 'flagged'
+                            : ((Match.FairPlay.WhiteTier === 'caution' || Match.FairPlay.BlackTier === 'caution') ? 'caution' : 'verified');
+                        const FpTag = document.createElement('span');
+                        FpTag.className = `FairPlayPill FairPlay_${WorstTier}`;
+                        FpTag.textContent = WorstTier === 'flagged' ? 'Fair Play: Flagged' : (WorstTier === 'caution' ? 'Fair Play: Caution' : 'Fair Play: Verified');
+                        MCard.appendChild(FpTag);
+                        if (this.Tournament.IsHost && WorstTier !== 'verified') {
+                            const SuspectId = Match.FairPlay.WhiteScore >= Match.FairPlay.BlackScore ? Match.WhiteId : Match.BlackId;
+                            const SuspectName = SuspectId === Match.WhiteId ? Match.WhiteName : Match.BlackName;
+                            const DqBtn = document.createElement('button');
+                            DqBtn.type = 'button';
+                            DqBtn.className = 'DangerButton';
+                            DqBtn.textContent = `Disqualify ${SuspectName}`;
+                            DqBtn.addEventListener('click', () => {
+                                this.Tournament.HostDisqualifyPlayer(Match.Id, SuspectId);
+                            });
+                            MCard.appendChild(DqBtn);
+                        }
+                    }
                     if (Match.Status === 'playing' && !this.ActiveTournamentMatch) {
                         const IsWatching = this.Tournament.SpectatingMatchId === Match.Id;
                         const WatchBtn = document.createElement('button');
@@ -5246,8 +5406,9 @@ class Controller {
 
     // Starts Phase 1 (Interactive Walkthrough) for an unlocked lesson by LessonId.
     StartLessonWalkthrough(LessonId) {
-        // Verifies strict linear unlock status and loads Step 0 onto the board.
-        if (!this.Lessons.IsLessonUnlocked(LessonId)) {
+        // Verifies unlock status (including Elo/Test-Out band unlocks) and loads the lesson briefing.
+        const CurrentElo = this.StatsView.ComputeStats(this.Store.LoadGames(), null).MergedElo;
+        if (!this.Lessons.IsLessonUnlocked(LessonId, CurrentElo)) {
             return;
         }
         const Entry = this.Lessons.FindLessonEntry(LessonId);
@@ -5262,6 +5423,9 @@ class Controller {
         this.StopClockTimer();
         this.Lobby.LeaveQueue();
         this.Network.Disconnect();
+        if (this.FairPlay) {
+            this.FairPlay.StopMatch();
+        }
         this.Physics.Reset();
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
@@ -5332,7 +5496,10 @@ class Controller {
             return;
         }
         const Step = Steps[this.LessonStepIndex];
+        this.LessonSeqIndex = Zero;
         this.LessonHintStage = Zero;
+        this.LessonStepPassed = false;
+        this.Busy = false;
         this.ClearLessonAdvanceTimer();
         const SideToMove = this.ReviewEngine.IsWhiteTurnFromFen(Step.Fen) ? 'w' : 'b';
         this.Game.Start(this.ActiveLessonEntry.Course.CoachElo, '', One, SideToMove, false, false);
@@ -5355,10 +5522,10 @@ class Controller {
         this.RenderLessonsPanel();
     }
 
-    // Validates a player's move during a Lesson interactive walkthrough step.
+    // Validates a player's move during a Lesson interactive walkthrough (supports multi-move sequences & visual refutation).
     HandleLessonWalkthroughMove(MoveUci) {
-        // Checks MoveUci against ExpectedMoves and advances on success or shakes on miss.
-        if (!this.ActiveLessonEntry || this.LessonPhase !== 'walkthrough') {
+        // Checks MoveUci against the active sequence turn; animates opponent replies or visual wrong-move refutations.
+        if (!this.ActiveLessonEntry || this.LessonPhase !== 'walkthrough' || this.Busy) {
             return;
         }
         const Steps = this.ActiveLessonEntry.Lesson.Steps || [];
@@ -5366,37 +5533,102 @@ class Controller {
         if (!Step) {
             return;
         }
-        const Expected = Step.ExpectedMoves || [];
+        const SeqIdx = this.LessonSeqIndex || Zero;
+        const HasSeq = Array.isArray(Step.Sequence) && Step.Sequence.length > Zero;
+        const ActiveTurn = HasSeq ? Step.Sequence[SeqIdx] : null;
+        const Expected = ActiveTurn ? (ActiveTurn.ExpectedMoves || []) : (Step.ExpectedMoves || []);
+        const BeforeFen = this.Game.GetState().Fen;
         if (Expected.includes(MoveUci)) {
             this.Game.PlayerMove(MoveUci);
             this.Board.SetHintSquare(null);
             this.Board.SetReviewArrow(null, null);
             this.Feedback.PlayMove();
-            this.LessonStepPassed = true;
-            this.LessonStepFeedback = Step.CoachNote || 'Great move! Click Continue when you are ready.';
-            this.Feedback.SpeakBotLine(this.LessonStepFeedback, this.ActiveLessonEntry.Course.CoachElo);
             this.ApplyState(this.Game.GetState());
             this.GameControlsBox.classList.add('Hidden');
             this.MoveListBox.classList.add('Hidden');
             this.PostGameControlsBox.classList.add('Hidden');
+            if (ActiveTurn && ActiveTurn.ReplyUci && SeqIdx + One < Step.Sequence.length) {
+                this.Busy = true;
+                this.LessonStepFeedback = ActiveTurn.MidNote || 'Great move! Watch the opponent\'s reply...';
+                this.RenderLessonsPanel();
+                const ReplyUci = ActiveTurn.ReplyUci;
+                this.ClearLessonAdvanceTimer();
+                this.LessonAdvanceTimerId = setTimeout(() => {
+                    if (this.LessonPhase !== 'walkthrough') {
+                        return;
+                    }
+                    this.Game.ApplyBotMove(ReplyUci);
+                    this.Feedback.PlayMove();
+                    this.LessonSeqIndex = SeqIdx + One;
+                    this.Busy = false;
+                    this.ApplyState(this.Game.GetState());
+                    this.GameControlsBox.classList.add('Hidden');
+                    this.MoveListBox.classList.add('Hidden');
+                    this.PostGameControlsBox.classList.add('Hidden');
+                    this.RenderLessonsPanel();
+                }, ReplayStepDelayMs);
+                return;
+            }
+            this.LessonStepPassed = true;
+            this.LessonStepFeedback = (ActiveTurn && ActiveTurn.CoachNote) || Step.CoachNote || 'Great move! Click Continue when you are ready.';
+            this.Feedback.SpeakBotLine(this.LessonStepFeedback, this.ActiveLessonEntry.Course.CoachElo);
             this.Busy = true;
             this.ClearLessonAdvanceTimer();
             this.RenderLessonsPanel();
             return;
         }
+
+        // Plays the wrong move on the board, animates the opponent's sharpest refutation, then rewinds cleanly.
+        const TriedSan = this.ReviewEngine.UciToSan(BeforeFen, MoveUci);
+        this.Busy = true;
         this.Board.TriggerBoardShake();
         this.Feedback.PlayIllegal();
-        const TriedSan = this.ReviewEngine.UciToSan(Step.Fen, MoveUci);
-        this.LessonStepFeedback = `Not quite — ${TriedSan} misses the key idea. Re-read the tip or click Hint!`;
+        this.Game.PlayerMove(MoveUci);
+        const WrongFen = this.Game.GetState().Fen;
+        this.ApplyState(this.Game.GetState());
+        this.GameControlsBox.classList.add('Hidden');
+        this.MoveListBox.classList.add('Hidden');
+        this.PostGameControlsBox.classList.add('Hidden');
+        this.LessonStepFeedback = `**Not quite** — \`${TriedSan}\` misses the key idea. Checking opponent's punishment...`;
         this.RenderLessonsPanel();
+        this.Bot.AnalyzePositionAsync(WrongFen, (Analysis) => {
+            if (this.LessonPhase !== 'walkthrough') {
+                return;
+            }
+            const RefutUci = Analysis && Analysis.BestMove && Analysis.BestMove.length >= Four ? Analysis.BestMove : '';
+            if (RefutUci) {
+                const RefutSan = this.ReviewEngine.UciToSan(WrongFen, RefutUci);
+                this.Game.ApplyBotMove(RefutUci);
+                this.Feedback.PlayCapture();
+                this.ApplyState(this.Game.GetState());
+                this.GameControlsBox.classList.add('Hidden');
+                this.MoveListBox.classList.add('Hidden');
+                this.PostGameControlsBox.classList.add('Hidden');
+                this.LessonStepFeedback = `**Why \`${TriedSan}\` fails:** Opponent punishes with \`${RefutSan}\`! Rewinding so you can try again...`;
+                this.RenderLessonsPanel();
+            }
+            this.ClearLessonAdvanceTimer();
+            this.LessonAdvanceTimerId = setTimeout(() => {
+                if (this.LessonPhase !== 'walkthrough') {
+                    return;
+                }
+                this.Game.LoadFen(BeforeFen);
+                this.Busy = false;
+                this.ApplyState(this.Game.GetState());
+                this.GameControlsBox.classList.add('Hidden');
+                this.MoveListBox.classList.add('Hidden');
+                this.PostGameControlsBox.classList.add('Hidden');
+                this.RenderLessonsPanel();
+            }, RefutationRewindMs);
+        });
         this.AiCoach.ExplainLessonMoment({
             CoachName: this.ActiveLessonEntry.Course.CoachName,
             CoachTrait: GetBotPersonality(this.ActiveLessonEntry.Course.CoachElo).Trait,
             LessonTitle: this.ActiveLessonEntry.Lesson.Title,
             Topic: this.ActiveLessonEntry.Lesson.Category,
-            Fen: Step.Fen,
+            Fen: BeforeFen,
             PlayedSan: TriedSan,
-            ExpectedSan: Expected.map((U) => this.ReviewEngine.UciToSan(Step.Fen, U)).join(' / '),
+            ExpectedSan: Expected.map((U) => this.ReviewEngine.UciToSan(BeforeFen, U)).join(' / '),
             ContextNote: Step.Prompt
         }).then((AiTip) => {
             if (AiTip && this.LessonPhase === 'walkthrough') {
@@ -5556,10 +5788,15 @@ class Controller {
         const Entry = this.ActiveLessonEntry;
         const IsExactReveal = this.LessonHintStage >= Two;
 
-        // Handles Walkthrough Idea Hint (stage 1) vs exact arrow reveal (stage 2).
+        // Handles Walkthrough Idea Hint (stage 1) vs exact arrow reveal (stage 2) for current sequence turn.
         if (this.LessonPhase === 'walkthrough') {
             const Step = Entry.Lesson.Steps[this.LessonStepIndex];
-            const Best = Step && Step.ExpectedMoves ? Step.ExpectedMoves[Zero] : '';
+            const SeqIdx = this.LessonSeqIndex || Zero;
+            const ActiveTurn = (Step && Array.isArray(Step.Sequence) && Step.Sequence[SeqIdx]) ? Step.Sequence[SeqIdx] : null;
+            const Best = ActiveTurn && ActiveTurn.ExpectedMoves
+                ? ActiveTurn.ExpectedMoves[Zero]
+                : (Step && Step.ExpectedMoves ? Step.ExpectedMoves[Zero] : '');
+            const HintFen = this.Game.GetState().Fen || (Step ? Step.Fen : '');
             if (!Best || Best.length < Four) {
                 return;
             }
@@ -5570,13 +5807,13 @@ class Controller {
                 this.RenderLessonsPanel();
                 return;
             }
-            const BestSan = this.ReviewEngine.UciToSan(Step.Fen, Best);
+            const BestSan = this.ReviewEngine.UciToSan(HintFen, Best);
             this.LessonStepFeedback = `${Entry.Course.CoachName} is thinking of a hint...`;
             this.RenderLessonsPanel();
             this.AiCoach.RequestIdeaHint({
                 CoachName: Entry.Course.CoachName,
                 CoachTrait: GetBotPersonality(Entry.Course.CoachElo).Trait,
-                Fen: Step.Fen,
+                Fen: HintFen,
                 BestMoveSan: BestSan,
                 BestLine: BestSan,
                 ContextNote: Step.Prompt,
@@ -5710,6 +5947,38 @@ class Controller {
             }
             LeftCol.appendChild(Hero);
 
+            // Displays Spaced Repetition Daily Review Queue when lessons are due or under 3 stars.
+            const DueReviews = this.Lessons.GetDueReviewLessons();
+            if (DueReviews.length > Zero) {
+                const ReviewBox = document.createElement('div');
+                ReviewBox.className = 'LessonCourseCard';
+                const ReviewTitle = document.createElement('strong');
+                ReviewTitle.textContent = `Daily Review Queue (${DueReviews.length})`;
+                ReviewBox.appendChild(ReviewTitle);
+                for (let DIdx = Zero; DIdx < DueReviews.length; DIdx += One) {
+                    const DueItem = DueReviews[DIdx];
+                    const DueBtn = document.createElement('button');
+                    DueBtn.type = 'button';
+                    DueBtn.className = 'LessonRow';
+                    const DueLeft = document.createElement('div');
+                    DueLeft.className = 'LessonRowLeft';
+                    const DueName = document.createElement('span');
+                    DueName.textContent = DueItem.Title;
+                    const DueTag = document.createElement('span');
+                    DueTag.className = 'LessonCategoryTag';
+                    DueTag.textContent = `${DueItem.Category} · ${DueItem.Reason}`;
+                    DueLeft.appendChild(DueName);
+                    DueLeft.appendChild(DueTag);
+                    const DueIcon = document.createElement('i');
+                    DueIcon.setAttribute('data-lucide', 'rotate-cw');
+                    DueBtn.appendChild(DueLeft);
+                    DueBtn.appendChild(DueIcon);
+                    DueBtn.addEventListener('click', () => this.StartLessonWalkthrough(DueItem.LessonId));
+                    ReviewBox.appendChild(DueBtn);
+                }
+                LeftCol.appendChild(ReviewBox);
+            }
+
             // Displays Tailored Recommendations and Mental Tricks from Game Reviews.
             const SavedGames = this.Store.LoadGames();
             const Insights = this.StatsView.LoadInsights();
@@ -5815,21 +6084,33 @@ class Controller {
             LeftCol.appendChild(MasteryBox);
 
             // Renders all Academy Courses and Skill Tree branches on the right column.
+            const CurrentElo = ComputedStats.MergedElo;
             const AllCourses = this.Lessons.GetAllCourses();
             for (let CIdx = Zero; CIdx < AllCourses.length; CIdx += One) {
                 const Course = AllCourses[CIdx];
                 const Prog = this.Lessons.GetCourseProgress(CIdx);
+                const BandUnlocked = this.Lessons.IsCourseUnlocked(CIdx, CurrentElo);
                 const CourseCard = document.createElement('div');
                 CourseCard.className = 'LessonCourseCard';
                 const Head = document.createElement('div');
                 Head.className = 'LessonCourseHeader';
                 const CTitle = document.createElement('strong');
                 CTitle.textContent = `${Course.BandLabel}: ${Course.Title}`;
-                const CBadge = document.createElement('span');
-                CBadge.className = 'Badge';
-                CBadge.textContent = `${Prog.Completed}/${Prog.Total}`;
                 Head.appendChild(CTitle);
-                Head.appendChild(CBadge);
+                if (!BandUnlocked && CIdx > Zero) {
+                    const TestBtn = document.createElement('button');
+                    TestBtn.type = 'button';
+                    TestBtn.className = 'SecondaryButton';
+                    TestBtn.textContent = 'Test Out →';
+                    const BandTarget = CIdx;
+                    TestBtn.addEventListener('click', () => this.StartBandTestOut(BandTarget));
+                    Head.appendChild(TestBtn);
+                } else {
+                    const CBadge = document.createElement('span');
+                    CBadge.className = 'Badge';
+                    CBadge.textContent = `${Prog.Completed}/${Prog.Total}`;
+                    Head.appendChild(CBadge);
+                }
                 const Meta = document.createElement('div');
                 Meta.className = 'LessonCourseMeta';
                 Meta.textContent = `${Course.CoachName} · ${Prog.Percent}% complete`;
@@ -5852,7 +6133,7 @@ class Controller {
                 TreeBranch.className = 'SkillTreeBranch';
                 for (let LIdx = Zero; LIdx < Course.Lessons.length; LIdx += One) {
                     const Lesson = Course.Lessons[LIdx];
-                    const Unlocked = this.Lessons.IsLessonUnlocked(Lesson.Id);
+                    const Unlocked = this.Lessons.IsLessonUnlocked(Lesson.Id, CurrentElo);
                     const Completed = this.Lessons.IsLessonCompleted(Lesson.Id);
                     const Stars = this.Lessons.GetLessonStars(Lesson.Id);
                     const RowBtn = document.createElement('button');
@@ -5883,6 +6164,56 @@ class Controller {
             RoadmapGrid.appendChild(LeftCol);
             RoadmapGrid.appendChild(RightCol);
             Panel.appendChild(RoadmapGrid);
+            this.LessonsBox.appendChild(Panel);
+            this.RefreshIcons();
+            return;
+        }
+
+        // Renders the 3-position Band Placement / Test-Out Challenge view.
+        if (this.LessonPhase === 'testout' && this.BandTestState) {
+            const StateObj = this.BandTestState;
+            const Title = document.createElement('h3');
+            const Icon = document.createElement('i');
+            Icon.setAttribute('data-lucide', 'award');
+            const Label = document.createElement('span');
+            Label.textContent = `Band Test-Out (${StateObj.BandLabel})`;
+            Title.appendChild(Icon);
+            Title.appendChild(Label);
+            Panel.appendChild(Title);
+            const Card = document.createElement('div');
+            Card.className = 'LessonCoachCard';
+            const Head = document.createElement('div');
+            Head.className = 'LessonCourseHeader';
+            const PosLabel = document.createElement('strong');
+            PosLabel.textContent = `Challenge ${Math.min(StateObj.Index + One, StateObj.Positions.length)} of ${StateObj.Positions.length}`;
+            const ScoreBadge = document.createElement('span');
+            ScoreBadge.className = 'Badge BadgeYourTurn';
+            ScoreBadge.textContent = `Score: ${StateObj.Score}/${StateObj.Positions.length}`;
+            Head.appendChild(PosLabel);
+            Head.appendChild(ScoreBadge);
+            Card.appendChild(Head);
+            const CurPos = StateObj.Positions[StateObj.Index];
+            const Body = document.createElement('div');
+            Body.className = 'ReviewCoachText';
+            this.AiCoach.RenderMarkdownInto(Body, CurPos ? CurPos.Prompt : 'Test complete!');
+            Card.appendChild(Body);
+            if (this.LessonStepFeedback) {
+                const Feed = document.createElement('div');
+                Feed.className = 'RetryMistakeStatus';
+                this.AiCoach.RenderMarkdownInto(Feed, this.LessonStepFeedback);
+                Card.appendChild(Feed);
+            }
+            Stack.appendChild(Card);
+            const BackRow = document.createElement('div');
+            BackRow.className = 'Controls';
+            const ExitBtn = document.createElement('button');
+            ExitBtn.type = 'button';
+            ExitBtn.className = 'SecondaryButton';
+            ExitBtn.textContent = 'Back to Academy';
+            ExitBtn.addEventListener('click', () => this.OpenLessonsRoadmap());
+            BackRow.appendChild(ExitBtn);
+            Stack.appendChild(BackRow);
+            Panel.appendChild(Stack);
             this.LessonsBox.appendChild(Panel);
             this.RefreshIcons();
             return;
@@ -5931,7 +6262,7 @@ class Controller {
             this.AiCoach.RenderMarkdownInto(BodyText, Beat ? Beat.Narration : Entry.Lesson.Summary);
         } else if (this.LessonPhase === 'walkthrough') {
             const Step = Entry.Lesson.Steps[this.LessonStepIndex];
-            BodyText.textContent = Step ? Step.Prompt : Entry.Lesson.Summary;
+            this.AiCoach.RenderMarkdownInto(BodyText, Step ? Step.Prompt : Entry.Lesson.Summary);
         } else if (this.LessonPhase === 'drill') {
             BodyText.textContent = `Mastery Goal: ${Entry.Lesson.Drill.GoalText}`;
         } else {
@@ -6385,6 +6716,115 @@ class Controller {
         if (this.Feedback && typeof this.Feedback.StopSpeech === 'function') {
             this.Feedback.StopSpeech();
         }
+    }
+
+    // Starts a 3-position Placement Test-Out challenge to unlock a higher Elo band immediately.
+    StartBandTestOut(BandIndex) {
+        // Loads 3 signature positions from BandIndex - 1 onto the board; passing 2 of 3 unlocks BandIndex.
+        const Positions = this.Lessons.BuildBandTestPositions(BandIndex);
+        if (Positions.length === Zero) {
+            return;
+        }
+        const TargetCourse = LessonCourses[BandIndex] || LessonCourses[Zero];
+        this.ClearBotTimer();
+        this.ClearLessonAdvanceTimer();
+        this.StopLessonBoardMovie();
+        this.BandTestState = {
+            BandIndex: BandIndex,
+            BandLabel: TargetCourse.BandLabel,
+            Positions: Positions,
+            Index: Zero,
+            Score: Zero
+        };
+        this.LessonPhase = 'testout';
+        this.LessonStepFeedback = 'Solve at least **2 of 3** positions to unlock this entire Elo band!';
+        this.ActiveLessonEntry = null;
+        this.GameStarted = true;
+        this.Busy = false;
+        if (this.BoardColumnBox) {
+            this.BoardColumnBox.classList.remove('Hidden');
+        }
+        if (this.WorkspaceLayout) {
+            this.WorkspaceLayout.classList.remove('PreGameLayout');
+            this.WorkspaceLayout.classList.remove('AcademyWideLayout');
+        }
+        this.BotSelectorBox.classList.add('Hidden');
+        this.GameControlsBox.classList.add('Hidden');
+        this.MoveListBox.classList.add('Hidden');
+        this.PostGameControlsBox.classList.add('Hidden');
+        this.StatusBox.classList.remove('Hidden');
+        this.LoadCurrentBandTestPosition();
+    }
+
+    // Loads the current Band Test-Out challenge position onto the board.
+    LoadCurrentBandTestPosition() {
+        // Applies the current test position FEN or finishes the test when all 3 are done.
+        if (!this.BandTestState) {
+            return;
+        }
+        const Pos = this.BandTestState.Positions[this.BandTestState.Index];
+        if (!Pos) {
+            const Passed = this.BandTestState.Score >= Two;
+            if (Passed) {
+                this.Lessons.UnlockBand(this.BandTestState.BandIndex);
+                this.LessonGenStatus = `Band Test-Out passed (${this.BandTestState.Score}/3)! ${this.BandTestState.BandLabel} is now unlocked!`;
+            } else {
+                this.LessonGenStatus = `Scored ${this.BandTestState.Score}/3 — need 2/3 to test out. Try again anytime!`;
+            }
+            this.BandTestState = null;
+            this.OpenLessonsRoadmap();
+            return;
+        }
+        const SideToMove = this.ReviewEngine.IsWhiteTurnFromFen(Pos.Fen) ? 'w' : 'b';
+        this.Game.Start(DefaultBotElo, '', One, SideToMove, false, false);
+        this.Game.LoadFen(Pos.Fen);
+        this.Board.SetFlipped(SideToMove === 'b');
+        this.Board.SetHintSquare(Pos.HighlightSquare || null);
+        this.Board.SetReviewArrow(null, null);
+        this.Status.SetMessage(`Band Test-Out: ${this.BandTestState.Index + One}/${this.BandTestState.Positions.length}`);
+        this.ApplyState(this.Game.GetState());
+        this.GameControlsBox.classList.add('Hidden');
+        this.MoveListBox.classList.add('Hidden');
+        this.PostGameControlsBox.classList.add('Hidden');
+        this.RenderLessonsPanel();
+    }
+
+    // Evaluates a player's move during the 3-position Band Placement Test-Out challenge.
+    HandleBandTestMove(MoveUci) {
+        // Scores the move against ExpectedMoves and advances to the next test position.
+        if (!this.BandTestState || this.Busy) {
+            return;
+        }
+        const Pos = this.BandTestState.Positions[this.BandTestState.Index];
+        if (!Pos) {
+            return;
+        }
+        const Correct = (Pos.ExpectedMoves || []).includes(MoveUci);
+        if (Correct) {
+            this.Game.PlayerMove(MoveUci);
+            this.Feedback.PlayMove();
+            this.BandTestState.Score += One;
+            this.LessonStepFeedback = '**Correct!** Moving to next test position...';
+        } else {
+            this.Board.TriggerBoardShake();
+            this.Feedback.PlayIllegal();
+            this.LessonStepFeedback = '**Missed that one!** Moving to next test position...';
+        }
+        this.Busy = true;
+        this.ApplyState(this.Game.GetState());
+        this.GameControlsBox.classList.add('Hidden');
+        this.MoveListBox.classList.add('Hidden');
+        this.PostGameControlsBox.classList.add('Hidden');
+        this.RenderLessonsPanel();
+        this.ClearLessonAdvanceTimer();
+        this.LessonAdvanceTimerId = setTimeout(() => {
+            if (!this.BandTestState || this.LessonPhase !== 'testout') {
+                return;
+            }
+            this.BandTestState.Index += One;
+            this.Busy = false;
+            this.LoadCurrentBandTestPosition();
+        }, ReplayStepDelayMs);
     }
 
     // Automatically updates Academy lessons and mental tricks from a completed Game Review.
