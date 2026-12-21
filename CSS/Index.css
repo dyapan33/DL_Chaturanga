@@ -380,6 +380,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--RowMarginBottom);
+    min-width: var(--Zero);
 }
 
 .TopicMasteryToggle {
@@ -1831,8 +1832,14 @@
 
 .ReviewAskRow {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--CoordOffsetX);
     margin-top: var(--CoordOffsetX);
+}
+
+.ReviewAskRow .TextInput {
+    flex: var(--One);
+    min-width: var(--Zero);
 }
 
 .SkillTreeBranch {
@@ -1868,6 +1875,12 @@
 
 .SkillTreeBranch .LessonRowLocked::before {
     background: var(--PanelBorder);
+}
+
+@media (max-width: 950px) {
+    .AcademyRoadmapGrid {
+        grid-template-columns: var(--FullFr);
+    }
 }
 
 @media (max-width: 750px) {
@@ -1927,29 +1940,43 @@
     }
 
     .BoardColumn {
+        width: var(--FullPercent);
         max-width: var(--FullPercent);
+        min-width: var(--Zero);
     }
 
     .BoardWithEvalRow {
         max-width: var(--FullPercent);
         gap: var(--CoordOffsetX);
+        justify-content: center;
+        --SquareSize: min(65px, calc((100vw - var(--MobileBoardOffset)) * var(--MobileSquareScale)));
+    }
+
+    .BoardWithEvalRow:has(.EvalBar:not(.Hidden)) {
+        --SquareSize: min(65px, calc((100vw - var(--MobileEvalBoardOffset)) * var(--MobileSquareScale)));
     }
 
     .BoardWithEvalRow .EvalBar {
         width: var(--EvalBarMobileWidth);
+        flex-shrink: var(--Zero);
     }
 
     .BoardWithEvalRow #BoardPanel .Panel {
         padding: var(--ControlPadding);
-    }
-
-    .BoardWithEvalRow .Square {
-        width: min(65px, calc((100vw - var(--MobileEvalBoardOffset)) * var(--MobileSquareScale)));
-        height: min(65px, calc((100vw - var(--MobileEvalBoardOffset)) * var(--MobileSquareScale)));
-    }
-
-    .SideColumn {
         max-width: var(--FullPercent);
+    }
+
+    .SideColumn,
+    .Layout.PreGameLayout .SideColumn,
+    .Layout.PreGameLayout.AcademyWideLayout .SideColumn {
+        width: var(--FullPercent);
+        max-width: var(--FullPercent);
+        min-width: var(--Zero);
+    }
+
+    .Panel {
+        max-width: var(--FullPercent);
+        min-width: var(--Zero);
     }
 
     .AcademyRoadmapGrid {

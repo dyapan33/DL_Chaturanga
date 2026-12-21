@@ -39,7 +39,7 @@
     --HalfPercent: 50%;
     --StepSeventyPercent: 70%;
     --MobileSquareScale: 0.125;
-    --MobileBoardOffset: 41px;
+    --MobileBoardOffset: 55px;
     --SquareSize: min(65px, calc((100vw - var(--MobileBoardOffset)) * var(--MobileSquareScale)));
     --PieceImagePercent: 79%;
     --DotPercent: 27%;
@@ -169,7 +169,7 @@
     --DefeatSaturation: 0.75;
     --EvalBarWidth: 27px;
     --EvalBarMobileWidth: 19px;
-    --MobileEvalBoardOffset: 105px;
+    --MobileEvalBoardOffset: 79px;
     --EvalBarRadius: 5px;
     --EvalBarDarkBg: rgb(35, 39, 45);
     --EvalBarLightBg: rgb(241, 245, 249);
@@ -196,6 +196,12 @@
     box-sizing: border-box;
     margin: var(--Zero);
     padding: var(--Zero);
+}
+
+html,
+body {
+    width: var(--FullPercent);
+    overflow-x: hidden;
 }
 
 body {

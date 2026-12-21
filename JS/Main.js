@@ -33,6 +33,7 @@ const EvalGraphViewH = 100;
 const EvalGraphMidY = 50;
 const EvalGraphLineW = 1.5;
 const EvalGraphDotR = 3;
+const DrillDecisiveCp = 350;
 const BattleMinSolveSec = 9;
 const BattleSolveRangeSec = 11;
 const AnalysisPvPlies = 5;
@@ -5372,21 +5373,15 @@ class Controller {
             this.Board.SetReviewArrow(null, null);
             this.Feedback.PlayMove();
             this.LessonStepPassed = true;
-            this.LessonStepFeedback = Step.CoachNote || 'Great move! Moving to the next slide...';
+            this.LessonStepFeedback = Step.CoachNote || 'Great move! Click Continue when you are ready.';
             this.Feedback.SpeakBotLine(this.LessonStepFeedback, this.ActiveLessonEntry.Course.CoachElo);
             this.ApplyState(this.Game.GetState());
             this.GameControlsBox.classList.add('Hidden');
             this.MoveListBox.classList.add('Hidden');
             this.PostGameControlsBox.classList.add('Hidden');
             this.Busy = true;
-            this.RenderLessonsPanel();
             this.ClearLessonAdvanceTimer();
-            this.LessonAdvanceTimerId = setTimeout(() => {
-                if (this.LessonPhase !== 'walkthrough' || !this.LessonStepPassed) {
-                    return;
-                }
-                this.AdvanceWalkthroughStep();
-            }, AutoStepAdvanceMs);
+            this.RenderLessonsPanel();
             return;
         }
         this.Board.TriggerBoardShake();
@@ -5421,6 +5416,7 @@ class Controller {
         this.LessonPhase = 'drill';
         this.LessonStepFeedback = '';
         this.LessonHintStage = Zero;
+        this.DrillPlayerMoves = Zero;
         this.LessonDrillChecking = false;
         this.Board.SetHintSquare(null);
         this.Board.SetReviewArrow(null, null);
@@ -5444,9 +5440,9 @@ class Controller {
         }
     }
 
-    // Evaluates whether the player has achieved the Mastery Drill goal using Stockfish + DeepSeek AI.
+    // Evaluates whether the player has achieved the Mastery Drill goal using engine eval and AI coach.
     EvaluateLessonDrillProgress(NewState) {
-        // Stops the drill immediately on checkmate win or once AI + Stockfish confirm the goal is done.
+        // Stops the drill immediately on checkmate, deterministic target completion, or AI confirmation.
         if (!this.ActiveLessonEntry || this.LessonPhase !== 'drill' || !NewState) {
             return;
         }
@@ -5461,22 +5457,39 @@ class Controller {
             }
             return;
         }
-        const JustFinishedPlayerTurn = NewState.Turn !== Drill.PlayerColor;
-        const PlayerMoves = Math.floor((NewState.History.length + One) / Two);
-        const MinEvalMoves = Drill.ObjectiveType === 'mate' ? Three : Two;
+        const JustFinishedPlayerTurn = NewState.Turn !== Drill.PlayerColor && NewState.History.length > Zero;
+        if (JustFinishedPlayerTurn) {
+            this.DrillPlayerMoves = (this.DrillPlayerMoves || Zero) + One;
+        }
+        const PlayerMoves = this.DrillPlayerMoves || Zero;
+        const TargetMoves = Drill.TargetMoves || LessonDrillDefaultMoves;
+        const MinEvalMoves = Drill.ObjectiveType === 'mate' ? Two : One;
         if (JustFinishedPlayerTurn && PlayerMoves >= MinEvalMoves && !this.LessonDrillChecking) {
             this.LessonDrillChecking = true;
             const CurrentFen = NewState.Fen;
             const PlayedSan = (NewState.SanHistory || []).join(' ');
             const Entry = this.ActiveLessonEntry;
             this.Bot.AnalyzePositionAsync(CurrentFen, (Analysis) => {
-                if (this.LessonPhase !== 'drill' || !Analysis) {
+                if (this.LessonPhase !== 'drill') {
                     this.LessonDrillChecking = false;
                     return;
                 }
                 const SideToMoveIsWhite = this.ReviewEngine.IsWhiteTurnFromFen(CurrentFen);
-                const WhiteCp = (Analysis.ScoreCp || Zero) * (SideToMoveIsWhite ? One : -One);
+                const RawCp = Analysis ? (Analysis.ScoreCp || Zero) : Zero;
+                const WhiteCp = RawCp * (SideToMoveIsWhite ? One : -One);
                 const PlayerCp = Drill.PlayerColor === 'w' ? WhiteCp : -WhiteCp;
+                const ReachedAdvantageGoal = Drill.ObjectiveType !== 'mate'
+                    && PlayerMoves >= TargetMoves
+                    && PlayerCp >= Drill.TargetCp;
+                const ReachedDecisiveMateGoal = Drill.ObjectiveType === 'mate'
+                    && PlayerMoves >= TargetMoves + One
+                    && PlayerCp >= DrillDecisiveCp;
+                const ReachedMaxMoves = PlayerMoves >= TargetMoves + Three && PlayerCp >= -LessonDrillAdvantageCp;
+                if (ReachedAdvantageGoal || ReachedDecisiveMateGoal || ReachedMaxMoves) {
+                    this.LessonDrillChecking = false;
+                    this.CompleteActiveLesson('**Goal achieved!** Clean execution — Mastery Drill complete!');
+                    return;
+                }
                 this.AiCoach.EvaluateDrillGoal({
                     CoachName: Entry.Course.CoachName,
                     CoachTrait: GetBotPersonality(Entry.Course.CoachElo).Trait,
@@ -5485,23 +5498,19 @@ class Controller {
                     PlayedMovesSan: PlayedSan,
                     Fen: CurrentFen,
                     StudentCp: PlayerCp,
-                    TargetMoves: Drill.TargetMoves
+                    TargetMoves: TargetMoves
                 }).then((AiEval) => {
                     this.LessonDrillChecking = false;
                     if (this.LessonPhase !== 'drill') {
                         return;
                     }
                     if (AiEval && AiEval.Achieved) {
-                        this.CompleteActiveLesson(AiEval.Feedback || 'Goal achieved! Mastery Drill complete!');
+                        this.CompleteActiveLesson(AiEval.Feedback || '**Goal achieved!** Mastery Drill complete!');
                         return;
                     }
                     if (AiEval && AiEval.Feedback) {
                         this.LessonStepFeedback = AiEval.Feedback;
                         this.RenderLessonsPanel();
-                        return;
-                    }
-                    if (Drill.ObjectiveType === 'advantage' && PlayerMoves >= Drill.TargetMoves && PlayerCp >= Drill.TargetCp) {
-                        this.CompleteActiveLesson('Solid play! You achieved the drill goal!');
                     }
                 });
             });
@@ -5902,7 +5911,9 @@ class Controller {
             ? `Coach Briefing ${this.MovieBeatIndex + One}/${(Entry.Lesson.Movie || []).length}`
             : (this.LessonPhase === 'walkthrough'
                 ? `Practice ${this.LessonStepIndex + One}/${Entry.Lesson.Steps.length}`
-                : (this.LessonPhase === 'drill' ? 'Mastery Drill' : 'Completed!'));
+                : (this.LessonPhase === 'drill'
+                    ? `Mastery Drill · ${this.DrillPlayerMoves || Zero}/${Entry.Lesson.Drill.TargetMoves || LessonDrillDefaultMoves}`
+                    : 'Completed!'));
         PhaseRow.appendChild(CoachSpan);
         PhaseRow.appendChild(PhaseBadge);
         CoachCard.appendChild(PhaseRow);
@@ -6226,9 +6237,9 @@ class Controller {
         this.RenderCurrentMovieBeat();
     }
 
-    // Renders the current Coach Briefing beat, animates its move, speaks narration, and auto-advances.
+    // Renders the current Coach Briefing beat, animates its demo move, and speaks narration.
     RenderCurrentMovieBeat() {
-        // Displays the beat's position, arrows, TTS narration, demo move, and auto-next slide timer.
+        // Displays the beat's position, arrows, TTS narration, and optional demo move at user pace.
         this.StopLessonBoardMovie();
         if (!this.ActiveLessonEntry || this.LessonPhase !== 'movie') {
             return;
@@ -6259,23 +6270,6 @@ class Controller {
         this.Status.Render({ Turn: SideWhite ? 'w' : 'b', GameOver: false, Result: '' });
         this.Feedback.SpeakBotLine(Beat.Narration, this.ActiveLessonEntry.Course.CoachElo);
         this.RenderLessonsPanel();
-        const ScheduleNextSlide = () => {
-            this.MovieTimerId = setTimeout(() => {
-                if (this.LessonPhase !== 'movie') {
-                    return;
-                }
-                if (this.MovieBeatIndex + One >= Beats.length) {
-                    this.StopLessonBoardMovie();
-                    this.LessonPhase = 'walkthrough';
-                    this.LessonStepFeedback = '';
-                    this.LessonAiAnswer = '';
-                    this.LoadCurrentWalkthroughStep();
-                } else {
-                    this.MovieBeatIndex += One;
-                    this.RenderCurrentMovieBeat();
-                }
-            }, AutoSlideReadMs);
-        };
         if (Beat.MoveUci && Beat.MoveUci.length >= Four) {
             this.MovieTimerId = setTimeout(() => {
                 if (this.LessonPhase !== 'movie') {
@@ -6291,10 +6285,7 @@ class Controller {
                     });
                     this.Feedback.PlayMove();
                 }
-                ScheduleNextSlide();
             }, ReplayStepDelayMs);
-        } else {
-            ScheduleNextSlide();
         }
     }
 
