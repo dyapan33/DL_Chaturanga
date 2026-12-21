@@ -165,6 +165,8 @@
     --LandLiftY: -5px;
     --DefeatSaturation: 0.75;
     --EvalBarWidth: 27px;
+    --EvalBarMobileWidth: 19px;
+    --MobileEvalBoardOffset: 105px;
     --EvalBarRadius: 5px;
     --EvalBarDarkBg: rgb(35, 39, 45);
     --EvalBarLightBg: rgb(241, 245, 249);

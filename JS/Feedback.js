@@ -1,5 +1,13 @@
-// Defines audio synthesis frequencies, durations, gains, and mobile vibration patterns.
+// Defines audio synthesis frequencies, durations, gains, TTS tuning, and vibration patterns.
 const AudioFloorGain = 0.001;
+const TtsPitchChaotic = 1.15;
+const TtsPitchNeutral = 1;
+const TtsPitchMaster = 0.85;
+const TtsRateChaotic = 1.11;
+const TtsRateNeutral = 1.03;
+const TtsRateMaster = 0.95;
+const TtsChaoticMaxElo = 600;
+const TtsMasterMinElo = 1900;
 const MoveBaseFreq = 195;
 const MoveEndFreq = 95;
 const MoveClickFreq = 650;
@@ -232,5 +240,43 @@ class FeedbackManager {
         // Triggers a soft high-frequency tick and light 10ms mobile pulse.
         this.PlayTone(UiTapFreq, MoveBaseFreq, Zero, UiTapDurationSec, UiTapGain, 'sine');
         this.Vibrate(VibrateTapMs);
+    }
+
+    // Speaks a bot dialogue line via the browser Web Speech API when sound is enabled.
+    SpeakBotLine(Text, BotElo) {
+        // Exits cleanly if muted, empty, or speechSynthesis is unavailable.
+        if (this.Muted || !Text || typeof window === 'undefined' || !window.speechSynthesis || typeof SpeechSynthesisUtterance !== 'function') {
+            return;
+        }
+        try {
+            window.speechSynthesis.cancel();
+            const Utterance = new SpeechSynthesisUtterance(String(Text));
+            const Rating = Number(BotElo) || DefaultBotElo;
+            if (Rating <= TtsChaoticMaxElo) {
+                Utterance.pitch = TtsPitchChaotic;
+                Utterance.rate = TtsRateChaotic;
+            } else if (Rating >= TtsMasterMinElo) {
+                Utterance.pitch = TtsPitchMaster;
+                Utterance.rate = TtsRateMaster;
+            } else {
+                Utterance.pitch = TtsPitchNeutral;
+                Utterance.rate = TtsRateNeutral;
+            }
+            window.speechSynthesis.speak(Utterance);
+        } catch (Error) {
+            // Ignores browser speech synthesis restrictions cleanly.
+        }
+    }
+
+    // Cancels any active bot text-to-speech utterance immediately.
+    StopSpeech() {
+        // Clears the speechSynthesis queue when supported.
+        if (typeof window !== 'undefined' && window.speechSynthesis && typeof window.speechSynthesis.cancel === 'function') {
+            try {
+                window.speechSynthesis.cancel();
+            } catch (Error) {
+                // Ignores speech cancellation errors.
+            }
+        }
     }
 }

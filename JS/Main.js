@@ -36,6 +36,12 @@ const EvalGraphDotR = 3;
 const BattleMinSolveSec = 9;
 const BattleSolveRangeSec = 11;
 const AnalysisPvPlies = 5;
+const ReplayStepDelayMs = 950;
+const MovieBeatDelayMs = 2750;
+const AutoSlideReadMs = 3750;
+const AutoStepAdvanceMs = 2150;
+const PastGamesDigestLimit = 10;
+const PastGamesSanPreview = 9;
 const VariantLabelMap = {
     chess960: 'Chess960',
     threecheck: 'Three-Check',
@@ -130,6 +136,29 @@ class Controller {
         this.Explorer.Initialize();
         this.Tournament = new TournamentManager();
         this.Tournament.Initialize((TState, LiveBoards) => this.HandleTournamentUpdate(TState, LiveBoards));
+        this.Lessons = new LessonManager();
+        this.Lessons.Initialize();
+        this.AiCoach = new AiCoachClient();
+        this.AiCoach.Initialize();
+        this.ActiveLessonEntry = null;
+        this.LessonPhase = '';
+        this.LessonStepIndex = Zero;
+        this.LessonStepFeedback = '';
+        this.LessonStepPassed = false;
+        this.LessonAiAnswer = '';
+        this.LessonAiLoading = false;
+        this.LessonGenerating = false;
+        this.LessonGenStatus = '';
+        this.LessonHintsUsed = Zero;
+        this.LessonHintStage = Zero;
+        this.LessonAdvanceTimerId = null;
+        this.LastLessonReward = null;
+        this.LessonDrillChecking = false;
+        this.MovieTimerId = null;
+        this.MovieBeatIndex = Zero;
+        this.ReviewAiAnswer = '';
+        this.ReviewAiLoading = false;
+        this.ReviewReplayTimerId = null;
         this.ActiveTournamentMatch = null;
         this.TournamentNotice = '';
         this.TournamentPrefillCode = '';
@@ -140,6 +169,9 @@ class Controller {
         this.ReviewScanDone = Zero;
         this.ReviewScanTotal = Zero;
         this.RetryMistakeState = null;
+        this.ReviewAiAnswer = '';
+        this.ReviewAiLoading = false;
+        this.StopReviewLineReplay();
         this.ToolsMode = '';
         this.ActiveDrillIndex = Zero;
         this.AnalysisLines = [];
@@ -201,6 +233,7 @@ class Controller {
         this.SidebarFilterButton = document.getElementById('SidebarFilterButton');
         this.SidebarHomeButton = document.getElementById('SidebarHomeButton');
         this.SidebarStatsButton = document.getElementById('SidebarStatsButton');
+        this.SidebarLessonsButton = document.getElementById('SidebarLessonsButton');
         this.SidebarTournamentButton = document.getElementById('SidebarTournamentButton');
         this.SidebarPuzzlesToggleButton = document.getElementById('SidebarPuzzlesToggleButton');
         this.SidebarPuzzlesMenu = document.getElementById('SidebarPuzzlesMenu');
@@ -219,6 +252,7 @@ class Controller {
         this.SidebarLogo = document.getElementById('SidebarLogo');
         this.BotSelectorBox = document.getElementById('BotSelector');
         this.StatsBox = document.getElementById('StatsPanel');
+        this.LessonsBox = document.getElementById('LessonsPanel');
         this.TournamentBox = document.getElementById('TournamentPanel');
         this.ToolsBox = document.getElementById('ToolsPanel');
         this.PuzzleBox = document.getElementById('PuzzlePanel');
@@ -269,6 +303,13 @@ class Controller {
             this.SidebarStatsButton.addEventListener('click', () => {
                 if (!this.IsInActiveGame()) {
                     this.OpenStatsDashboard();
+                }
+            });
+        }
+        if (this.SidebarLessonsButton) {
+            this.SidebarLessonsButton.addEventListener('click', () => {
+                if (!this.IsInActiveGame()) {
+                    this.OpenLessonsRoadmap();
                 }
             });
         }
@@ -513,6 +554,13 @@ class Controller {
         if (this.StatsBox) {
             this.StatsBox.classList.add('Hidden');
         }
+        this.LessonPhase = '';
+        this.ActiveLessonEntry = null;
+        this.LessonDrillChecking = false;
+        if (this.LessonsBox) {
+            this.LessonsBox.classList.add('Hidden');
+            this.LessonsBox.innerHTML = '';
+        }
         if (this.TournamentBox && !this.Tournament.State) {
             this.TournamentBox.classList.add('Hidden');
         }
@@ -559,6 +607,7 @@ class Controller {
         const BotName = GetBotName(Elo);
         this.BotSpeechText = PickBotDialogue(Elo, 'GameStart');
         this.LastSpeechMoveKey = '';
+        this.Feedback.SpeakBotLine(this.BotSpeechText, Elo);
         this.ConfigureMatchClock(TimeSeconds, IncrementSeconds);
         this.ActivateMatchSession(Elo, OddsPieces, OddsTimes, ChosenColor, false, false, VariantName || 'standard', '');
         this.Status.SetRoomCode('');
@@ -718,6 +767,13 @@ class Controller {
         if (this.StatsBox) {
             this.StatsBox.classList.add('Hidden');
         }
+        this.LessonPhase = '';
+        this.ActiveLessonEntry = null;
+        this.LessonDrillChecking = false;
+        if (this.LessonsBox) {
+            this.LessonsBox.classList.add('Hidden');
+            this.LessonsBox.innerHTML = '';
+        }
         if (this.PuzzleBox) {
             this.PuzzleBox.classList.add('Hidden');
             this.PuzzleBox.innerHTML = '';
@@ -745,6 +801,13 @@ class Controller {
         this.BotSelectorBox.classList.add('Hidden');
         if (this.StatsBox) {
             this.StatsBox.classList.add('Hidden');
+        }
+        this.LessonPhase = '';
+        this.ActiveLessonEntry = null;
+        this.LessonDrillChecking = false;
+        if (this.LessonsBox) {
+            this.LessonsBox.classList.add('Hidden');
+            this.LessonsBox.innerHTML = '';
         }
         if (this.SandboxBox) {
             if (IsSandbox) {
@@ -1572,7 +1635,11 @@ class Controller {
 
     // Applies a player move and broadcasts it or schedules the bot's reply.
     SendMove(MoveUci) {
-        // Routes moves to the local puzzle verifier when in Puzzle mode.
+        // Routes moves to the local puzzle verifier or active Lesson walkthrough.
+        if (this.LessonPhase === 'walkthrough') {
+            this.HandleLessonWalkthroughMove(MoveUci);
+            return;
+        }
         if (this.InPuzzleMode) {
             this.HandlePuzzlePlayerMove(MoveUci);
             return;
@@ -1910,6 +1977,7 @@ class Controller {
         const Entries = [
             { Key: 'home', Button: this.SidebarHomeButton },
             { Key: 'stats', Button: this.SidebarStatsButton },
+            { Key: 'lessons', Button: this.SidebarLessonsButton },
             { Key: 'tournament', Button: this.SidebarTournamentButton },
             { Key: 'daily', Button: this.SidebarDailyPuzzleButton },
             { Key: 'random', Button: this.SidebarRandomPuzzleButton },
@@ -2044,12 +2112,15 @@ class Controller {
 
     // Checks whether a live match is currently in progress and sidebar switching is locked.
     IsInActiveGame() {
-        // Returns true while playing an unfinished Bot, Multiplayer, or Sandbox game.
+        // Locks sidebar only during an unfinished standard Bot or Multiplayer match.
         return Boolean(
             this.GameStarted
             && !this.ReviewingGame
             && !this.InPuzzleMode
+            && !this.ToolsMode
+            && !this.LessonPhase
             && this.State
+            && !this.State.IsSandbox
             && !this.State.GameOver
         );
     }
@@ -2116,6 +2187,13 @@ class Controller {
         this.BotSelectorBox.classList.add('Hidden');
         if (this.StatsBox) {
             this.StatsBox.classList.add('Hidden');
+        }
+        this.LessonPhase = '';
+        this.ActiveLessonEntry = null;
+        this.LessonDrillChecking = false;
+        if (this.LessonsBox) {
+            this.LessonsBox.classList.add('Hidden');
+            this.LessonsBox.innerHTML = '';
         }
         if (this.SandboxBox) {
             this.SandboxBox.classList.add('Hidden');
@@ -2308,7 +2386,7 @@ class Controller {
         this.UpdateBotReactiveSpeech(NewState);
         this.RenderOpponentBanner(NewState);
         this.UpdateEmotiveMood(NewState);
-        if (!this.InPuzzleMode) {
+        if (!this.InPuzzleMode && !this.LessonPhase) {
             this.PersistActiveGame(NewState);
             this.UpdateSidebarLockState();
             if (NewState.GameOver) {
@@ -2324,6 +2402,9 @@ class Controller {
             this.RenderToolsPanel();
         }
         this.SyncActiveTournamentMatchState(NewState);
+        if (this.LessonPhase === 'drill') {
+            this.EvaluateLessonDrillProgress(NewState);
+        }
         if (this.InPuzzleMode) {
             this.RenderPuzzlePanel();
         }
@@ -2438,7 +2519,21 @@ class Controller {
             if (this.BotSpeechText) {
                 const Speech = document.createElement('div');
                 Speech.className = 'BotSpeechBubble';
-                Speech.textContent = `"${this.BotSpeechText}"`;
+                const SpeechSpan = document.createElement('span');
+                SpeechSpan.textContent = `"${this.BotSpeechText}"`;
+                const TtsBtn = document.createElement('button');
+                TtsBtn.type = 'button';
+                TtsBtn.className = 'BotTtsButton';
+                TtsBtn.title = 'Speak bot dialogue';
+                TtsBtn.setAttribute('aria-label', 'Speak bot dialogue');
+                const TtsIcon = document.createElement('i');
+                TtsIcon.setAttribute('data-lucide', 'volume-2');
+                TtsBtn.appendChild(TtsIcon);
+                TtsBtn.addEventListener('click', () => {
+                    this.Feedback.SpeakBotLine(this.BotSpeechText, State.BotElo);
+                });
+                Speech.appendChild(SpeechSpan);
+                Speech.appendChild(TtsBtn);
                 Panel.appendChild(Speech);
             }
         }
@@ -2745,6 +2840,13 @@ class Controller {
         if (this.StatsBox) {
             this.StatsBox.classList.add('Hidden');
         }
+        this.LessonPhase = '';
+        this.ActiveLessonEntry = null;
+        this.LessonDrillChecking = false;
+        if (this.LessonsBox) {
+            this.LessonsBox.classList.add('Hidden');
+            this.LessonsBox.innerHTML = '';
+        }
         if (this.SandboxBox) {
             this.SandboxBox.classList.add('Hidden');
         }
@@ -2818,6 +2920,13 @@ class Controller {
         this.BotSelectorBox.classList.add('Hidden');
         if (this.StatsBox) {
             this.StatsBox.classList.add('Hidden');
+        }
+        this.LessonPhase = '';
+        this.ActiveLessonEntry = null;
+        this.LessonDrillChecking = false;
+        if (this.LessonsBox) {
+            this.LessonsBox.classList.add('Hidden');
+            this.LessonsBox.innerHTML = '';
         }
         if (this.SandboxBox) {
             this.SandboxBox.classList.add('Hidden');
@@ -2920,6 +3029,13 @@ class Controller {
         this.BotSelectorBox.classList.add('Hidden');
         if (this.StatsBox) {
             this.StatsBox.classList.add('Hidden');
+        }
+        this.LessonPhase = '';
+        this.ActiveLessonEntry = null;
+        this.LessonDrillChecking = false;
+        if (this.LessonsBox) {
+            this.LessonsBox.classList.add('Hidden');
+            this.LessonsBox.innerHTML = '';
         }
         if (this.SandboxBox) {
             this.SandboxBox.classList.add('Hidden');
@@ -3585,6 +3701,9 @@ class Controller {
         this.ReviewScanDone = Zero;
         this.ReviewScanTotal = Zero;
         this.RetryMistakeState = null;
+        this.ReviewAiAnswer = '';
+        this.ReviewAiLoading = false;
+        this.StopReviewLineReplay();
         if (this.Board) {
             this.Board.SetReviewArrow(null, null);
         }
@@ -3662,8 +3781,13 @@ class Controller {
             return;
         }
         this.UpdateEvalBarForFrame(this.ViewedFrameIndex);
-        this.RenderGameReviewPanel();
+        this.StopReviewLineReplay();
+        this.ReviewAiAnswer = '';
         const MoveReview = this.ActiveReviewReport.MoveReviews[this.ViewedFrameIndex] || null;
+        if (MoveReview && !MoveReview.AiCoachText) {
+            this.RequestAiReviewExplanation(MoveReview);
+        }
+        this.RenderGameReviewPanel();
         if (MoveReview && MoveReview.BestMoveUci && MoveReview.BestMoveUci.length >= Four) {
             this.Board.SetReviewArrow(MoveReview.BestMoveUci.slice(Zero, Two), MoveReview.BestMoveUci.slice(Two, Four));
         } else {
@@ -3826,7 +3950,7 @@ class Controller {
             MetaLine.appendChild(AccBadge);
             const CoachBody = document.createElement('div');
             CoachBody.className = 'ReviewCoachText';
-            CoachBody.textContent = MoveReview.CoachText;
+            CoachBody.textContent = MoveReview.AiCoachText || MoveReview.CoachText;
             Bubble.appendChild(MoveRow);
             Bubble.appendChild(MetaLine);
             Bubble.appendChild(CoachBody);
@@ -3841,6 +3965,72 @@ class Controller {
                 RefLine.className = 'ReviewLineHint';
                 RefLine.textContent = `Threat / reply: ${MoveReview.RefutationLineText}`;
                 Bubble.appendChild(RefLine);
+            }
+
+            // Adds interactive Show Me Why, Play Best Line, and Speak coaching controls.
+            const ShowRow = document.createElement('div');
+            ShowRow.className = 'RetryMistakeRow';
+            if (MoveReview.RefutationPvMoves && MoveReview.RefutationPvMoves.length > Zero && MoveReview.AfterFen) {
+                const WhyBtn = document.createElement('button');
+                WhyBtn.type = 'button';
+                WhyBtn.className = 'SecondaryButton';
+                WhyBtn.textContent = 'Show Me Why';
+                WhyBtn.addEventListener('click', () => this.PlayReviewLineOnBoard(MoveReview.AfterFen, MoveReview.RefutationPvMoves));
+                ShowRow.appendChild(WhyBtn);
+            }
+            if (MoveReview.BestPvMoves && MoveReview.BestPvMoves.length > Zero && MoveReview.BeforeFen) {
+                const BestBtn = document.createElement('button');
+                BestBtn.type = 'button';
+                BestBtn.className = 'SecondaryButton';
+                BestBtn.textContent = 'Play Best Line';
+                BestBtn.addEventListener('click', () => this.PlayReviewLineOnBoard(MoveReview.BeforeFen, MoveReview.BestPvMoves));
+                ShowRow.appendChild(BestBtn);
+            }
+            const SpeakBtn = document.createElement('button');
+            SpeakBtn.type = 'button';
+            SpeakBtn.className = 'BotTtsButton';
+            SpeakBtn.title = 'Read coach note aloud';
+            const SpeakIcon = document.createElement('i');
+            SpeakIcon.setAttribute('data-lucide', 'volume-2');
+            SpeakBtn.appendChild(SpeakIcon);
+            SpeakBtn.addEventListener('click', () => {
+                this.Feedback.SpeakBotLine(MoveReview.AiCoachText || MoveReview.CoachText, DefaultBotElo);
+            });
+            ShowRow.appendChild(SpeakBtn);
+            Bubble.appendChild(ShowRow);
+
+            // Adds an interactive "Ask Coach Why?" follow-up question bar powered by DeepSeek.
+            const AskRow = document.createElement('div');
+            AskRow.className = 'ReviewAskRow';
+            const AskInput = document.createElement('input');
+            AskInput.type = 'text';
+            AskInput.className = 'TextInput';
+            AskInput.placeholder = 'Ask Coach why... (e.g. Why not take?)';
+            const AskBtn = document.createElement('button');
+            AskBtn.type = 'button';
+            AskBtn.className = 'SecondaryButton';
+            AskBtn.disabled = this.ReviewAiLoading;
+            AskBtn.textContent = this.ReviewAiLoading ? '...' : 'Ask';
+            const SubmitAsk = () => {
+                const Q = String(AskInput.value || '').trim();
+                if (Q) {
+                    this.SubmitReviewAskWhy(MoveReview, Q);
+                }
+            };
+            AskBtn.addEventListener('click', SubmitAsk);
+            AskInput.addEventListener('keydown', (Ev) => {
+                if (Ev.key === 'Enter') {
+                    SubmitAsk();
+                }
+            });
+            AskRow.appendChild(AskInput);
+            AskRow.appendChild(AskBtn);
+            Bubble.appendChild(AskRow);
+            if (this.ReviewAiAnswer) {
+                const AnsBox = document.createElement('div');
+                AnsBox.className = 'BotSpeechBubble';
+                AnsBox.textContent = this.ReviewAiAnswer;
+                Bubble.appendChild(AnsBox);
             }
             const CanRetry = MoveReview.MoverIsPlayer
                 && Boolean(MoveReview.BestMoveUci)
@@ -3972,6 +4162,7 @@ class Controller {
             const Outcome = this.StatsView.ClassifyRecordOutcome(NewState);
             const Trigger = Outcome === 'win' ? 'PlayerWin' : (Outcome === 'draw' ? 'Draw' : 'BotWin');
             this.BotSpeechText = PickBotDialogue(Elo, Trigger);
+            this.Feedback.SpeakBotLine(this.BotSpeechText, Elo);
             return;
         }
         const BotJustMoved = NewState.Turn === NewState.PlayerColor;
@@ -3980,8 +4171,10 @@ class Controller {
             : '';
         if (NewState.InCheck) {
             this.BotSpeechText = PickBotDialogue(Elo, BotJustMoved ? 'BotCheck' : 'PlayerCheck');
+            this.Feedback.SpeakBotLine(this.BotSpeechText, Elo);
         } else if (LastSan.includes('x')) {
             this.BotSpeechText = PickBotDialogue(Elo, BotJustMoved ? 'BotCapture' : 'PlayerCapture');
+            this.Feedback.SpeakBotLine(this.BotSpeechText, Elo);
         }
     }
 
@@ -4505,6 +4698,13 @@ class Controller {
         if (this.StatsBox) {
             this.StatsBox.classList.add('Hidden');
         }
+        this.LessonPhase = '';
+        this.ActiveLessonEntry = null;
+        this.LessonDrillChecking = false;
+        if (this.LessonsBox) {
+            this.LessonsBox.classList.add('Hidden');
+            this.LessonsBox.innerHTML = '';
+        }
         if (this.TournamentBox) {
             this.TournamentBox.classList.remove('Hidden');
         }
@@ -4959,6 +5159,1221 @@ class Controller {
             this.ShowPreGameSetup();
         });
         return LeaveBtn;
+    }
+
+    // Opens the Elo-based Lessons course roadmap with strict linear unlocking.
+    OpenLessonsRoadmap() {
+        // Clears active games/panels and renders all 4 Elo courses inside LessonsPanel.
+        this.CloseMobileSidebar();
+        this.ClearGameReviewState();
+        this.ShowPreGameSetup();
+        this.LessonPhase = 'roadmap';
+        this.ActiveLessonEntry = null;
+        if (this.BotSelectorBox) {
+            this.BotSelectorBox.classList.add('Hidden');
+        }
+        if (this.StatsBox) {
+            this.StatsBox.classList.add('Hidden');
+        }
+        if (this.TournamentBox && !this.Tournament.State) {
+            this.TournamentBox.classList.add('Hidden');
+        }
+        if (this.LessonsBox) {
+            this.LessonsBox.classList.remove('Hidden');
+        }
+        this.UpdateSidebarNavActive('lessons');
+        this.RenderLessonsPanel();
+    }
+
+    // Starts Phase 1 (Interactive Walkthrough) for an unlocked lesson by LessonId.
+    StartLessonWalkthrough(LessonId) {
+        // Verifies strict linear unlock status and loads Step 0 onto the board.
+        if (!this.Lessons.IsLessonUnlocked(LessonId)) {
+            return;
+        }
+        const Entry = this.Lessons.FindLessonEntry(LessonId);
+        if (!Entry) {
+            return;
+        }
+        this.ClearBotTimer();
+        this.ClearPublicGuestTimer();
+        this.ClearPremove();
+        this.ClearPuzzleTimer();
+        this.StopPuzzleRushClock();
+        this.StopClockTimer();
+        this.Lobby.LeaveQueue();
+        this.Network.Disconnect();
+        this.Physics.Reset();
+        this.HidePromotionPicker();
+        this.HideDrawOfferPrompt();
+        this.ClearGameReviewState();
+        this.ActiveLessonEntry = Entry;
+        this.LessonPhase = 'movie';
+        this.LessonStepIndex = Zero;
+        this.LessonStepFeedback = '';
+        this.LessonStepPassed = false;
+        this.LessonAiAnswer = '';
+        this.LessonAiLoading = false;
+        this.LessonGenerating = false;
+        this.LessonGenStatus = '';
+        this.LessonHintsUsed = Zero;
+        this.LessonHintStage = Zero;
+        this.LessonAdvanceTimerId = null;
+        this.LastLessonReward = null;
+        this.StopLessonBoardMovie();
+        this.LessonDrillChecking = false;
+        this.InPuzzleMode = false;
+        this.ToolsMode = '';
+        this.GameStarted = true;
+        this.ReviewingGame = null;
+        this.Busy = false;
+        if (this.BoardColumnBox) {
+            this.BoardColumnBox.classList.remove('Hidden');
+        }
+        if (this.WorkspaceLayout) {
+            this.WorkspaceLayout.classList.remove('PreGameLayout');
+        }
+        this.BotSelectorBox.classList.add('Hidden');
+        if (this.StatsBox) {
+            this.StatsBox.classList.add('Hidden');
+        }
+        if (this.ToolsBox) {
+            this.ToolsBox.classList.add('Hidden');
+        }
+        if (this.SandboxBox) {
+            this.SandboxBox.classList.add('Hidden');
+        }
+        if (this.OpponentBannerBox) {
+            this.OpponentBannerBox.classList.add('Hidden');
+        }
+        this.GameControlsBox.classList.add('Hidden');
+        this.MoveListBox.classList.add('Hidden');
+        this.PostGameControlsBox.classList.add('Hidden');
+        this.StatusBox.classList.remove('Hidden');
+        if (this.LessonsBox) {
+            this.LessonsBox.classList.remove('Hidden');
+        }
+        this.UpdateSidebarNavActive('lessons');
+        this.StartLessonBoardMovie();
+    }
+
+    // Loads the current interactive walkthrough step onto the board with highlights and arrows.
+    LoadCurrentWalkthroughStep() {
+        // Exits if no active lesson is loaded, or advances to Mastery Drill when steps finish.
+        if (!this.ActiveLessonEntry) {
+            return;
+        }
+        const Steps = this.ActiveLessonEntry.Lesson.Steps || [];
+        if (this.LessonStepIndex >= Steps.length) {
+            this.StartLessonMasteryDrill();
+            return;
+        }
+        const Step = Steps[this.LessonStepIndex];
+        this.LessonHintStage = Zero;
+        this.ClearLessonAdvanceTimer();
+        const SideToMove = this.ReviewEngine.IsWhiteTurnFromFen(Step.Fen) ? 'w' : 'b';
+        this.Game.Start(this.ActiveLessonEntry.Course.CoachElo, '', One, SideToMove, false, false);
+        this.Game.LoadFen(Step.Fen);
+        this.Board.SetFlipped(SideToMove === 'b');
+        this.Board.SetHintSquare(Step.HighlightSquare || null);
+        this.Board.ClearArrows();
+        if (Step.ArrowFrom && Step.ArrowTo) {
+            this.Board.SetReviewArrow(Step.ArrowFrom, Step.ArrowTo);
+        } else {
+            this.Board.SetReviewArrow(null, null);
+        }
+        this.Status.SetRoomCode('');
+        this.Status.SetOpeningName('');
+        this.Status.SetMessage(`${this.ActiveLessonEntry.Course.CoachName}: Step ${this.LessonStepIndex + One} of ${Steps.length}`);
+        this.ApplyState(this.Game.GetState());
+        this.GameControlsBox.classList.add('Hidden');
+        this.MoveListBox.classList.add('Hidden');
+        this.PostGameControlsBox.classList.add('Hidden');
+        this.RenderLessonsPanel();
+    }
+
+    // Validates a player's move during a Lesson interactive walkthrough step.
+    HandleLessonWalkthroughMove(MoveUci) {
+        // Checks MoveUci against ExpectedMoves and advances on success or shakes on miss.
+        if (!this.ActiveLessonEntry || this.LessonPhase !== 'walkthrough') {
+            return;
+        }
+        const Steps = this.ActiveLessonEntry.Lesson.Steps || [];
+        const Step = Steps[this.LessonStepIndex];
+        if (!Step) {
+            return;
+        }
+        const Expected = Step.ExpectedMoves || [];
+        if (Expected.includes(MoveUci)) {
+            this.Game.PlayerMove(MoveUci);
+            this.Board.SetHintSquare(null);
+            this.Board.SetReviewArrow(null, null);
+            this.Feedback.PlayMove();
+            this.LessonStepPassed = true;
+            this.LessonStepFeedback = Step.CoachNote || 'Great move! Moving to the next slide...';
+            this.Feedback.SpeakBotLine(this.LessonStepFeedback, this.ActiveLessonEntry.Course.CoachElo);
+            this.ApplyState(this.Game.GetState());
+            this.GameControlsBox.classList.add('Hidden');
+            this.MoveListBox.classList.add('Hidden');
+            this.PostGameControlsBox.classList.add('Hidden');
+            this.Busy = true;
+            this.RenderLessonsPanel();
+            this.ClearLessonAdvanceTimer();
+            this.LessonAdvanceTimerId = setTimeout(() => {
+                if (this.LessonPhase !== 'walkthrough' || !this.LessonStepPassed) {
+                    return;
+                }
+                this.AdvanceWalkthroughStep();
+            }, AutoStepAdvanceMs);
+            return;
+        }
+        this.Board.TriggerBoardShake();
+        this.Feedback.PlayIllegal();
+        const TriedSan = this.ReviewEngine.UciToSan(Step.Fen, MoveUci);
+        this.LessonStepFeedback = `Not quite — ${TriedSan} misses the key idea. Re-read the tip or click Hint!`;
+        this.RenderLessonsPanel();
+        this.AiCoach.ExplainLessonMoment({
+            CoachName: this.ActiveLessonEntry.Course.CoachName,
+            CoachTrait: GetBotPersonality(this.ActiveLessonEntry.Course.CoachElo).Trait,
+            LessonTitle: this.ActiveLessonEntry.Lesson.Title,
+            Topic: this.ActiveLessonEntry.Lesson.Category,
+            Fen: Step.Fen,
+            PlayedSan: TriedSan,
+            ExpectedSan: Expected.map((U) => this.ReviewEngine.UciToSan(Step.Fen, U)).join(' / '),
+            ContextNote: Step.Prompt
+        }).then((AiTip) => {
+            if (AiTip && this.LessonPhase === 'walkthrough') {
+                this.LessonStepFeedback = AiTip;
+                this.RenderLessonsPanel();
+            }
+        });
+    }
+
+    // Launches Phase 2 (Objective-Based Stockfish Mastery Drill) for the active lesson.
+    StartLessonMasteryDrill() {
+        // Configures a live match from Drill.Fen against the Elo-matched course bot coach.
+        if (!this.ActiveLessonEntry) {
+            return;
+        }
+        const Drill = this.ActiveLessonEntry.Lesson.Drill;
+        this.LessonPhase = 'drill';
+        this.LessonStepFeedback = '';
+        this.LessonHintStage = Zero;
+        this.LessonDrillChecking = false;
+        this.Board.SetHintSquare(null);
+        this.Board.SetReviewArrow(null, null);
+        this.BotSpeechText = PickBotDialogue(Drill.BotElo, 'GameStart');
+        this.LastSpeechMoveKey = '';
+        this.ConfigureMatchClock(Zero, Zero);
+        this.Game.Start(Drill.BotElo, '', One, Drill.PlayerColor, false, false, 'standard', Drill.Fen);
+        this.Board.SetFlipped(Drill.PlayerColor === 'b');
+        this.GameStarted = true;
+        this.Busy = false;
+        this.Status.SetMessage(`Mastery Drill: ${this.ActiveLessonEntry.Lesson.Title}`);
+        this.ApplyState(this.Game.GetState());
+        this.GameControlsBox.classList.add('Hidden');
+        this.MoveListBox.classList.add('Hidden');
+        this.PostGameControlsBox.classList.add('Hidden');
+        this.RenderLessonsPanel();
+
+        // Schedules the bot's opening move if the drill FEN starts on the bot's turn.
+        if (!this.State.GameOver && this.State.Turn !== Drill.PlayerColor) {
+            this.ScheduleBotTurn();
+        }
+    }
+
+    // Evaluates whether the player has met the Mastery Drill pass objective.
+    EvaluateLessonDrillProgress(NewState) {
+        // Checks checkmate victory first, then Stockfish advantage after TargetMoves.
+        if (!this.ActiveLessonEntry || this.LessonPhase !== 'drill' || !NewState) {
+            return;
+        }
+        const Drill = this.ActiveLessonEntry.Lesson.Drill;
+        if (NewState.GameOver) {
+            const Outcome = this.StatsView.ClassifyRecordOutcome(NewState);
+            if (Outcome === 'win') {
+                this.CompleteActiveLesson();
+            } else {
+                this.LessonStepFeedback = 'Drill not passed yet — click Retry Drill to try again!';
+                this.RenderLessonsPanel();
+            }
+            return;
+        }
+        if (Drill.ObjectiveType === 'advantage' && !this.LessonDrillChecking) {
+            this.LessonHintStage = Zero;
+            const PlayerMoves = Math.floor((NewState.History.length + One) / Two);
+            const JustFinishedPlayerTurn = NewState.Turn !== Drill.PlayerColor;
+            if (JustFinishedPlayerTurn && PlayerMoves >= Drill.TargetMoves) {
+                this.LessonDrillChecking = true;
+                this.Bot.AnalyzePositionAsync(NewState.Fen, (Analysis) => {
+                    this.LessonDrillChecking = false;
+                    if (this.LessonPhase !== 'drill' || !Analysis) {
+                        return;
+                    }
+                    const SideToMoveIsWhite = this.ReviewEngine.IsWhiteTurnFromFen(NewState.Fen);
+                    const WhiteCp = (Analysis.ScoreCp || Zero) * (SideToMoveIsWhite ? One : -One);
+                    const PlayerCp = Drill.PlayerColor === 'w' ? WhiteCp : -WhiteCp;
+                    if (PlayerCp >= Drill.TargetCp) {
+                        this.CompleteActiveLesson();
+                    } else {
+                        this.LessonStepFeedback = 'Keep pushing — stabilize your position or click Retry Drill!';
+                        this.RenderLessonsPanel();
+                    }
+                });
+            }
+        }
+        this.RenderLessonsPanel();
+    }
+
+    // Marks the active lesson complete, unlocks the next lesson, and celebrates with sparks.
+    CompleteActiveLesson() {
+        // Saves completion to ValexChessLessons_v1 and displays Next Lesson controls.
+        if (!this.ActiveLessonEntry) {
+            return;
+        }
+        this.ClearBotTimer();
+        this.LessonPhase = 'complete';
+        this.Busy = false;
+        this.Board.SetReviewArrow(null, null);
+        this.LastLessonReward = this.Lessons.MarkLessonCompleted(this.ActiveLessonEntry.Lesson.Id, this.LessonHintsUsed);
+        this.Board.SetMood('MoodVictory');
+        this.Board.SpawnVictorySparks();
+        this.Feedback.PlayVictory();
+        this.Status.SetMessage(`Lesson Complete: ${this.ActiveLessonEntry.Lesson.Title}!`);
+        this.Status.Render(this.State);
+        this.RenderLessonsPanel();
+    }
+
+    // Gives an Idea Hint first (Stockfish + AI Coach without spoiling the move), then exact arrow on 2nd click.
+    ShowLessonHint() {
+        // Uses Stockfish to find the winning idea, asking DeepSeek to give a conceptual hint first.
+        if (!this.ActiveLessonEntry) {
+            return;
+        }
+        this.LessonHintsUsed += One;
+        this.LessonHintStage += One;
+        const Entry = this.ActiveLessonEntry;
+        const IsExactReveal = this.LessonHintStage >= Two;
+
+        // Handles Walkthrough Idea Hint (stage 1) vs exact arrow reveal (stage 2).
+        if (this.LessonPhase === 'walkthrough') {
+            const Step = Entry.Lesson.Steps[this.LessonStepIndex];
+            const Best = Step && Step.ExpectedMoves ? Step.ExpectedMoves[Zero] : '';
+            if (!Best || Best.length < Four) {
+                return;
+            }
+            if (IsExactReveal) {
+                this.Board.SetHintSquare(Best.slice(Zero, Two));
+                this.Board.SetReviewArrow(Best.slice(Zero, Two), Best.slice(Two, Four));
+                this.LessonStepFeedback = `Exact move: ${Best.slice(Zero, Two).toUpperCase()} → ${Best.slice(Two, Four).toUpperCase()}.`;
+                this.RenderLessonsPanel();
+                return;
+            }
+            const BestSan = this.ReviewEngine.UciToSan(Step.Fen, Best);
+            this.LessonStepFeedback = `${Entry.Course.CoachName} is thinking of a hint...`;
+            this.RenderLessonsPanel();
+            this.AiCoach.RequestIdeaHint({
+                CoachName: Entry.Course.CoachName,
+                CoachTrait: GetBotPersonality(Entry.Course.CoachElo).Trait,
+                Fen: Step.Fen,
+                BestMoveSan: BestSan,
+                BestLine: BestSan,
+                ContextNote: Step.Prompt,
+                PlayerHistoryDigest: this.BuildPlayerHistoryDigest()
+            }).then((IdeaText) => {
+                if (this.LessonPhase !== 'walkthrough') {
+                    return;
+                }
+                const FinalHint = IdeaText || `Focus on the piece on ${Best.slice(Zero, Two).toUpperCase()} — what forcing threat does it unlock? (Click Hint again for exact move)`;
+                this.LessonStepFeedback = FinalHint;
+                this.Feedback.SpeakBotLine(FinalHint, Entry.Course.CoachElo);
+                this.RenderLessonsPanel();
+            });
+            return;
+        }
+
+        // Handles Mastery Drill Idea Hint using live Stockfish analysis + DeepSeek conceptual hint.
+        if (this.LessonPhase === 'drill' && this.State && this.State.Fen) {
+            const CurrentFen = this.State.Fen;
+            this.LessonStepFeedback = `${Entry.Course.CoachName} is analyzing your position...`;
+            this.RenderLessonsPanel();
+            this.Bot.AnalyzePositionAsync(CurrentFen, (Analysis) => {
+                if (this.LessonPhase !== 'drill' || !Analysis || !Analysis.BestMove || Analysis.BestMove.length < Four) {
+                    return;
+                }
+                const Best = Analysis.BestMove;
+                const San = this.ReviewEngine.UciToSan(CurrentFen, Best);
+                if (IsExactReveal) {
+                    this.Board.SetReviewArrow(Best.slice(Zero, Two), Best.slice(Two, Four));
+                    this.LessonStepFeedback = `Exact move: try ${San}!`;
+                    this.RenderLessonsPanel();
+                    return;
+                }
+                const PvLine = this.ReviewEngine.PvToSanLine(CurrentFen, Analysis.PvMoves, Three) || San;
+                this.AiCoach.RequestIdeaHint({
+                    CoachName: Entry.Course.CoachName,
+                    CoachTrait: GetBotPersonality(Entry.Course.CoachElo).Trait,
+                    Fen: CurrentFen,
+                    BestMoveSan: San,
+                    BestLine: PvLine,
+                    ContextNote: Entry.Lesson.Drill.GoalText,
+                    PlayerHistoryDigest: this.BuildPlayerHistoryDigest()
+                }).then((IdeaText) => {
+                    if (this.LessonPhase !== 'drill') {
+                        return;
+                    }
+                    const FinalHint = IdeaText || `Look for a forcing move with your piece on ${Best.slice(Zero, Two).toUpperCase()} (click Hint again for exact arrow).`;
+                    this.LessonStepFeedback = FinalHint;
+                    this.Feedback.SpeakBotLine(FinalHint, Entry.Course.CoachElo);
+                    this.RenderLessonsPanel();
+                });
+            });
+        }
+    }
+
+    // Renders the Lessons Roadmap, Walkthrough Coach card, Mastery Drill card, or Completion card.
+    RenderLessonsPanel() {
+        // Exits if LessonsPanel is not mounted or Lessons are inactive.
+        if (!this.LessonsBox || !this.LessonPhase) {
+            return;
+        }
+        this.LessonsBox.classList.remove('Hidden');
+        this.LessonsBox.innerHTML = '';
+        const Panel = document.createElement('div');
+        Panel.className = 'Panel';
+        const Stack = document.createElement('div');
+        Stack.className = 'TournamentStack';
+
+        // Renders the Academy Hero (Rank, XP, Streak, Quests, Weaknesses, Mastery Bars) + Skill Tree.
+        if (this.LessonPhase === 'roadmap') {
+            const Title = document.createElement('h3');
+            const Icon = document.createElement('i');
+            Icon.setAttribute('data-lucide', 'graduation-cap');
+            const Label = document.createElement('span');
+            Label.textContent = 'Valex Chess Academy';
+            Title.appendChild(Icon);
+            Title.appendChild(Label);
+            Panel.appendChild(Title);
+
+            // Displays Rank, XP bar, and Learning Streak.
+            const RankInfo = this.Lessons.GetRankInfo();
+            const Hero = document.createElement('div');
+            Hero.className = 'AcademyHeroCard';
+            const RankRow = document.createElement('div');
+            RankRow.className = 'AcademyRankRow';
+            const RankStrong = document.createElement('strong');
+            RankStrong.textContent = `${RankInfo.RankName} · ${RankInfo.Xp} XP`;
+            const StreakBadge = document.createElement('span');
+            StreakBadge.className = 'Badge BadgeYourTurn';
+            StreakBadge.textContent = `Streak: ${this.Lessons.Profile.StreakDays || Zero}d`;
+            RankRow.appendChild(RankStrong);
+            RankRow.appendChild(StreakBadge);
+            const XpTrack = document.createElement('div');
+            XpTrack.className = 'ReviewProgressTrack';
+            const XpFill = document.createElement('div');
+            XpFill.className = 'ReviewProgressFill';
+            XpFill.style.width = `${RankInfo.Percent}%`;
+            XpTrack.appendChild(XpFill);
+            const NextRankMeta = document.createElement('div');
+            NextRankMeta.className = 'LessonCourseMeta';
+            NextRankMeta.textContent = `Next Rank: ${RankInfo.NextRankName} (${RankInfo.NextRankXp} XP)`;
+            Hero.appendChild(RankRow);
+            Hero.appendChild(XpTrack);
+            Hero.appendChild(NextRankMeta);
+
+            // Displays Daily Quests checklist.
+            const Quests = this.Lessons.Profile.Quests || {};
+            const QuestItems = [
+                { Label: 'Watch a Board Movie (+35 XP)', Done: Boolean(Quests.WatchMovie) },
+                { Label: 'Complete a Lesson (+75 XP)', Done: Boolean(Quests.CompleteLesson) },
+                { Label: '0-Hint Mastery Drill (+100 XP)', Done: Boolean(Quests.NoHintDrill) }
+            ];
+            for (let QIdx = Zero; QIdx < QuestItems.length; QIdx += One) {
+                const QItem = QuestItems[QIdx];
+                const QRow = document.createElement('div');
+                QRow.className = QItem.Done ? 'AcademyQuestRow AcademyQuestDone' : 'AcademyQuestRow';
+                const QText = document.createElement('span');
+                QText.textContent = QItem.Label;
+                const QMark = document.createElement('span');
+                QMark.textContent = QItem.Done ? 'Done' : 'Active';
+                QRow.appendChild(QText);
+                QRow.appendChild(QMark);
+                Hero.appendChild(QRow);
+            }
+            Stack.appendChild(Hero);
+
+            // Displays Tailored Recommendations from saved games, Elo, and Deep Insights.
+            const SavedGames = this.Store.LoadGames();
+            const Insights = this.StatsView.LoadInsights();
+            const ComputedStats = this.StatsView.ComputeStats(SavedGames, null);
+            const Recs = this.Lessons.BuildWeaknessRecommendations(SavedGames, Insights, ComputedStats.MergedElo);
+            const TailoredBox = document.createElement('div');
+            TailoredBox.className = 'LessonCoachCard';
+            const TailoredTitle = document.createElement('strong');
+            TailoredTitle.textContent = 'Tailored For Your Games & Elo';
+            TailoredBox.appendChild(TailoredTitle);
+            for (let RIdx = Zero; RIdx < Recs.length; RIdx += One) {
+                const Line = document.createElement('div');
+                Line.className = 'LessonCourseMeta';
+                Line.textContent = Recs[RIdx];
+                TailoredBox.appendChild(Line);
+            }
+            Stack.appendChild(TailoredBox);
+
+            // Displays the AI Lesson Creator card so DeepSeek can author new Stockfish-verified lessons.
+            const GenBox = document.createElement('div');
+            GenBox.className = 'LessonCourseCard';
+            const GenTitle = document.createElement('strong');
+            GenTitle.textContent = 'AI Lesson Creator (DeepSeek + Stockfish)';
+            const GenMeta = document.createElement('div');
+            GenMeta.className = 'LessonCourseMeta';
+            GenMeta.textContent = 'Ask the AI to create a brand-new lesson on any topic — or leave blank to target your past 10 games.';
+            const GenRow = document.createElement('div');
+            GenRow.className = 'ReviewAskRow';
+            const GenInput = document.createElement('input');
+            GenInput.type = 'text';
+            GenInput.className = 'TextInput';
+            GenInput.placeholder = 'Topic (e.g. Knight Forks, Traps, Escapes)...';
+            const GenBtn = document.createElement('button');
+            GenBtn.type = 'button';
+            GenBtn.className = 'PrimaryButton';
+            GenBtn.disabled = this.LessonGenerating;
+            GenBtn.textContent = this.LessonGenerating ? 'Creating...' : 'Add AI Lesson';
+            GenBtn.addEventListener('click', () => this.GenerateAndAddAiLesson(GenInput.value));
+            GenInput.addEventListener('keydown', (Ev) => {
+                if (Ev.key === 'Enter' && !this.LessonGenerating) {
+                    this.GenerateAndAddAiLesson(GenInput.value);
+                }
+            });
+            GenRow.appendChild(GenInput);
+            GenRow.appendChild(GenBtn);
+            GenBox.appendChild(GenTitle);
+            GenBox.appendChild(GenMeta);
+            GenBox.appendChild(GenRow);
+            if (this.LessonGenStatus) {
+                const GenNote = document.createElement('div');
+                GenNote.className = 'RetryMistakeStatus';
+                GenNote.textContent = this.LessonGenStatus;
+                GenBox.appendChild(GenNote);
+            }
+            Stack.appendChild(GenBox);
+
+            // Displays Topic Mastery Bars across all lesson categories.
+            const MasteryBox = document.createElement('div');
+            MasteryBox.className = 'LessonCourseCard';
+            const MasteryTitle = document.createElement('strong');
+            MasteryTitle.textContent = 'Topic Mastery';
+            MasteryBox.appendChild(MasteryTitle);
+            const MasteryGrid = document.createElement('div');
+            MasteryGrid.className = 'TopicMasteryGrid';
+            const MasteryBars = this.Lessons.GetTopicMasteryBars();
+            for (let MIdx = Zero; MIdx < MasteryBars.length; MIdx += One) {
+                const BarItem = MasteryBars[MIdx];
+                const ItemEl = document.createElement('div');
+                ItemEl.className = 'TopicMasteryItem';
+                const Top = document.createElement('div');
+                Top.className = 'LessonCourseHeader';
+                const TName = document.createElement('span');
+                TName.textContent = BarItem.Topic;
+                const TPct = document.createElement('span');
+                TPct.className = 'StatsOpeningMeta';
+                TPct.textContent = `${BarItem.Percent}% (${BarItem.Completed}/${BarItem.Total})`;
+                Top.appendChild(TName);
+                Top.appendChild(TPct);
+                const BTrack = document.createElement('div');
+                BTrack.className = 'ReviewProgressTrack';
+                const BFill = document.createElement('div');
+                BFill.className = 'ReviewProgressFill';
+                BFill.style.width = `${BarItem.Percent}%`;
+                BTrack.appendChild(BFill);
+                ItemEl.appendChild(Top);
+                ItemEl.appendChild(BTrack);
+                MasteryGrid.appendChild(ItemEl);
+            }
+            MasteryBox.appendChild(MasteryGrid);
+            Stack.appendChild(MasteryBox);
+
+            const AllCourses = this.Lessons.GetAllCourses();
+            for (let CIdx = Zero; CIdx < AllCourses.length; CIdx += One) {
+                const Course = AllCourses[CIdx];
+                const Prog = this.Lessons.GetCourseProgress(CIdx);
+                const CourseCard = document.createElement('div');
+                CourseCard.className = 'LessonCourseCard';
+                const Head = document.createElement('div');
+                Head.className = 'LessonCourseHeader';
+                const CTitle = document.createElement('strong');
+                CTitle.textContent = `${Course.BandLabel}: ${Course.Title}`;
+                const CBadge = document.createElement('span');
+                CBadge.className = 'Badge';
+                CBadge.textContent = `${Prog.Completed}/${Prog.Total}`;
+                Head.appendChild(CTitle);
+                Head.appendChild(CBadge);
+                const Meta = document.createElement('div');
+                Meta.className = 'LessonCourseMeta';
+                Meta.textContent = `${Course.CoachName} · ${Prog.Percent}% complete`;
+                const Track = document.createElement('div');
+                Track.className = 'ReviewProgressTrack';
+                const Fill = document.createElement('div');
+                Fill.className = 'ReviewProgressFill';
+                Fill.style.width = `${Prog.Percent}%`;
+                Track.appendChild(Fill);
+                CourseCard.appendChild(Head);
+                CourseCard.appendChild(Meta);
+                CourseCard.appendChild(Track);
+                const TreeBranch = document.createElement('div');
+                TreeBranch.className = 'SkillTreeBranch';
+                for (let LIdx = Zero; LIdx < Course.Lessons.length; LIdx += One) {
+                    const Lesson = Course.Lessons[LIdx];
+                    const Unlocked = this.Lessons.IsLessonUnlocked(Lesson.Id);
+                    const Completed = this.Lessons.IsLessonCompleted(Lesson.Id);
+                    const Stars = this.Lessons.GetLessonStars(Lesson.Id);
+                    const RowBtn = document.createElement('button');
+                    RowBtn.type = 'button';
+                    RowBtn.disabled = !Unlocked;
+                    RowBtn.className = 'LessonRow' + (Completed ? ' LessonRowCompleted' : '') + (!Unlocked ? ' LessonRowLocked' : '');
+                    const Left = document.createElement('div');
+                    Left.className = 'LessonRowLeft';
+                    const LName = document.createElement('span');
+                    LName.textContent = Lesson.Title;
+                    const LCat = document.createElement('span');
+                    LCat.className = 'LessonCategoryTag';
+                    LCat.textContent = Stars > Zero ? `${Lesson.Category} · ${'★'.repeat(Stars)}` : Lesson.Category;
+                    Left.appendChild(LName);
+                    Left.appendChild(LCat);
+                    const StatusIcon = document.createElement('i');
+                    StatusIcon.setAttribute('data-lucide', Completed ? 'check-circle-2' : (Unlocked ? 'play-circle' : 'lock'));
+                    RowBtn.appendChild(Left);
+                    RowBtn.appendChild(StatusIcon);
+                    RowBtn.addEventListener('click', () => this.StartLessonWalkthrough(Lesson.Id));
+                    TreeBranch.appendChild(RowBtn);
+                }
+                CourseCard.appendChild(TreeBranch);
+                Stack.appendChild(CourseCard);
+            }
+            Panel.appendChild(Stack);
+            this.LessonsBox.appendChild(Panel);
+            this.RefreshIcons();
+            return;
+        }
+
+        // Renders the active Lesson header (Walkthrough, Mastery Drill, or Complete).
+        const Entry = this.ActiveLessonEntry;
+        const Title = document.createElement('h3');
+        const Icon = document.createElement('i');
+        Icon.setAttribute('data-lucide', 'graduation-cap');
+        const Label = document.createElement('span');
+        Label.textContent = Entry.Lesson.Title;
+        Title.appendChild(Icon);
+        Title.appendChild(Label);
+        Panel.appendChild(Title);
+
+        const CoachCard = document.createElement('div');
+        CoachCard.className = 'LessonCoachCard';
+        const PhaseRow = document.createElement('div');
+        PhaseRow.className = 'LessonCourseHeader';
+        const CoachSpan = document.createElement('strong');
+        CoachSpan.textContent = `${Entry.Course.CoachName} (${Entry.Course.BandLabel})`;
+        const PhaseBadge = document.createElement('span');
+        PhaseBadge.className = 'Badge BadgeYourTurn';
+        PhaseBadge.textContent = this.LessonPhase === 'movie'
+            ? `Coach Briefing ${this.MovieBeatIndex + One}/${(Entry.Lesson.Movie || []).length}`
+            : (this.LessonPhase === 'walkthrough'
+                ? `Practice ${this.LessonStepIndex + One}/${Entry.Lesson.Steps.length}`
+                : (this.LessonPhase === 'drill' ? 'Mastery Drill' : 'Completed!'));
+        PhaseRow.appendChild(CoachSpan);
+        PhaseRow.appendChild(PhaseBadge);
+        CoachCard.appendChild(PhaseRow);
+
+        const BodyText = document.createElement('div');
+        BodyText.className = 'ReviewCoachText';
+        if (this.LessonPhase === 'movie') {
+            const Beats = Entry.Lesson.Movie || [];
+            const Beat = Beats[this.MovieBeatIndex] || null;
+            if (Beat && Beat.Title) {
+                const BeatTitle = document.createElement('strong');
+                BeatTitle.textContent = Beat.Title;
+                CoachCard.appendChild(BeatTitle);
+            }
+            BodyText.textContent = Beat ? Beat.Narration : Entry.Lesson.Summary;
+        } else if (this.LessonPhase === 'walkthrough') {
+            const Step = Entry.Lesson.Steps[this.LessonStepIndex];
+            BodyText.textContent = Step ? Step.Prompt : Entry.Lesson.Summary;
+        } else if (this.LessonPhase === 'drill') {
+            BodyText.textContent = `Mastery Goal: ${Entry.Lesson.Drill.GoalText}`;
+        } else {
+            const Reward = this.LastLessonReward || { XpEarned: XpPerLessonBase, Stars: MaxStarsPerLesson };
+            BodyText.textContent = `Lesson Mastered! ${'★'.repeat(Reward.Stars)} (+${Reward.XpEarned} XP) — next lesson unlocked!`;
+        }
+        CoachCard.appendChild(BodyText);
+        if (this.LessonStepFeedback) {
+            const Feed = document.createElement('div');
+            Feed.className = 'RetryMistakeStatus';
+            Feed.textContent = this.LessonStepFeedback;
+            CoachCard.appendChild(Feed);
+        }
+
+        // Adds an interactive "Ask Coach" Q&A box inside every active lesson phase.
+        if (this.LessonPhase !== 'complete') {
+            const AskRow = document.createElement('div');
+            AskRow.className = 'ReviewAskRow';
+            const AskInput = document.createElement('input');
+            AskInput.type = 'text';
+            AskInput.className = 'TextInput';
+            AskInput.placeholder = `Ask ${Entry.Course.CoachName} anything about this...`;
+            const AskBtn = document.createElement('button');
+            AskBtn.type = 'button';
+            AskBtn.className = 'SecondaryButton';
+            AskBtn.disabled = this.LessonAiLoading;
+            AskBtn.textContent = this.LessonAiLoading ? '...' : 'Ask';
+            const SubmitQ = () => {
+                const Q = String(AskInput.value || '').trim();
+                if (Q) {
+                    this.SubmitLessonAskCoach(Q);
+                }
+            };
+            AskBtn.addEventListener('click', SubmitQ);
+            AskInput.addEventListener('keydown', (Ev) => {
+                if (Ev.key === 'Enter') {
+                    SubmitQ();
+                }
+            });
+            AskRow.appendChild(AskInput);
+            AskRow.appendChild(AskBtn);
+            CoachCard.appendChild(AskRow);
+            if (this.LessonAiAnswer) {
+                const AnsBox = document.createElement('div');
+                AnsBox.className = 'BotSpeechBubble';
+                AnsBox.textContent = this.LessonAiAnswer;
+                CoachCard.appendChild(AnsBox);
+            }
+        }
+        Stack.appendChild(CoachCard);
+
+        // Renders user-paced Continue, Board Movie, Hint, Retry, Next Lesson, and Back controls.
+        const ActionRow = document.createElement('div');
+        ActionRow.className = 'Controls';
+        if (this.LessonPhase === 'movie') {
+            const Beats = Entry.Lesson.Movie || [];
+            const IsLastBeat = this.MovieBeatIndex + One >= Beats.length;
+            const NextBeatBtn = document.createElement('button');
+            NextBeatBtn.type = 'button';
+            NextBeatBtn.className = 'PrimaryButton';
+            NextBeatBtn.textContent = IsLastBeat ? 'Start Practice →' : 'Next Slide →';
+            NextBeatBtn.addEventListener('click', () => {
+                if (IsLastBeat) {
+                    this.StopLessonBoardMovie();
+                    this.LessonPhase = 'walkthrough';
+                    this.LessonStepFeedback = '';
+                    this.LessonAiAnswer = '';
+                    this.LoadCurrentWalkthroughStep();
+                } else {
+                    this.MovieBeatIndex += One;
+                    this.RenderCurrentMovieBeat();
+                }
+            });
+            ActionRow.appendChild(NextBeatBtn);
+            const SkipBtn = document.createElement('button');
+            SkipBtn.type = 'button';
+            SkipBtn.className = 'SecondaryButton';
+            SkipBtn.textContent = 'Skip to Practice';
+            SkipBtn.addEventListener('click', () => {
+                this.StopLessonBoardMovie();
+                this.LessonPhase = 'walkthrough';
+                this.LessonStepFeedback = '';
+                this.LessonAiAnswer = '';
+                this.LoadCurrentWalkthroughStep();
+            });
+            ActionRow.appendChild(SkipBtn);
+        }
+        if (this.LessonPhase === 'walkthrough' && this.LessonStepPassed) {
+            const ContinueBtn = document.createElement('button');
+            ContinueBtn.type = 'button';
+            ContinueBtn.className = 'PrimaryButton';
+            ContinueBtn.textContent = 'Continue →';
+            ContinueBtn.addEventListener('click', () => this.AdvanceWalkthroughStep());
+            ActionRow.appendChild(ContinueBtn);
+        } else if (this.LessonPhase === 'walkthrough') {
+            const MovieBtn = document.createElement('button');
+            MovieBtn.type = 'button';
+            MovieBtn.className = 'SecondaryButton';
+            MovieBtn.textContent = 'Replay Briefing';
+            MovieBtn.addEventListener('click', () => this.StartLessonBoardMovie());
+            ActionRow.appendChild(MovieBtn);
+        }
+        if (this.LessonPhase === 'walkthrough' || this.LessonPhase === 'drill') {
+            const HintBtn = document.createElement('button');
+            HintBtn.type = 'button';
+            HintBtn.className = 'SecondaryButton';
+            HintBtn.textContent = 'Hint';
+            HintBtn.addEventListener('click', () => this.ShowLessonHint());
+            ActionRow.appendChild(HintBtn);
+        }
+        if (this.LessonPhase === 'drill') {
+            const RetryBtn = document.createElement('button');
+            RetryBtn.type = 'button';
+            RetryBtn.className = 'SecondaryButton';
+            RetryBtn.textContent = 'Retry Drill';
+            RetryBtn.addEventListener('click', () => this.StartLessonMasteryDrill());
+            ActionRow.appendChild(RetryBtn);
+        }
+        if (this.LessonPhase === 'complete') {
+            const NextEntry = this.Lessons.GetNextLessonEntry(Entry.Lesson.Id);
+            if (NextEntry) {
+                const NextBtn = document.createElement('button');
+                NextBtn.type = 'button';
+                NextBtn.className = 'PrimaryButton';
+                NextBtn.textContent = `Next: ${NextEntry.Lesson.Title}`;
+                NextBtn.addEventListener('click', () => this.StartLessonWalkthrough(NextEntry.Lesson.Id));
+                ActionRow.appendChild(NextBtn);
+            }
+        }
+        const BackBtn = document.createElement('button');
+        BackBtn.type = 'button';
+        BackBtn.className = 'SecondaryButton';
+        BackBtn.textContent = 'All Courses';
+        BackBtn.addEventListener('click', () => this.OpenLessonsRoadmap());
+        ActionRow.appendChild(BackBtn);
+        Stack.appendChild(ActionRow);
+        Panel.appendChild(Stack);
+        this.LessonsBox.appendChild(Panel);
+        this.RefreshIcons();
+    }
+
+    // Requests a DeepSeek v4.1 Flash AI Coach explanation for a Game Review move.
+    RequestAiReviewExplanation(MoveReview) {
+        // Sends Stockfish facts to /api/Coach and updates the Coach card when the reply arrives.
+        if (!MoveReview || !this.ActiveReviewReport || !this.AiCoach) {
+            return;
+        }
+        const TargetFrame = MoveReview.FrameIndex;
+        const SourceState = this.ReviewingGame || this.State;
+        const BotElo = SourceState ? (SourceState.BotElo || DefaultBotElo) : DefaultBotElo;
+        this.AiCoach.ExplainReviewMove({
+            CoachName: this.ActiveReviewReport.CoachName,
+            CoachTrait: GetBotPersonality(BotElo).Trait,
+            Fen: MoveReview.AfterFen || MoveReview.BeforeFen,
+            ActorLabel: MoveReview.HeaderLabel,
+            PlayedSan: MoveReview.PlayedSan,
+            Classification: MoveReview.Classification ? MoveReview.Classification.Label : '',
+            EvalBefore: MoveReview.EvalBeforeLabel,
+            EvalAfter: MoveReview.EvalLabel,
+            BestMoveSan: MoveReview.BestMoveSan,
+            BestLine: MoveReview.BestLineText,
+            RefutationLine: MoveReview.RefutationLineText,
+            LocalSummary: MoveReview.CoachText,
+            PlayerHistoryDigest: this.BuildPlayerHistoryDigest()
+        }).then((ReplyText) => {
+            if (!ReplyText || !this.ActiveReviewReport) {
+                return;
+            }
+            MoveReview.AiCoachText = ReplyText;
+            if (this.ViewedFrameIndex === TargetFrame) {
+                this.RenderGameReviewPanel();
+            }
+        });
+    }
+
+    // Sends a user's "Ask Coach Why?" question to DeepSeek v4.1 Flash grounded in Stockfish.
+    SubmitReviewAskWhy(MoveReview, QuestionText) {
+        // Shows loading state, queries /api/Coach, and speaks or displays the response.
+        if (!MoveReview || !this.ActiveReviewReport || this.ReviewAiLoading) {
+            return;
+        }
+        this.ReviewAiLoading = true;
+        this.ReviewAiAnswer = 'Coach is thinking...';
+        this.RenderGameReviewPanel();
+        const SourceState = this.ReviewingGame || this.State;
+        const BotElo = SourceState ? (SourceState.BotElo || DefaultBotElo) : DefaultBotElo;
+        this.AiCoach.AskCoachWhy({
+            CoachName: this.ActiveReviewReport.CoachName,
+            CoachTrait: GetBotPersonality(BotElo).Trait,
+            Fen: MoveReview.AfterFen || MoveReview.BeforeFen,
+            PlayedSan: MoveReview.PlayedSan,
+            Classification: MoveReview.Classification ? MoveReview.Classification.Label : '',
+            EvalBefore: MoveReview.EvalBeforeLabel,
+            EvalAfter: MoveReview.EvalLabel,
+            BestMoveSan: MoveReview.BestMoveSan,
+            BestLine: MoveReview.BestLineText,
+            RefutationLine: MoveReview.RefutationLineText,
+            Question: QuestionText,
+            PlayerHistoryDigest: this.BuildPlayerHistoryDigest()
+        }).then((ReplyText) => {
+            this.ReviewAiLoading = false;
+            this.ReviewAiAnswer = ReplyText || 'AI Coach requires OPENROUTER_API_KEY configured in Vercel Environment Variables.';
+            this.RenderGameReviewPanel();
+        });
+    }
+
+    // Animates a Stockfish refutation or best-move PV line step-by-step on the board.
+    PlayReviewLineOnBoard(StartFen, PvMoves) {
+        // Steps through PvMoves on a scratch board every ReplayStepDelayMs with arrows.
+        this.StopReviewLineReplay();
+        if (!StartFen || !Array.isArray(PvMoves) || PvMoves.length === Zero) {
+            return;
+        }
+        const Scratch = new ChessGame();
+        Scratch.Initialize();
+        Scratch.Start(DefaultBotElo, '', One, 'w', false, true);
+        if (!Scratch.LoadFen(StartFen)) {
+            return;
+        }
+        this.Board.ApplyHistoricalFrame({
+            Fen: StartFen,
+            LastMove: null,
+            CheckedKingSquare: null,
+            CheckmatedKingSquare: null
+        });
+        let Cursor = Zero;
+        const StepLine = () => {
+            if (Cursor >= PvMoves.length) {
+                this.ReviewReplayTimerId = null;
+                return;
+            }
+            const Uci = PvMoves[Cursor];
+            Cursor += One;
+            if (!Uci || Uci.length < Four || !Scratch.PlayerMove(Uci)) {
+                this.ReviewReplayTimerId = null;
+                return;
+            }
+            const StateSnap = Scratch.GetState();
+            this.Board.SetReviewArrow(Uci.slice(Zero, Two), Uci.slice(Two, Four));
+            this.Board.ApplyHistoricalFrame({
+                Fen: StateSnap.Fen,
+                LastMove: Uci,
+                CheckedKingSquare: StateSnap.CheckedKingSquare,
+                CheckmatedKingSquare: StateSnap.CheckmatedKingSquare
+            });
+            this.Feedback.PlayMove();
+            this.ReviewReplayTimerId = setTimeout(StepLine, ReplayStepDelayMs);
+        };
+        this.ReviewReplayTimerId = setTimeout(StepLine, PuzzleReplyDelayMs);
+    }
+
+    // Stops any active Game Review PV line animation.
+    StopReviewLineReplay() {
+        // Clears ReviewReplayTimerId if currently scheduled.
+        if (this.ReviewReplayTimerId !== null) {
+            clearTimeout(this.ReviewReplayTimerId);
+            this.ReviewReplayTimerId = null;
+        }
+    }
+
+    // Plays the adaptive interactive Coach Briefing & animated Board Movie with auto-advance.
+    StartLessonBoardMovie() {
+        // Adapts Beat 1 using the player's past 10 games via DeepSeek and auto-advances slides.
+        if (!this.ActiveLessonEntry || !this.ActiveLessonEntry.Lesson.Movie) {
+            this.LessonPhase = 'walkthrough';
+            this.LoadCurrentWalkthroughStep();
+            return;
+        }
+        this.StopLessonBoardMovie();
+        const Beats = this.ActiveLessonEntry.Lesson.Movie;
+        if (Beats.length === Zero) {
+            this.LessonPhase = 'walkthrough';
+            this.LoadCurrentWalkthroughStep();
+            return;
+        }
+        this.LessonPhase = 'movie';
+        this.MovieBeatIndex = Zero;
+        const XpGain = this.Lessons.RecordMovieWatched();
+        this.LessonStepFeedback = XpGain > Zero ? `Daily Quest complete! +${XpGain} XP` : '';
+        const Entry = this.ActiveLessonEntry;
+        const HistoryDigest = this.BuildPlayerHistoryDigest();
+        if (HistoryDigest) {
+            this.AiCoach.AdaptLessonToPlayer({
+                CoachName: Entry.Course.CoachName,
+                CoachTrait: GetBotPersonality(Entry.Course.CoachElo).Trait,
+                LessonTitle: Entry.Lesson.Title,
+                Topic: Entry.Lesson.Category,
+                Fen: Beats[Zero].Fen,
+                ContextNote: Beats[Zero].Narration,
+                PlayerHistoryDigest: HistoryDigest
+            }).then((AdaptedIntro) => {
+                if (AdaptedIntro && Entry.Lesson.Movie && Entry.Lesson.Movie[Zero]) {
+                    Entry.Lesson.Movie[Zero].Narration = AdaptedIntro;
+                    if (this.LessonPhase === 'movie' && this.MovieBeatIndex === Zero) {
+                        this.RenderLessonsPanel();
+                    }
+                }
+            });
+        }
+        this.RenderCurrentMovieBeat();
+    }
+
+    // Renders the current Coach Briefing beat, animates its move, speaks narration, and auto-advances.
+    RenderCurrentMovieBeat() {
+        // Displays the beat's position, arrows, TTS narration, demo move, and auto-next slide timer.
+        this.StopLessonBoardMovie();
+        if (!this.ActiveLessonEntry || this.LessonPhase !== 'movie') {
+            return;
+        }
+        const Beats = this.ActiveLessonEntry.Lesson.Movie || [];
+        const Beat = Beats[this.MovieBeatIndex];
+        if (!Beat) {
+            this.LessonPhase = 'walkthrough';
+            this.LessonStepFeedback = '';
+            this.LoadCurrentWalkthroughStep();
+            return;
+        }
+        const Scratch = new ChessGame();
+        Scratch.Initialize();
+        Scratch.Start(DefaultBotElo, '', One, 'w', false, true);
+        Scratch.LoadFen(Beat.Fen);
+        const SideWhite = this.ReviewEngine.IsWhiteTurnFromFen(Beat.Fen);
+        this.Board.SetFlipped(!SideWhite);
+        this.Board.SetHintSquare(Beat.HighlightSquare || null);
+        this.Board.SetReviewArrow(Beat.ArrowFrom || null, Beat.ArrowTo || null);
+        this.Board.ApplyHistoricalFrame({
+            Fen: Beat.Fen,
+            LastMove: null,
+            CheckedKingSquare: null,
+            CheckmatedKingSquare: null
+        });
+        this.Status.SetMessage(`${this.ActiveLessonEntry.Course.CoachName}: ${Beat.Title || 'Lesson Briefing'}`);
+        this.Status.Render({ Turn: SideWhite ? 'w' : 'b', GameOver: false, Result: '' });
+        this.Feedback.SpeakBotLine(Beat.Narration, this.ActiveLessonEntry.Course.CoachElo);
+        this.RenderLessonsPanel();
+        const ScheduleNextSlide = () => {
+            this.MovieTimerId = setTimeout(() => {
+                if (this.LessonPhase !== 'movie') {
+                    return;
+                }
+                if (this.MovieBeatIndex + One >= Beats.length) {
+                    this.StopLessonBoardMovie();
+                    this.LessonPhase = 'walkthrough';
+                    this.LessonStepFeedback = '';
+                    this.LessonAiAnswer = '';
+                    this.LoadCurrentWalkthroughStep();
+                } else {
+                    this.MovieBeatIndex += One;
+                    this.RenderCurrentMovieBeat();
+                }
+            }, AutoSlideReadMs);
+        };
+        if (Beat.MoveUci && Beat.MoveUci.length >= Four) {
+            this.MovieTimerId = setTimeout(() => {
+                if (this.LessonPhase !== 'movie') {
+                    return;
+                }
+                if (Scratch.PlayerMove(Beat.MoveUci)) {
+                    const NextSnap = Scratch.GetState();
+                    this.Board.ApplyHistoricalFrame({
+                        Fen: NextSnap.Fen,
+                        LastMove: Beat.MoveUci,
+                        CheckedKingSquare: NextSnap.CheckedKingSquare,
+                        CheckmatedKingSquare: NextSnap.CheckmatedKingSquare
+                    });
+                    this.Feedback.PlayMove();
+                }
+                ScheduleNextSlide();
+            }, ReplayStepDelayMs);
+        } else {
+            ScheduleNextSlide();
+        }
+    }
+
+    // Advances to the next walkthrough step cleanly and cancels any pending auto-advance timer.
+    AdvanceWalkthroughStep() {
+        // Resets step flags and loads the next walkthrough step or Mastery Drill.
+        this.ClearLessonAdvanceTimer();
+        this.Busy = false;
+        this.LessonStepPassed = false;
+        this.LessonStepIndex += One;
+        this.LessonStepFeedback = '';
+        this.LessonAiAnswer = '';
+        this.LoadCurrentWalkthroughStep();
+    }
+
+    // Cancels any pending walkthrough auto-advance timeout.
+    ClearLessonAdvanceTimer() {
+        // Clears LessonAdvanceTimerId when active.
+        if (this.LessonAdvanceTimerId !== null) {
+            clearTimeout(this.LessonAdvanceTimerId);
+            this.LessonAdvanceTimerId = null;
+        }
+    }
+
+    // Summarizes the player's last 10 saved games and Deep Insights for AI Coach personalization.
+    BuildPlayerHistoryDigest() {
+        // Compiles recent openings, outcomes, move counts, phase accuracy, and blundered pieces.
+        const Recent = this.Store.LoadGames().slice(Zero, PastGamesDigestLimit);
+        const Insights = this.StatsView.LoadInsights();
+        const Lines = [];
+        for (let Index = Zero; Index < Recent.length; Index += One) {
+            const G = Recent[Index];
+            const Side = G.PlayerColor === 'b' ? 'Black' : 'White';
+            const Outcome = this.StatsView.ClassifyRecordOutcome(G) || 'ongoing';
+            const Opening = G.OpeningName || 'Unclassified';
+            const Preview = (G.SanHistory || []).slice(Zero, PastGamesSanPreview).join(' ');
+            Lines.push(`${Index + One}. ${Side} vs ${G.OpponentLabel || 'Opponent'} (${Outcome}, ${Opening}): ${Preview}`);
+        }
+        const PieceEntries = Object.entries(Insights.BlunderedPieces || {}).sort((A, B) => B[One] - A[One]);
+        if (PieceEntries.length > Zero) {
+            Lines.push(`Most blundered piece: ${PieceEntries[Zero][Zero]} (${PieceEntries[Zero][One]} times).`);
+        }
+        if (Insights.OpeningCount > Zero) {
+            Lines.push(`Opening accuracy avg: ${Math.round(Insights.OpeningSum / Insights.OpeningCount)}%.`);
+        }
+        if (Insights.MiddlegameCount > Zero) {
+            Lines.push(`Middlegame accuracy avg: ${Math.round(Insights.MiddlegameSum / Insights.MiddlegameCount)}%.`);
+        }
+        if (Insights.EndgameCount > Zero) {
+            Lines.push(`Endgame accuracy avg: ${Math.round(Insights.EndgameSum / Insights.EndgameCount)}%.`);
+        }
+        return Lines.join('\n');
+    }
+
+    // Answers a student's free-text "Ask Coach" question during a lesson using DeepSeek v4.1 Flash.
+    SubmitLessonAskCoach(QuestionText) {
+        // Queries /api/Coach with the current lesson FEN and past-10-games digest.
+        if (!this.ActiveLessonEntry || this.LessonAiLoading) {
+            return;
+        }
+        this.LessonAiLoading = true;
+        this.LessonAiAnswer = `${this.ActiveLessonEntry.Course.CoachName} is thinking...`;
+        this.RenderLessonsPanel();
+        const Entry = this.ActiveLessonEntry;
+        const Step = Entry.Lesson.Steps[this.LessonStepIndex] || Entry.Lesson.Steps[Zero];
+        const CurrentFen = (this.State && this.State.Fen) ? this.State.Fen : (Step ? Step.Fen : '');
+        const ExpectedSan = (Step && Step.ExpectedMoves)
+            ? Step.ExpectedMoves.map((U) => this.ReviewEngine.UciToSan(Step.Fen, U)).join(' / ')
+            : '';
+        this.AiCoach.ExplainLessonMoment({
+            CoachName: Entry.Course.CoachName,
+            CoachTrait: GetBotPersonality(Entry.Course.CoachElo).Trait,
+            LessonTitle: Entry.Lesson.Title,
+            Topic: Entry.Lesson.Category,
+            Fen: CurrentFen,
+            ExpectedSan: ExpectedSan,
+            ContextNote: Step ? Step.Prompt : Entry.Lesson.Summary,
+            Question: QuestionText,
+            PlayerHistoryDigest: this.BuildPlayerHistoryDigest()
+        }).then((ReplyText) => {
+            this.LessonAiLoading = false;
+            this.LessonAiAnswer = ReplyText || 'Add OPENROUTER_API_KEY in Vercel Environment Variables to enable live AI Coach Q&A!';
+            if (ReplyText) {
+                this.Feedback.SpeakBotLine(ReplyText, Entry.Course.CoachElo);
+            }
+            this.RenderLessonsPanel();
+        });
+    }
+
+    // Stops any running Lesson Board Movie timer and cancels active TTS narration.
+    StopLessonBoardMovie() {
+        // Clears MovieTimerId and stops speechSynthesis cleanly.
+        if (this.MovieTimerId !== null) {
+            clearTimeout(this.MovieTimerId);
+            this.MovieTimerId = null;
+        }
+        if (this.Feedback && typeof this.Feedback.StopSpeech === 'function') {
+            this.Feedback.StopSpeech();
+        }
+    }
+
+    // Generates a brand-new Stockfish-verified AI lesson via DeepSeek and adds it to the Academy.
+    GenerateAndAddAiLesson(TopicInput) {
+        // Picks a position from the player's last 10 games or a thematic seed, then verifies with Stockfish.
+        if (this.LessonGenerating) {
+            return;
+        }
+        const CleanTopic = String(TopicInput || '').trim();
+        this.LessonGenerating = true;
+        this.LessonGenStatus = 'Scanning position with Stockfish and authoring lesson with DeepSeek...';
+        this.RenderLessonsPanel();
+
+        // Selects a real midgame position from the player's recent games when no specific topic is requested.
+        let TargetFen = '';
+        let DefaultCategory = 'Tactics';
+        if (!CleanTopic) {
+            const RecentGames = this.Store.LoadGames().slice(Zero, PastGamesDigestLimit);
+            for (let Index = Zero; Index < RecentGames.length; Index += One) {
+                const Frames = RecentGames[Index] && RecentGames[Index].Frames ? RecentGames[Index].Frames : [];
+                if (Frames.length >= Five) {
+                    const MidIdx = Math.floor(Frames.length / Two);
+                    TargetFen = Frames[MidIdx].Fen;
+                    break;
+                }
+            }
+        }
+        if (!TargetFen) {
+            const Seed = this.Lessons.PickSeedFenForTopic(CleanTopic);
+            TargetFen = Seed.Fen;
+            DefaultCategory = Seed.Category;
+        }
+
+        // Runs Stockfish first to guarantee 100% legal best move and PV, then asks DeepSeek to write the lesson.
+        this.Bot.AnalyzePositionAsync(TargetFen, (Analysis) => {
+            if (!Analysis || !Analysis.BestMove || Analysis.BestMove.length < Four) {
+                this.LessonGenerating = false;
+                this.LessonGenStatus = 'Could not analyze position — please try again.';
+                this.RenderLessonsPanel();
+                return;
+            }
+            const BestUci = Analysis.BestMove;
+            const BestSan = this.ReviewEngine.UciToSan(TargetFen, BestUci);
+            const BestLine = this.ReviewEngine.PvToSanLine(TargetFen, Analysis.PvMoves, Three) || BestSan;
+            const PlayerIsWhite = this.ReviewEngine.IsWhiteTurnFromFen(TargetFen);
+            const HistoryDigest = this.BuildPlayerHistoryDigest();
+            this.AiCoach.GenerateCustomLesson({
+                CoachName: 'AI Grandmaster Coach',
+                CoachTrait: 'Tactical',
+                RequestedTopic: CleanTopic || 'Your Recent Games & Weaknesses',
+                Fen: TargetFen,
+                BestMoveSan: BestSan,
+                BestLine: BestLine,
+                PlayerHistoryDigest: HistoryDigest
+            }).then((AiJson) => {
+                this.LessonGenerating = false;
+                const LessonTitle = (AiJson && AiJson.Title) ? AiJson.Title : (CleanTopic ? `AI Lesson: ${CleanTopic}` : 'AI Lesson: From Your Games');
+                const Category = (AiJson && AiJson.Category) ? AiJson.Category : DefaultCategory;
+                const Summary = (AiJson && AiJson.Summary) ? AiJson.Summary : `Master the key tactical idea in this position (${BestLine}).`;
+                const StepPrompt = (AiJson && AiJson.StepPrompt) ? AiJson.StepPrompt : 'Study the tension on the board and find the strongest forcing idea!';
+                const CoachNote = (AiJson && AiJson.CoachNote) ? AiJson.CoachNote : `Great find! ${BestSan} seizes the initiative (${BestLine}).`;
+                const DrillGoal = (AiJson && AiJson.DrillGoal) ? AiJson.DrillGoal : 'Play 3 accurate moves against Stockfish to prove you mastered this position.';
+                const AiSlides = (AiJson && Array.isArray(AiJson.Slides) && AiJson.Slides.length >= Three) ? AiJson.Slides : null;
+                const MovieBeats = AiSlides
+                    ? [
+                        { Title: AiSlides[Zero].Title || '1. Why This Matters', Fen: TargetFen, MoveUci: '', ArrowFrom: BestUci.slice(Zero, Two), ArrowTo: BestUci.slice(Two, Four), HighlightSquare: BestUci.slice(Zero, Two), Narration: AiSlides[Zero].Narration || Summary },
+                        { Title: AiSlides[One].Title || '2. The Hidden Idea', Fen: TargetFen, MoveUci: BestUci, ArrowFrom: BestUci.slice(Zero, Two), ArrowTo: BestUci.slice(Two, Four), HighlightSquare: BestUci.slice(Zero, Two), Narration: AiSlides[One].Narration || CoachNote },
+                        { Title: AiSlides[Two].Title || '3. Your Game Plan', Fen: TargetFen, MoveUci: '', ArrowFrom: '', ArrowTo: '', HighlightSquare: BestUci.slice(Zero, Two), Narration: AiSlides[Two].Narration || StepPrompt }
+                    ]
+                    : null;
+                const NewLesson = {
+                    Id: `ai_${Date.now()}`,
+                    Title: LessonTitle,
+                    Category: Category,
+                    Summary: Summary,
+                    Movie: MovieBeats,
+                    Steps: [
+                        {
+                            Type: 'play',
+                            Fen: TargetFen,
+                            Prompt: StepPrompt,
+                            CoachNote: CoachNote,
+                            ExpectedMoves: [BestUci],
+                            HighlightSquare: BestUci.slice(Zero, Two)
+                        }
+                    ],
+                    Drill: {
+                        Fen: TargetFen,
+                        PlayerColor: PlayerIsWhite ? 'w' : 'b',
+                        BotElo: 1400,
+                        ObjectiveType: 'advantage',
+                        TargetMoves: LessonDrillDefaultMoves,
+                        TargetCp: LessonDrillHoldCp,
+                        GoalText: DrillGoal
+                    }
+                };
+                const SavedEntry = this.Lessons.AddAiGeneratedLesson(NewLesson);
+                if (!SavedEntry) {
+                    this.LessonGenStatus = 'Generated position failed legality check — try again.';
+                    this.RenderLessonsPanel();
+                    return;
+                }
+                this.LessonGenStatus = `Added "${SavedEntry.Lesson.Title}"! Launching now...`;
+                this.StartLessonWalkthrough(SavedEntry.Lesson.Id);
+            });
+        });
     }
 }
 

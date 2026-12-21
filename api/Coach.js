@@ -1,0 +1,155 @@
+// Defines OpenRouter endpoint, default DeepSeek model, and request safety limits.
+const OpenRouterEndpoint = 'https://openrouter.ai/api/v1/chat/completions';
+const DefaultCoachModel = 'deepseek/deepseek-v4.1-flash-1017';
+const MaxQuestionChars = 350;
+const MaxCoachTokens = 210;
+const MaxLessonGenTokens = 550;
+const CoachTemperature = 0.45;
+const HttpOk = 200;
+const HttpBadRequest = 400;
+const HttpMethodNotAllowed = 405;
+const HttpServiceUnavailable = 503;
+
+// Builds the strict chess-grounded system prompt so the coach never hallucinates illegal moves.
+function BuildSystemPrompt(CoachName, CoachTrait) {
+    // Instructs DeepSeek to speak as an engaging human chess coach grounded in Stockfish facts.
+    const Name = String(CoachName || 'Valex Coach').slice(0, 50);
+    const Trait = String(CoachTrait || 'Tactical').slice(0, 30);
+    return `You are ${Name}, a ${Trait} grandmaster chess coach inside Valex Chess. `
+        + 'Explain chess ideas vividly, clearly, and concisely in 2 to 3 punchy sentences. '
+        + 'Teach the underlying chess concept (king safety, forks, pins, hanging pieces, center control, prophylaxis, endgame technique) — never sound robotic or repeat raw numbers mechanically. '
+        + 'CRITICAL RULE: Only reference moves, lines, and evaluations explicitly provided in the Stockfish facts below. Never invent or guess unverified chess moves.';
+}
+
+// Builds the user prompt from validated Stockfish review or lesson context.
+function BuildUserPrompt(Body) {
+    // Formats structured Stockfish facts based on the requested coaching mode.
+    const Mode = String(Body.Mode || 'review_move');
+    const HistoryBlock = Body.PlayerHistoryDigest
+        ? `\nStudent's recent games & habits (last 10 games):\n${String(Body.PlayerHistoryDigest).slice(0, 950)}\n`
+        : '';
+    if (Mode === 'generate_lesson') {
+        const TopicReq = String(Body.RequestedTopic || 'Player Weaknesses').trim().slice(0, 95);
+        return `Create a deeply engaging, original chess lesson JSON for this student.\n`
+            + `Requested topic: "${TopicReq}"\n`
+            + `Verified Position FEN: ${Body.Fen || ''}\n`
+            + `Stockfish Verified Best Move (SAN): ${Body.BestMoveSan || ''}\n`
+            + `Stockfish Verified Best Line: ${Body.BestLine || ''}\n`
+            + `${HistoryBlock}`
+            + 'Return ONLY valid raw JSON (no markdown fences, no extra text) with this exact schema:\n'
+            + '{"Title":"short punchy title","Category":"Opening|Tactics|Traps|Escapes|Predict Opponent|Checkmate","Summary":"1 sentence overview","Slides":[{"Title":"1. Why This Matters","Narration":"2-3 vivid coaching sentences"},{"Title":"2. The Hidden Idea","Narration":"2-3 vivid coaching sentences explaining the tactical/positional motif"},{"Title":"3. Your Game Plan","Narration":"2 sentences preparing the student to play"}],"StepPrompt":"engaging prompt asking the student to find the idea without naming the exact move","CoachNote":"2 sentences praising why the move works","DrillGoal":"1 sentence mastery goal vs Stockfish"}';
+    }
+    if (Mode === 'adapt_lesson') {
+        return `Lesson: ${Body.LessonTitle || ''} (${Body.Topic || ''})\n`
+            + `Current lesson summary: ${Body.ContextNote || ''}\n`
+            + `Current board FEN: ${Body.Fen || ''}\n`
+            + `${HistoryBlock}`
+            + 'Rewrite this lesson intro in 2 to 3 vivid, personalized sentences tailored directly to how this student actually plays in their past 10 games (mention their openings, habits, or recurring weaknesses if visible). Make them excited to master this concept.';
+    }
+    if (Mode === 'idea_hint') {
+        return `Current position FEN: ${Body.Fen || ''}\n`
+            + `Secret Stockfish best move: ${Body.BestMoveSan || ''}\n`
+            + `Secret Stockfish line: ${Body.BestLine || ''}\n`
+            + `Lesson/goal context: ${Body.ContextNote || ''}\n`
+            + `${HistoryBlock}`
+            + 'CRITICAL RULE: NEVER name the exact move, piece destination square, or algebraic notation (do NOT say Nf3, Rxe8, e4, etc.). '
+            + 'Instead, give a sharp 1-to-2 sentence conceptual IDEA hint that nudges the student to discover the move themselves — for example: "That knight is the only defender stopping checkmate — can you remove or deflect it?" or "Look at the undefended piece on the queenside; can one move attack both it and the king?"';
+    }
+    if (Mode === 'ask_why') {
+        const Question = String(Body.Question || '').trim().slice(0, MaxQuestionChars);
+        return `Position FEN: ${Body.Fen || ''}\n`
+            + `Move played: ${Body.PlayedSan || ''} (${Body.Classification || ''})\n`
+            + `Eval shift: ${Body.EvalBefore || ''} -> ${Body.EvalAfter || ''}\n`
+            + `Stockfish best line: ${Body.BestLine || Body.BestMoveSan || 'N/A'}\n`
+            + `Stockfish threat/refutation: ${Body.RefutationLine || 'N/A'}\n`
+            + `${HistoryBlock}`
+            + `Student question: "${Question}"\n`
+            + 'Answer the student directly, clearly, and encouragingly using the Stockfish lines above.';
+    }
+    if (Mode === 'lesson_coach') {
+        const StudentQ = String(Body.Question || '').trim().slice(0, MaxQuestionChars);
+        if (StudentQ) {
+            return `Lesson: ${Body.LessonTitle || ''} (${Body.Topic || ''})\n`
+                + `Position FEN: ${Body.Fen || ''}\n`
+                + `Key move(s): ${Body.ExpectedSan || 'N/A'}\n`
+                + `Lesson context: ${Body.ContextNote || ''}\n`
+                + `${HistoryBlock}`
+                + `Student question: "${StudentQ}"\n`
+                + 'Answer the student like an engaging human chess coach in 2 to 3 crisp, encouraging sentences.';
+        }
+        return `Lesson: ${Body.LessonTitle || ''} (${Body.Topic || ''})\n`
+            + `Position FEN: ${Body.Fen || ''}\n`
+            + `Student move: ${Body.PlayedSan || ''}\n`
+            + `Expected move(s): ${Body.ExpectedSan || ''}\n`
+            + `Punishment/context: ${Body.ContextNote || ''}\n`
+            + `${HistoryBlock}`
+            + 'Give a vivid, memorable 2-sentence coaching tip explaining WHY this concept works or why the wrong move fails.';
+    }
+    return `Position FEN: ${Body.Fen || ''}\n`
+        + `Actor: ${Body.ActorLabel || 'Player'}\n`
+        + `Move played: ${Body.PlayedSan || ''} (${Body.Classification || ''})\n`
+        + `Eval shift: ${Body.EvalBefore || ''} -> ${Body.EvalAfter || ''}\n`
+        + `Stockfish best move & line: ${Body.BestLine || Body.BestMoveSan || 'N/A'}\n`
+        + `Opponent threat/refutation: ${Body.RefutationLine || 'N/A'}\n`
+        + `Local motif summary: ${Body.LocalSummary || ''}\n`
+        + `${HistoryBlock}`
+        + 'Give an insightful, human 2-to-3 sentence coaching breakdown of WHY this move succeeded or failed and what takeaway to remember.';
+}
+
+// Handles POST /api/Coach requests securely using Vercel's OPENROUTER_API_KEY environment variable.
+module.exports = async function Handler(Req, Res) {
+    // Rejects non-POST requests cleanly.
+    if (Req.method !== 'POST') {
+        Res.status(HttpMethodNotAllowed).json({ Ok: false, Text: 'Method not allowed.' });
+        return;
+    }
+
+    // Reads the OpenRouter secret strictly from server-side Vercel Environment Variables.
+    const ApiKey = process.env.OPENROUTER_API_KEY || '';
+    if (!ApiKey) {
+        Res.status(HttpServiceUnavailable).json({ Ok: false, Text: '' });
+        return;
+    }
+    const Body = (Req.body && typeof Req.body === 'object') ? Req.body : null;
+    if (!Body) {
+        Res.status(HttpBadRequest).json({ Ok: false, Text: 'Invalid request body.' });
+        return;
+    }
+
+    // Forwards the Stockfish-grounded prompt to OpenRouter DeepSeek v4.1 Flash 1017.
+    const ModelId = process.env.OPENROUTER_MODEL || DefaultCoachModel;
+    const TokenLimit = String(Body.Mode || '') === 'generate_lesson' ? MaxLessonGenTokens : MaxCoachTokens;
+    const Payload = {
+        model: ModelId,
+        temperature: CoachTemperature,
+        max_tokens: TokenLimit,
+        messages: [
+            { role: 'system', content: BuildSystemPrompt(Body.CoachName, Body.CoachTrait) },
+            { role: 'user', content: BuildUserPrompt(Body) }
+        ]
+    };
+    try {
+        const Upstream = await fetch(OpenRouterEndpoint, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${ApiKey}`,
+                'Content-Type': 'application/json',
+                'HTTP-Referer': 'https://valexchess.vercel.app',
+                'X-Title': 'Valex Chess Coach'
+            },
+            body: JSON.stringify(Payload)
+        });
+        if (!Upstream.ok) {
+            Res.status(HttpOk).json({ Ok: false, Text: '' });
+            return;
+        }
+        const Data = await Upstream.json();
+        const Choice = Data && Array.isArray(Data.choices) && Data.choices.length > 0 ? Data.choices[0] : null;
+        const ReplyText = Choice && Choice.message && typeof Choice.message.content === 'string'
+            ? Choice.message.content.trim()
+            : '';
+        Res.status(HttpOk).json({ Ok: Boolean(ReplyText), Text: ReplyText });
+    } catch (Error) {
+        Res.status(HttpOk).json({ Ok: false, Text: '' });
+    }
+};

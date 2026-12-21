@@ -295,11 +295,11 @@ class StatsDashboardView {
         Title.appendChild(TitleText);
         Panel.appendChild(Title);
 
-        // Builds the 6 hero metric cards (Valex Elo, FIDE Elo, Games, Streak, Puzzles, Rush).
+        // Builds the 6 hero metric cards (Valex Elo, Elo FIDE Formula, Games, Streak, Puzzles, Rush).
         const HeroGrid = document.createElement('div');
         HeroGrid.className = 'StatsHeroGrid';
         HeroGrid.appendChild(this.BuildMetricCard('Valex Elo', String(Data.MergedElo)));
-        HeroGrid.appendChild(this.BuildMetricCard('FIDE Elo', String(Data.FideElo)));
+        HeroGrid.appendChild(this.BuildMetricCard('Elo (FIDE Formula)', String(Data.FideElo), 'Unofficial'));
         HeroGrid.appendChild(this.BuildMetricCard('Games Played', String(Data.TotalGames)));
         HeroGrid.appendChild(this.BuildMetricCard('Play Streak', `${Data.StreakDays}d`));
         HeroGrid.appendChild(this.BuildMetricCard('Puzzles Solved', String(Data.PuzzleSolved)));
@@ -467,8 +467,8 @@ class StatsDashboardView {
     }
 
     // Builds an individual hero metric card for the Stats Dashboard.
-    BuildMetricCard(LabelText, ValueText) {
-        // Creates a compact bordered card with label and prominent value.
+    BuildMetricCard(LabelText, ValueText, NoteText) {
+        // Creates a compact bordered card with label, prominent value, and optional note.
         const Card = document.createElement('div');
         Card.className = 'ReviewAccuracyCard';
         const Label = document.createElement('span');
@@ -479,6 +479,12 @@ class StatsDashboardView {
         Value.textContent = ValueText;
         Card.appendChild(Label);
         Card.appendChild(Value);
+        if (NoteText) {
+            const Note = document.createElement('span');
+            Note.className = 'StatsSideSplit';
+            Note.textContent = NoteText;
+            Card.appendChild(Note);
+        }
         return Card;
     }
 }

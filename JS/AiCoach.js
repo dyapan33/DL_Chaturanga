@@ -1,0 +1,133 @@
+// Defines client endpoint and cache limit for the OpenRouter AI Coach proxy.
+const AiCoachApiPath = '/api/Coach';
+const AiCoachMaxCacheEntries = 95;
+
+// Communicates with the serverless /api/Coach endpoint with response caching and offline fallback.
+class AiCoachClient {
+    Initialize() {
+        // Initializes the in-memory response cache map.
+        this.Cache = {};
+        this.CacheKeys = [];
+    }
+
+    // Fetches a rich AI Coach explanation for a Game Review move, caching by position and move.
+    async ExplainReviewMove(Params) {
+        // Checks cache before calling /api/Coach.
+        const CacheKey = `rev|${Params.Fen}|${Params.PlayedSan}|${Params.CoachName}`;
+        if (this.Cache[CacheKey]) {
+            return this.Cache[CacheKey];
+        }
+        const Reply = await this.PostCoachRequest(Object.assign({ Mode: 'review_move' }, Params));
+        if (Reply) {
+            this.StoreCache(CacheKey, Reply);
+        }
+        return Reply;
+    }
+
+    // Answers a player's free-text "Ask Coach Why?" question grounded in Stockfish's analysis.
+    async AskCoachWhy(Params) {
+        // Sends the question and Stockfish lines directly to /api/Coach.
+        return await this.PostCoachRequest(Object.assign({ Mode: 'ask_why' }, Params));
+    }
+
+    // Fetches a deep AI Coach tip for a lesson step or wrong-move punishment.
+    async ExplainLessonMoment(Params) {
+        // Checks cache before calling /api/Coach for lesson feedback.
+        const CacheKey = `les|${Params.LessonTitle}|${Params.Fen}|${Params.PlayedSan}|${Params.Question || ''}`;
+        if (!Params.Question && this.Cache[CacheKey]) {
+            return this.Cache[CacheKey];
+        }
+        const Reply = await this.PostCoachRequest(Object.assign({ Mode: 'lesson_coach' }, Params));
+        if (Reply && !Params.Question) {
+            this.StoreCache(CacheKey, Reply);
+        }
+        return Reply;
+    }
+
+    // Dynamically adapts a lesson's coaching briefing to the player's past 10 games and habits.
+    async AdaptLessonToPlayer(Params) {
+        // Sends lesson context and the past-10-games digest to /api/Coach.
+        const CacheKey = `adp|${Params.LessonTitle}|${(Params.PlayerHistoryDigest || '').length}`;
+        if (this.Cache[CacheKey]) {
+            return this.Cache[CacheKey];
+        }
+        const Reply = await this.PostCoachRequest(Object.assign({ Mode: 'adapt_lesson' }, Params));
+        if (Reply) {
+            this.StoreCache(CacheKey, Reply);
+        }
+        return Reply;
+    }
+
+    // Requests a conceptual Stockfish-grounded Idea Hint without spoiling the exact move.
+    async RequestIdeaHint(Params) {
+        // Sends the position and secret Stockfish best line to /api/Coach in idea_hint mode.
+        const CacheKey = `hint|${Params.Fen}|${Params.BestMoveSan}`;
+        if (this.Cache[CacheKey]) {
+            return this.Cache[CacheKey];
+        }
+        const Reply = await this.PostCoachRequest(Object.assign({ Mode: 'idea_hint' }, Params));
+        if (Reply) {
+            this.StoreCache(CacheKey, Reply);
+        }
+        return Reply;
+    }
+
+    // Asks DeepSeek v4.1 Flash to author a complete structured lesson grounded in a verified FEN.
+    async GenerateCustomLesson(Params) {
+        // Calls /api/Coach in generate_lesson mode and safely parses the returned JSON payload.
+        const RawText = await this.PostCoachRequest(Object.assign({ Mode: 'generate_lesson' }, Params));
+        if (!RawText) {
+            return null;
+        }
+        try {
+            const StartIdx = RawText.indexOf('{');
+            const EndIdx = RawText.lastIndexOf('}');
+            if (StartIdx < Zero || EndIdx <= StartIdx) {
+                return null;
+            }
+            const Parsed = JSON.parse(RawText.slice(StartIdx, EndIdx + One));
+            return (Parsed && typeof Parsed.Title === 'string') ? Parsed : null;
+        } catch (Error) {
+            return null;
+        }
+    }
+
+    // Sends a POST request to /api/Coach and returns the reply string or empty string on fallback.
+    async PostCoachRequest(Body) {
+        // Exits gracefully in offline or non-HTTP environments.
+        if (typeof fetch !== 'function' || typeof window === 'undefined' || !window.location) {
+            return '';
+        }
+        const Proto = window.location.protocol;
+        if (Proto !== 'http:' && Proto !== 'https:') {
+            return '';
+        }
+        try {
+            const Response = await fetch(AiCoachApiPath, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(Body)
+            });
+            if (!Response.ok) {
+                return '';
+            }
+            const Data = await Response.json();
+            return (Data && Data.Ok && typeof Data.Text === 'string') ? Data.Text.trim() : '';
+        } catch (Error) {
+            return '';
+        }
+    }
+
+    // Stores a cached coach reply with bounded FIFO eviction.
+    StoreCache(Key, Value) {
+        // Saves the reply and evicts the oldest key if the cache exceeds AiCoachMaxCacheEntries.
+        if (!this.Cache[Key]) {
+            this.CacheKeys.push(Key);
+        }
+        this.Cache[Key] = Value;
+        if (this.CacheKeys.length > AiCoachMaxCacheEntries) {
+            const Oldest = this.CacheKeys.shift();
+            delete this.Cache[Oldest];
+        }
+    }
+}

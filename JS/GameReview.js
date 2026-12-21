@@ -653,6 +653,8 @@ class GameReviewEngine {
                 MoverIsWhite: MoverIsWhite,
                 MoverIsPlayer: Actor.MoverIsPlayer,
                 HeaderLabel: Actor.HeaderLabel,
+                BeforeFen: BeforeFrame.Fen,
+                AfterFen: AfterFrame.Fen,
                 PlayedSan: PlayedSan,
                 PlayedUci: PlayedUci,
                 Classification: Classification,
@@ -661,9 +663,12 @@ class GameReviewEngine {
                 EvalLabel: EvalAfterLabel,
                 BestMoveUci: (IsErrorClass && EvalBefore.BestMoveUci) ? EvalBefore.BestMoveUci : '',
                 BestMoveSan: EvalBefore.BestMoveSan || '',
+                BestPvMoves: (EvalBefore.PvMoves || []).slice(Zero, ReviewPvMaxPlies),
+                RefutationPvMoves: (EvalAfter.PvMoves || []).slice(Zero, ReviewPvMaxPlies),
                 BestLineText: BestLineText,
                 RefutationLineText: RefutationLineText,
-                CoachText: CoachText
+                CoachText: CoachText,
+                AiCoachText: ''
             };
         }
 

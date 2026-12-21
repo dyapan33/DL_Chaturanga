@@ -1331,6 +1331,33 @@
     font-size: var(--SmallFontSize);
     color: var(--PanelText);
     line-height: var(--CoachLineHeight);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--RowGap);
+}
+
+.BotTtsButton {
+    flex-shrink: var(--Zero);
+    background: var(--SurfaceElevated);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--BadgeRadius);
+    color: var(--MutedText);
+    padding: var(--CoordOffsetY) var(--RowGap);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.BotTtsButton:hover {
+    color: var(--AccentHover);
+    border-color: var(--AccentHover);
+}
+
+.BotTtsButton svg {
+    width: var(--IconSize);
+    height: var(--IconSize);
 }
 
 .StatsHeroGrid {
@@ -1606,6 +1633,173 @@
     color: var(--VictoryColor);
 }
 
+.LessonCourseCard {
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--ControlRadius);
+    padding: var(--ControlPadding);
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowGap);
+}
+
+.LessonCourseHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--RowGap);
+}
+
+.LessonCourseMeta {
+    font-size: var(--SmallFontSize);
+    color: var(--MutedText);
+}
+
+.LessonRow {
+    width: var(--FullPercent);
+    background: var(--SurfaceElevated);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--ControlRadius);
+    padding: var(--RowGap) var(--ControlPadding);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--RowGap);
+    color: var(--PanelText);
+    font-size: var(--ControlFontSize);
+    cursor: pointer;
+    text-align: left;
+    transition: border-color var(--FastTransition) ease, background-color var(--FastTransition) ease;
+}
+
+.LessonRow:hover:not(:disabled) {
+    border-color: var(--AccentHover);
+    background: var(--SecondaryAccent);
+}
+
+.LessonRowCompleted {
+    border-color: var(--ClassBestColor);
+}
+
+.LessonRowLocked {
+    opacity: var(--DisabledOpacity);
+    cursor: not-allowed;
+}
+
+.LessonRowLeft {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ActivePressY);
+}
+
+.LessonCategoryTag {
+    font-size: var(--CoordFontSize);
+    color: var(--AccentHover);
+    font-weight: var(--MediumWeight);
+}
+
+.LessonCoachCard {
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-left: var(--OutlineWidth) solid var(--Accent);
+    border-radius: var(--ControlRadius);
+    padding: var(--ControlPadding);
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowGap);
+}
+
+.AcademyHeroCard {
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--Accent);
+    border-radius: var(--ControlRadius);
+    padding: var(--ControlPadding);
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowGap);
+}
+
+.AcademyRankRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--RowGap);
+}
+
+.AcademyQuestRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--RowGap);
+    font-size: var(--SmallFontSize);
+    color: var(--PanelText);
+}
+
+.AcademyQuestDone {
+    color: var(--ClassBestColor);
+    text-decoration: line-through;
+}
+
+.TopicMasteryGrid {
+    display: flex;
+    flex-direction: column;
+    gap: var(--CoordOffsetX);
+}
+
+.TopicMasteryItem {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ActivePressY);
+    font-size: var(--SmallFontSize);
+}
+
+.LessonStarsText {
+    color: var(--VictoryColor);
+    font-size: var(--SmallFontSize);
+    letter-spacing: var(--ActivePressY);
+}
+
+.ReviewAskRow {
+    display: flex;
+    gap: var(--CoordOffsetX);
+    margin-top: var(--CoordOffsetX);
+}
+
+.SkillTreeBranch {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowGap);
+    padding-left: var(--PanelPadding);
+    border-left: var(--OutlineWidth) solid var(--PanelBorder);
+    margin-left: var(--RowGap);
+}
+
+.SkillTreeBranch .LessonRow {
+    position: relative;
+}
+
+.SkillTreeBranch .LessonRow::before {
+    content: '';
+    position: absolute;
+    left: calc(var(--PanelPadding) * var(--NegativeOne) - var(--CoordOffsetX) - var(--ActivePressY));
+    top: var(--HalfPercent);
+    transform: translateY(calc(var(--HalfPercent) * var(--NegativeOne)));
+    width: var(--RowGap);
+    height: var(--RowGap);
+    border-radius: var(--HalfPercent);
+    background: var(--Accent);
+    border: var(--ControlBorderWidth) solid var(--CanvasBg);
+}
+
+.SkillTreeBranch .LessonRowCompleted::before {
+    background: var(--ClassBestColor);
+}
+
+.SkillTreeBranch .LessonRowLocked::before {
+    background: var(--PanelBorder);
+}
+
 @media (max-width: 750px) {
     .AppShell {
         flex-direction: column;
@@ -1658,8 +1852,30 @@
     }
 
     .Layout {
-        padding: var(--MobileMenuTopPad) var(--PanelPadding) var(--PanelPadding);
+        padding: var(--MobileMenuTopPad) var(--ControlPadding) var(--PanelPadding);
         gap: var(--PanelPadding);
+    }
+
+    .BoardColumn {
+        max-width: var(--FullPercent);
+    }
+
+    .BoardWithEvalRow {
+        max-width: var(--FullPercent);
+        gap: var(--CoordOffsetX);
+    }
+
+    .BoardWithEvalRow .EvalBar {
+        width: var(--EvalBarMobileWidth);
+    }
+
+    .BoardWithEvalRow #BoardPanel .Panel {
+        padding: var(--ControlPadding);
+    }
+
+    .BoardWithEvalRow .Square {
+        width: min(65px, calc((100vw - var(--MobileEvalBoardOffset)) * var(--MobileSquareScale)));
+        height: min(65px, calc((100vw - var(--MobileEvalBoardOffset)) * var(--MobileSquareScale)));
     }
 
     .SideColumn {
