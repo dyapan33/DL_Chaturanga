@@ -535,6 +535,9 @@ class Controller {
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
         this.ClearGameReviewState();
+        if (this.WorkspaceLayout) {
+            this.WorkspaceLayout.classList.remove('AcademyWideLayout');
+        }
 
         // Resets the board state and hides the board until a game starts or is reviewed.
         this.Board.SetFlipped(false);
@@ -791,11 +794,15 @@ class Controller {
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
         this.ClearGameReviewState();
+        if (this.WorkspaceLayout) {
+            this.WorkspaceLayout.classList.remove('AcademyWideLayout');
+        }
         if (this.BoardColumnBox) {
             this.BoardColumnBox.classList.remove('Hidden');
         }
         if (this.WorkspaceLayout) {
             this.WorkspaceLayout.classList.remove('PreGameLayout');
+            this.WorkspaceLayout.classList.remove('AcademyWideLayout');
         }
         this.Board.SetFlipped(PlayerColor === 'b');
         this.BotSelectorBox.classList.add('Hidden');
@@ -907,6 +914,9 @@ class Controller {
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
         this.ClearGameReviewState();
+        if (this.WorkspaceLayout) {
+            this.WorkspaceLayout.classList.remove('AcademyWideLayout');
+        }
         this.Game.Timeout(FlaggedColor);
         if (this.State && this.State.IsMultiplayer) {
             this.Network.SendPayload({ Type: 'Timeout', Color: FlaggedColor });
@@ -1770,6 +1780,9 @@ class Controller {
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
         this.ClearGameReviewState();
+        if (this.WorkspaceLayout) {
+            this.WorkspaceLayout.classList.remove('AcademyWideLayout');
+        }
         const ResigningColor = this.State.PlayerColor;
         this.Game.Resign(ResigningColor);
         if (this.State.IsMultiplayer) {
@@ -1950,6 +1963,9 @@ class Controller {
             OpeningName: this.Openings.DetectOpening(State.SanHistory || []),
             PlayerColor: State.PlayerColor || 'w',
             BotElo: State.BotElo || DefaultBotElo,
+            Variant: State.Variant || 'standard',
+            OddsPieces: State.OddsPieces || '',
+            OddsTimes: State.OddsTimes || One,
             IsMultiplayer: Boolean(State.IsMultiplayer),
             IsSandbox: Boolean(State.IsSandbox),
             GameOver: Boolean(State.GameOver),
@@ -2171,6 +2187,9 @@ class Controller {
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
         this.ClearGameReviewState();
+        if (this.WorkspaceLayout) {
+            this.WorkspaceLayout.classList.remove('AcademyWideLayout');
+        }
         this.Busy = false;
         this.GameStarted = false;
         this.ReviewingGame = Record;
@@ -2183,6 +2202,7 @@ class Controller {
         }
         if (this.WorkspaceLayout) {
             this.WorkspaceLayout.classList.remove('PreGameLayout');
+            this.WorkspaceLayout.classList.remove('AcademyWideLayout');
         }
         this.BotSelectorBox.classList.add('Hidden');
         if (this.StatsBox) {
@@ -2810,6 +2830,9 @@ class Controller {
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
         this.ClearGameReviewState();
+        if (this.WorkspaceLayout) {
+            this.WorkspaceLayout.classList.remove('AcademyWideLayout');
+        }
         this.ToolsMode = '';
         this.InPuzzleBattleMode = false;
         if (this.ToolsBox) {
@@ -2835,6 +2858,7 @@ class Controller {
         }
         if (this.WorkspaceLayout) {
             this.WorkspaceLayout.classList.remove('PreGameLayout');
+            this.WorkspaceLayout.classList.remove('AcademyWideLayout');
         }
         this.BotSelectorBox.classList.add('Hidden');
         if (this.StatsBox) {
@@ -2889,6 +2913,9 @@ class Controller {
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
         this.ClearGameReviewState();
+        if (this.WorkspaceLayout) {
+            this.WorkspaceLayout.classList.remove('AcademyWideLayout');
+        }
         this.ToolsMode = '';
         this.InPuzzleBattleMode = false;
         if (this.ToolsBox) {
@@ -2916,6 +2943,7 @@ class Controller {
         }
         if (this.WorkspaceLayout) {
             this.WorkspaceLayout.classList.remove('PreGameLayout');
+            this.WorkspaceLayout.classList.remove('AcademyWideLayout');
         }
         this.BotSelectorBox.classList.add('Hidden');
         if (this.StatsBox) {
@@ -2997,6 +3025,9 @@ class Controller {
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
         this.ClearGameReviewState();
+        if (this.WorkspaceLayout) {
+            this.WorkspaceLayout.classList.remove('AcademyWideLayout');
+        }
         this.ToolsMode = '';
         if (this.ToolsBox) {
             this.ToolsBox.classList.add('Hidden');
@@ -3025,6 +3056,7 @@ class Controller {
         }
         if (this.WorkspaceLayout) {
             this.WorkspaceLayout.classList.remove('PreGameLayout');
+            this.WorkspaceLayout.classList.remove('AcademyWideLayout');
         }
         this.BotSelectorBox.classList.add('Hidden');
         if (this.StatsBox) {
@@ -3739,6 +3771,8 @@ class Controller {
         const CoachName = this.ResolveReviewCoachName(SourceState);
         this.ReviewScanning = true;
         this.ActiveReviewReport = null;
+        this.ReviewLessonNotice = '';
+        this.ReviewUpdatedLessonId = '';
         this.ReviewScanDone = Zero;
         this.ReviewScanTotal = SourceState.Frames.length;
         this.Board.SetReviewArrow(null, null);
@@ -3770,6 +3804,7 @@ class Controller {
                 }
                 const TargetFrame = this.ViewedFrameIndex > Zero ? this.ViewedFrameIndex : One;
                 this.SelectHistoryFrame(Math.min(TargetFrame, SourceState.Frames.length - One));
+                this.SyncLessonFromGameReview(Report, SourceState);
             }
         );
     }
@@ -4081,6 +4116,24 @@ class Controller {
         }
         if (SummaryRow.children.length > Zero) {
             Panel.appendChild(SummaryRow);
+        }
+        if (this.ReviewLessonNotice) {
+            const LessonSyncBox = document.createElement('div');
+            LessonSyncBox.className = 'LessonCoachCard';
+            const SyncText = document.createElement('div');
+            SyncText.className = 'ReviewCoachText';
+            SyncText.textContent = this.ReviewLessonNotice;
+            LessonSyncBox.appendChild(SyncText);
+            if (this.ReviewUpdatedLessonId) {
+                const OpenBtn = document.createElement('button');
+                OpenBtn.type = 'button';
+                OpenBtn.className = 'PrimaryButton';
+                OpenBtn.textContent = 'Open Updated Lesson';
+                const TargetLessonId = this.ReviewUpdatedLessonId;
+                OpenBtn.addEventListener('click', () => this.StartLessonWalkthrough(TargetLessonId));
+                LessonSyncBox.appendChild(OpenBtn);
+            }
+            Panel.appendChild(LessonSyncBox);
         }
         this.GameReviewBox.appendChild(Panel);
         this.RefreshIcons();
@@ -5169,6 +5222,10 @@ class Controller {
         this.ShowPreGameSetup();
         this.LessonPhase = 'roadmap';
         this.ActiveLessonEntry = null;
+        this.TopicMasteryExpanded = false;
+        if (this.WorkspaceLayout) {
+            this.WorkspaceLayout.classList.add('AcademyWideLayout');
+        }
         if (this.BotSelectorBox) {
             this.BotSelectorBox.classList.add('Hidden');
         }
@@ -5208,6 +5265,9 @@ class Controller {
         this.HidePromotionPicker();
         this.HideDrawOfferPrompt();
         this.ClearGameReviewState();
+        if (this.WorkspaceLayout) {
+            this.WorkspaceLayout.classList.remove('AcademyWideLayout');
+        }
         this.ActiveLessonEntry = Entry;
         this.LessonPhase = 'movie';
         this.LessonStepIndex = Zero;
@@ -5233,6 +5293,7 @@ class Controller {
         }
         if (this.WorkspaceLayout) {
             this.WorkspaceLayout.classList.remove('PreGameLayout');
+            this.WorkspaceLayout.classList.remove('AcademyWideLayout');
         }
         this.BotSelectorBox.classList.add('Hidden');
         if (this.StatsBox) {
@@ -5575,7 +5636,7 @@ class Controller {
         const Stack = document.createElement('div');
         Stack.className = 'TournamentStack';
 
-        // Renders the Academy Hero (Rank, XP, Streak, Quests, Weaknesses, Mastery Bars) + Skill Tree.
+        // Renders the two-column Academy Roadmap (left: XP to Topic Mastery; right: Courses & Skill Tree).
         if (this.LessonPhase === 'roadmap') {
             const Title = document.createElement('h3');
             const Icon = document.createElement('i');
@@ -5586,7 +5647,14 @@ class Controller {
             Title.appendChild(Label);
             Panel.appendChild(Title);
 
-            // Displays Rank, XP bar, and Learning Streak.
+            const RoadmapGrid = document.createElement('div');
+            RoadmapGrid.className = 'AcademyRoadmapGrid';
+            const LeftCol = document.createElement('div');
+            LeftCol.className = 'AcademyLeftColumn';
+            const RightCol = document.createElement('div');
+            RightCol.className = 'AcademyRightColumn';
+
+            // Displays Rank, XP bar, and Learning Streak on the left column.
             const RankInfo = this.Lessons.GetRankInfo();
             const Hero = document.createElement('div');
             Hero.className = 'AcademyHeroCard';
@@ -5612,7 +5680,7 @@ class Controller {
             Hero.appendChild(XpTrack);
             Hero.appendChild(NextRankMeta);
 
-            // Displays Daily Quests checklist.
+            // Displays Daily Quests checklist inside the XP Hero card.
             const Quests = this.Lessons.Profile.Quests || {};
             const QuestItems = [
                 { Label: 'Watch a Board Movie (+35 XP)', Done: Boolean(Quests.WatchMovie) },
@@ -5631,9 +5699,9 @@ class Controller {
                 QRow.appendChild(QMark);
                 Hero.appendChild(QRow);
             }
-            Stack.appendChild(Hero);
+            LeftCol.appendChild(Hero);
 
-            // Displays Tailored Recommendations from saved games, Elo, and Deep Insights.
+            // Displays Tailored Recommendations and Mental Tricks from Game Reviews.
             const SavedGames = this.Store.LoadGames();
             const Insights = this.StatsView.LoadInsights();
             const ComputedStats = this.StatsView.ComputeStats(SavedGames, null);
@@ -5641,7 +5709,7 @@ class Controller {
             const TailoredBox = document.createElement('div');
             TailoredBox.className = 'LessonCoachCard';
             const TailoredTitle = document.createElement('strong');
-            TailoredTitle.textContent = 'Tailored For Your Games & Elo';
+            TailoredTitle.textContent = 'Tailored For Your Games & Mental Tricks';
             TailoredBox.appendChild(TailoredTitle);
             for (let RIdx = Zero; RIdx < Recs.length; RIdx += One) {
                 const Line = document.createElement('div');
@@ -5649,9 +5717,9 @@ class Controller {
                 Line.textContent = Recs[RIdx];
                 TailoredBox.appendChild(Line);
             }
-            Stack.appendChild(TailoredBox);
+            LeftCol.appendChild(TailoredBox);
 
-            // Displays the AI Lesson Creator card so DeepSeek can author new Stockfish-verified lessons.
+            // Displays the AI Lesson Creator card on the left column.
             const GenBox = document.createElement('div');
             GenBox.className = 'LessonCourseCard';
             const GenTitle = document.createElement('strong');
@@ -5687,43 +5755,57 @@ class Controller {
                 GenNote.textContent = this.LessonGenStatus;
                 GenBox.appendChild(GenNote);
             }
-            Stack.appendChild(GenBox);
+            LeftCol.appendChild(GenBox);
 
-            // Displays Topic Mastery Bars across all lesson categories.
+            // Displays Topic Mastery Bars collapsed by default with a clickable toggle header.
             const MasteryBox = document.createElement('div');
             MasteryBox.className = 'LessonCourseCard';
-            const MasteryTitle = document.createElement('strong');
-            MasteryTitle.textContent = 'Topic Mastery';
-            MasteryBox.appendChild(MasteryTitle);
-            const MasteryGrid = document.createElement('div');
-            MasteryGrid.className = 'TopicMasteryGrid';
-            const MasteryBars = this.Lessons.GetTopicMasteryBars();
-            for (let MIdx = Zero; MIdx < MasteryBars.length; MIdx += One) {
-                const BarItem = MasteryBars[MIdx];
-                const ItemEl = document.createElement('div');
-                ItemEl.className = 'TopicMasteryItem';
-                const Top = document.createElement('div');
-                Top.className = 'LessonCourseHeader';
-                const TName = document.createElement('span');
-                TName.textContent = BarItem.Topic;
-                const TPct = document.createElement('span');
-                TPct.className = 'StatsOpeningMeta';
-                TPct.textContent = `${BarItem.Percent}% (${BarItem.Completed}/${BarItem.Total})`;
-                Top.appendChild(TName);
-                Top.appendChild(TPct);
-                const BTrack = document.createElement('div');
-                BTrack.className = 'ReviewProgressTrack';
-                const BFill = document.createElement('div');
-                BFill.className = 'ReviewProgressFill';
-                BFill.style.width = `${BarItem.Percent}%`;
-                BTrack.appendChild(BFill);
-                ItemEl.appendChild(Top);
-                ItemEl.appendChild(BTrack);
-                MasteryGrid.appendChild(ItemEl);
+            const MasteryToggle = document.createElement('button');
+            MasteryToggle.type = 'button';
+            MasteryToggle.className = 'TopicMasteryToggle';
+            const MasteryLabel = document.createElement('span');
+            MasteryLabel.textContent = 'Topic Mastery';
+            const MasteryChevron = document.createElement('i');
+            MasteryChevron.setAttribute('data-lucide', this.TopicMasteryExpanded ? 'chevron-up' : 'chevron-down');
+            MasteryToggle.appendChild(MasteryLabel);
+            MasteryToggle.appendChild(MasteryChevron);
+            MasteryToggle.addEventListener('click', () => {
+                this.TopicMasteryExpanded = !this.TopicMasteryExpanded;
+                this.RenderLessonsPanel();
+            });
+            MasteryBox.appendChild(MasteryToggle);
+            if (this.TopicMasteryExpanded) {
+                const MasteryGrid = document.createElement('div');
+                MasteryGrid.className = 'TopicMasteryGrid';
+                const MasteryBars = this.Lessons.GetTopicMasteryBars();
+                for (let MIdx = Zero; MIdx < MasteryBars.length; MIdx += One) {
+                    const BarItem = MasteryBars[MIdx];
+                    const ItemEl = document.createElement('div');
+                    ItemEl.className = 'TopicMasteryItem';
+                    const Top = document.createElement('div');
+                    Top.className = 'LessonCourseHeader';
+                    const TName = document.createElement('span');
+                    TName.textContent = BarItem.Topic;
+                    const TPct = document.createElement('span');
+                    TPct.className = 'StatsOpeningMeta';
+                    TPct.textContent = `${BarItem.Percent}% (${BarItem.Completed}/${BarItem.Total})`;
+                    Top.appendChild(TName);
+                    Top.appendChild(TPct);
+                    const BTrack = document.createElement('div');
+                    BTrack.className = 'ReviewProgressTrack';
+                    const BFill = document.createElement('div');
+                    BFill.className = 'ReviewProgressFill';
+                    BFill.style.width = `${BarItem.Percent}%`;
+                    BTrack.appendChild(BFill);
+                    ItemEl.appendChild(Top);
+                    ItemEl.appendChild(BTrack);
+                    MasteryGrid.appendChild(ItemEl);
+                }
+                MasteryBox.appendChild(MasteryGrid);
             }
-            MasteryBox.appendChild(MasteryGrid);
-            Stack.appendChild(MasteryBox);
+            LeftCol.appendChild(MasteryBox);
 
+            // Renders all Academy Courses and Skill Tree branches on the right column.
             const AllCourses = this.Lessons.GetAllCourses();
             for (let CIdx = Zero; CIdx < AllCourses.length; CIdx += One) {
                 const Course = AllCourses[CIdx];
@@ -5785,9 +5867,11 @@ class Controller {
                     TreeBranch.appendChild(RowBtn);
                 }
                 CourseCard.appendChild(TreeBranch);
-                Stack.appendChild(CourseCard);
+                RightCol.appendChild(CourseCard);
             }
-            Panel.appendChild(Stack);
+            RoadmapGrid.appendChild(LeftCol);
+            RoadmapGrid.appendChild(RightCol);
+            Panel.appendChild(RoadmapGrid);
             this.LessonsBox.appendChild(Panel);
             this.RefreshIcons();
             return;
@@ -6116,7 +6200,9 @@ class Controller {
         this.LessonStepFeedback = XpGain > Zero ? `Daily Quest complete! +${XpGain} XP` : '';
         const Entry = this.ActiveLessonEntry;
         const HistoryDigest = this.BuildPlayerHistoryDigest();
-        if (HistoryDigest) {
+        const SavedTricks = this.Lessons.GetMentalTricks();
+        const TricksDigest = SavedTricks.map((Item) => `- (${Item.Category}) ${Item.Text}`).join('\n');
+        if (HistoryDigest || TricksDigest) {
             this.AiCoach.AdaptLessonToPlayer({
                 CoachName: Entry.Course.CoachName,
                 CoachTrait: GetBotPersonality(Entry.Course.CoachElo).Trait,
@@ -6124,7 +6210,8 @@ class Controller {
                 Topic: Entry.Lesson.Category,
                 Fen: Beats[Zero].Fen,
                 ContextNote: Beats[Zero].Narration,
-                PlayerHistoryDigest: HistoryDigest
+                PlayerHistoryDigest: HistoryDigest,
+                MentalTricksDigest: TricksDigest
             }).then((AdaptedIntro) => {
                 if (AdaptedIntro && Entry.Lesson.Movie && Entry.Lesson.Movie[Zero]) {
                     Entry.Lesson.Movie[Zero].Narration = AdaptedIntro;
@@ -6305,6 +6392,125 @@ class Controller {
         if (this.Feedback && typeof this.Feedback.StopSpeech === 'function') {
             this.Feedback.StopSpeech();
         }
+    }
+
+    // Automatically updates Academy lessons and mental tricks from a completed Game Review.
+    SyncLessonFromGameReview(Report, SourceState) {
+        // Finds the player's biggest review mistake with a verified Stockfish best move and builds/updates a lesson.
+        if (!Report || !SourceState || SourceState.IsSandbox || !this.Lessons || !this.AiCoach) {
+            return;
+        }
+        const Reviews = Report.MoveReviews || [];
+        const SeverityRank = { blunder: Five, miss: Three, mistake: Three, inaccuracy: One };
+        let KeyMistake = null;
+        let BestSeverity = Zero;
+        let MistakeLines = [];
+        for (let Index = Zero; Index < Reviews.length; Index += One) {
+            const Item = Reviews[Index];
+            if (!Item || !Item.MoverIsPlayer || !Item.Classification) {
+                continue;
+            }
+            const Sev = SeverityRank[Item.Classification.Key] || Zero;
+            if (Sev > Zero && Item.BestMoveUci && Item.BestMoveUci.length >= Four && Item.BeforeFen) {
+                MistakeLines.push(`${Item.PlayedSan} (${Item.Classification.Label}, best ${Item.BestMoveSan || Item.BestMoveUci})`);
+                if (Sev > BestSeverity || (Sev === BestSeverity && KeyMistake && Item.Accuracy < KeyMistake.Accuracy)) {
+                    BestSeverity = Sev;
+                    KeyMistake = Item;
+                }
+            }
+        }
+        if (!KeyMistake) {
+            return;
+        }
+        const SourceGameId = SourceState.Id || this.ActiveGameId || `rev_${Date.now()}`;
+        const BotElo = SourceState.BotElo || DefaultBotElo;
+        const TargetFen = KeyMistake.BeforeFen;
+        const BestUci = KeyMistake.BestMoveUci;
+        const BestSan = KeyMistake.BestMoveSan || this.ReviewEngine.UciToSan(TargetFen, BestUci);
+        const BestLine = KeyMistake.BestLineText || BestSan;
+        const PlayerIsWhite = KeyMistake.MoverIsWhite;
+        const FallbackTrick = KeyMistake.Classification.Key === 'blunder'
+            ? 'Before moving, ask "What does my opponent want?" and scan for forks, undefended pieces, and counter-attacks.'
+            : 'Use backwards thinking: picture your winning target first, then look for a forcing counter-attack or in-between move.';
+        this.AiCoach.BuildLessonFromReview({
+            CoachName: Report.CoachName,
+            CoachTrait: GetBotPersonality(BotElo).Trait,
+            Fen: TargetFen,
+            PlayedSan: KeyMistake.PlayedSan,
+            Classification: KeyMistake.Classification.Label,
+            BestMoveSan: BestSan,
+            BestLine: BestLine,
+            RefutationLine: KeyMistake.RefutationLineText || '',
+            MistakeSummary: MistakeLines.slice(Zero, Five).join('; '),
+            PlayerHistoryDigest: this.BuildPlayerHistoryDigest()
+        }).then((AiJson) => {
+            const LessonTitle = (AiJson && AiJson.Title)
+                ? AiJson.Title
+                : `Fix ${KeyMistake.PlayedSan}: Spot ${BestSan}`;
+            const Category = (AiJson && AiJson.Category) ? AiJson.Category : 'Tactics';
+            const MentalTrick = (AiJson && AiJson.MentalTrick) ? AiJson.MentalTrick : FallbackTrick;
+            const Summary = (AiJson && AiJson.Summary)
+                ? AiJson.Summary
+                : `Turn your ${KeyMistake.Classification.Label.toLowerCase()} (${KeyMistake.PlayedSan}) into a sharp habit: ${MentalTrick}`;
+            const StepPrompt = (AiJson && AiJson.StepPrompt)
+                ? AiJson.StepPrompt
+                : `Remember your mental trick: ${MentalTrick} Find the stronger move here!`;
+            const CoachNote = (AiJson && AiJson.CoachNote)
+                ? AiJson.CoachNote
+                : `Great fix! ${BestSan} (${BestLine}) applies the mental trick cleanly.`;
+            const DrillGoal = (AiJson && AiJson.DrillGoal)
+                ? AiJson.DrillGoal
+                : 'Play 3 accurate moves from your game position using your new mental trick.';
+            const AiSlides = (AiJson && Array.isArray(AiJson.Slides) && AiJson.Slides.length >= Three) ? AiJson.Slides : null;
+            const MovieBeats = AiSlides
+                ? [
+                    { Title: AiSlides[Zero].Title || '1. What Happened In Your Game', Fen: TargetFen, MoveUci: '', ArrowFrom: BestUci.slice(Zero, Two), ArrowTo: BestUci.slice(Two, Four), HighlightSquare: BestUci.slice(Zero, Two), Narration: AiSlides[Zero].Narration || Summary },
+                    { Title: AiSlides[One].Title || '2. The Winning Idea', Fen: TargetFen, MoveUci: BestUci, ArrowFrom: BestUci.slice(Zero, Two), ArrowTo: BestUci.slice(Two, Four), HighlightSquare: BestUci.slice(Zero, Two), Narration: AiSlides[One].Narration || CoachNote },
+                    { Title: AiSlides[Two].Title || '3. Mental Checklist', Fen: TargetFen, MoveUci: '', ArrowFrom: '', ArrowTo: '', HighlightSquare: BestUci.slice(Zero, Two), Narration: AiSlides[Two].Narration || MentalTrick }
+                ]
+                : [
+                    { Title: '1. What Happened In Your Game', Fen: TargetFen, MoveUci: '', ArrowFrom: BestUci.slice(Zero, Two), ArrowTo: BestUci.slice(Two, Four), HighlightSquare: BestUci.slice(Zero, Two), Narration: Summary },
+                    { Title: '2. The Winning Idea', Fen: TargetFen, MoveUci: BestUci, ArrowFrom: BestUci.slice(Zero, Two), ArrowTo: BestUci.slice(Two, Four), HighlightSquare: BestUci.slice(Zero, Two), Narration: CoachNote },
+                    { Title: '3. Mental Checklist', Fen: TargetFen, MoveUci: '', ArrowFrom: '', ArrowTo: '', HighlightSquare: BestUci.slice(Zero, Two), Narration: MentalTrick }
+                ];
+            const ReviewLesson = {
+                Id: `ai_rev_${Date.now()}`,
+                SourceGameId: SourceGameId,
+                Title: LessonTitle,
+                Category: Category,
+                Summary: Summary,
+                MentalTrick: MentalTrick,
+                Movie: MovieBeats,
+                Steps: [
+                    {
+                        Type: 'play',
+                        Fen: TargetFen,
+                        Prompt: StepPrompt,
+                        CoachNote: CoachNote,
+                        ExpectedMoves: [BestUci],
+                        HighlightSquare: BestUci.slice(Zero, Two)
+                    }
+                ],
+                Drill: {
+                    Fen: TargetFen,
+                    PlayerColor: PlayerIsWhite ? 'w' : 'b',
+                    BotElo: Math.max(DefaultBotElo, BotElo),
+                    ObjectiveType: 'advantage',
+                    TargetMoves: LessonDrillDefaultMoves,
+                    TargetCp: LessonDrillHoldCp,
+                    GoalText: DrillGoal
+                }
+            };
+            const SavedEntry = this.Lessons.AddAiGeneratedLesson(ReviewLesson);
+            if (!SavedEntry) {
+                return;
+            }
+            this.ReviewUpdatedLessonId = SavedEntry.Lesson.Id;
+            this.ReviewLessonNotice = `Academy updated with "${SavedEntry.Lesson.Title}" · Mental Trick: ${MentalTrick}`;
+            if (this.ActiveReviewReport === Report) {
+                this.RenderGameReviewPanel();
+            }
+        });
     }
 
     // Automatically generates a personalized AI course lesson from the player's last 10 games.

@@ -3,6 +3,7 @@ const LessonsStorageKey = 'ValexChessLessons_v1';
 const LessonGamifyStorageKey = 'ValexChessAcademy_v1';
 const AiLessonsStorageKey = 'ValexChessAiLessons_v1';
 const MaxAiCustomLessons = 15;
+const MaxMentalTricks = 5;
 const AiLessonSeedFens = [
     { Keywords: ['trap', 'fried', 'legal', 'gambit'], Category: 'Traps', Fen: 'r1bqk2r/pppp1ppp/2n2n2/2b1p1N1/2B1P3/8/PPPP1PPP/RNBQK2R b KQkq - 6 5' },
     { Keywords: ['escape', 'defend', 'defense', 'survive', 'check'], Category: 'Escapes', Fen: 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 4 4' },
@@ -1012,7 +1013,18 @@ class LessonManager {
         }
         FirstStep.ExpectedMoves = ValidMoves;
         LessonObj.Id = LessonObj.Id || `ai_${Date.now()}`;
-        this.AiCustomLessons.unshift(LessonObj);
+        if (LessonObj.MentalTrick) {
+            this.RecordMentalTrick(LessonObj.MentalTrick, LessonObj.Category);
+        }
+        const ExistingIdx = LessonObj.SourceGameId
+            ? this.AiCustomLessons.findIndex((Item) => Item && Item.SourceGameId === LessonObj.SourceGameId)
+            : -One;
+        if (ExistingIdx >= Zero) {
+            LessonObj.Id = this.AiCustomLessons[ExistingIdx].Id;
+            this.AiCustomLessons[ExistingIdx] = LessonObj;
+        } else {
+            this.AiCustomLessons.unshift(LessonObj);
+        }
         if (this.AiCustomLessons.length > MaxAiCustomLessons) {
             this.AiCustomLessons = this.AiCustomLessons.slice(Zero, MaxAiCustomLessons);
         }
@@ -1093,6 +1105,7 @@ class LessonManager {
             StreakDays: Zero,
             LastActiveDay: '',
             LastAutoCourseGameId: '',
+            MentalTricks: [],
             QuestDay: TodayKey,
             Quests: {
                 WatchMovie: false,
@@ -1131,6 +1144,28 @@ class LessonManager {
         } catch (Error) {
             // Ignores storage quota errors cleanly.
         }
+    }
+
+    // Records a reusable mental trick discovered during a Game Review and persists it.
+    RecordMentalTrick(TrickText, Category) {
+        // Prepends unique mental tricks capped to MaxMentalTricks so lessons reinforce them.
+        const Clean = String(TrickText || '').trim();
+        if (!Clean || !this.Profile) {
+            return;
+        }
+        if (!Array.isArray(this.Profile.MentalTricks)) {
+            this.Profile.MentalTricks = [];
+        }
+        const Filtered = this.Profile.MentalTricks.filter((Item) => Item && Item.Text !== Clean);
+        Filtered.unshift({ Text: Clean, Category: String(Category || 'Tactics') });
+        this.Profile.MentalTricks = Filtered.slice(Zero, MaxMentalTricks);
+        this.SaveGamifyProfile();
+    }
+
+    // Returns the list of saved mental tricks learned from recent Game Reviews.
+    GetMentalTricks() {
+        // Safely returns the persisted MentalTricks array from Profile.
+        return (this.Profile && Array.isArray(this.Profile.MentalTricks)) ? this.Profile.MentalTricks : [];
     }
 
     // Records the latest game ID used to auto-generate an AI course so it runs once per new game.
@@ -1252,6 +1287,10 @@ class LessonManager {
         }
         const StyleLabel = this.DetectPlayingStyle(Games || []);
         Tips.unshift(`Playing Style: ${StyleLabel} · Valex Elo ${Rating}`);
+        const SavedTricks = this.GetMentalTricks();
+        for (let TIdx = Zero; TIdx < SavedTricks.length; TIdx += One) {
+            Tips.push(`Mental Trick (${SavedTricks[TIdx].Category}): ${SavedTricks[TIdx].Text}`);
+        }
         return Tips;
     }
 

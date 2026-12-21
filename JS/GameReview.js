@@ -438,28 +438,28 @@ class GameReviewEngine {
             ? ` You could punish this with ${Params.RefutationSan}.`
             : '';
         if (MateBefore > Zero && (MateAfter === null || MateAfter <= Zero)) {
-            return `${Actor.Subject} ${Verb('miss', 'misses')} a forced mate in ${MateBefore} with ${Played}.${BetterPart}`;
+            return `${Actor.Subject} ${Verb('miss', 'misses')} a forced mate in ${MateBefore} with ${Played}.${BetterPart} Mental Trick: Use backwards thinking — picture the enemy king's escape squares first, then work backwards to see which check or defender-removal seals the net.`;
         }
         if (OppMateAfter > Zero) {
-            return `${Played} walks straight into a forced mate in ${OppMateAfter}!${BetterPart}${PunishNote}`;
+            return `${Played} walks straight into a forced mate in ${OppMateAfter}!${BetterPart}${PunishNote} Mental Trick: Always ask "What does my opponent want to do next?" before locking in your move.`;
         }
         if (Params.HungPieceName && Params.HungPieceSquare) {
             const ReplyHint = Params.RefutationSan ? ` to ${Params.RefutationSan}` : '';
-            return `${Played} leaves ${Actor.Possessive} ${Params.HungPieceName} on ${Params.HungPieceSquare} vulnerable${ReplyHint}.${BetterPart}`;
+            return `${Played} leaves ${Actor.Possessive} ${Params.HungPieceName} on ${Params.HungPieceSquare} vulnerable${ReplyHint}.${BetterPart} Mental Trick: Before letting go of a piece, scan for undefended pieces, forks, and whether you have a counter-attack or escape check.`;
         }
         if (BestSan && BestSan.includes('x') && BestSan !== Played) {
-            return `${Actor.Subject} ${Verb('overlook', 'overlooks')} a strong capture (${BestSan}${BestPurpose}) by playing ${Played}.${PunishNote}`;
+            return `${Actor.Subject} ${Verb('overlook', 'overlooks')} a strong capture (${BestSan}${BestPurpose}) by playing ${Played}.${PunishNote} Mental Trick: Run the Checks, Captures, Attacks checklist on every turn so free material and counter-attacks never slip past you.`;
         }
         if (ClassKey === 'miss') {
-            return `${Actor.Subject} ${Verb('miss', 'misses')} a winning tactical chance with ${Played}.${BetterPart}`;
+            return `${Actor.Subject} ${Verb('miss', 'misses')} a winning tactical chance with ${Played}.${BetterPart} Mental Trick: Use backwards thinking — ask what winning target you want to hit, then look for a forcing counter-attack or in-between move.`;
         }
         if (ClassKey === 'blunder') {
-            return `${Played} is a major blunder that swings the game sharply (${Params.EvalBeforeLabel} → ${Params.EvalAfterLabel}).${BetterPart}${PunishNote}`;
+            return `${Played} is a major blunder that swings the game sharply (${Params.EvalBeforeLabel} → ${Params.EvalAfterLabel}).${BetterPart}${PunishNote} Mental Trick: Pause and ask "What is my opponent's sharpest reply?" — look for forks, pins, or a counter-attack before committing.`;
         }
         if (ClassKey === 'mistake') {
-            return `${Played} is a mistake (${Params.EvalBeforeLabel} → ${Params.EvalAfterLabel}) that hands over the initiative.${BetterPart}${PunishNote}`;
+            return `${Played} is a mistake (${Params.EvalBeforeLabel} → ${Params.EvalAfterLabel}) that hands over the initiative.${BetterPart}${PunishNote} Mental Trick: Instead of playing passively, check if you can counter-attack or stop your opponent's main idea first.`;
         }
-        return `${Played} is a slight inaccuracy (${Params.EvalBeforeLabel} → ${Params.EvalAfterLabel}).${BetterPart}`;
+        return `${Played} is a slight inaccuracy (${Params.EvalBeforeLabel} → ${Params.EvalAfterLabel}).${BetterPart} Mental Trick: Ask what your opponent wants next and compare one active counter-attacking candidate move before deciding.`;
     }
 
     // Detects whether the opponent's best reply immediately captures one of the mover's pieces.
@@ -675,6 +675,7 @@ class GameReviewEngine {
         // Returns the completed Game Review report with perspective labels for both sides.
         const WhiteAccuracy = WhiteMoveCount > Zero ? Math.round((WhiteAccSum / WhiteMoveCount) * ReviewDecimalScale) / ReviewDecimalScale : ReviewFullPercent;
         const BlackAccuracy = BlackMoveCount > Zero ? Math.round((BlackAccSum / BlackMoveCount) * ReviewDecimalScale) / ReviewDecimalScale : ReviewFullPercent;
+        const PlayerAccuracy = IsSandbox ? null : (PlayerIsWhite ? WhiteAccuracy : BlackAccuracy);
         const WhiteLabel = IsSandbox ? 'White Accuracy' : (PlayerIsWhite ? 'You (White)' : `${OpponentShortName} (White)`);
         const BlackLabel = IsSandbox ? 'Black Accuracy' : (PlayerIsWhite ? `${OpponentShortName} (Black)` : 'You (Black)');
         const PhaseAccuracy = {
@@ -688,6 +689,7 @@ class GameReviewEngine {
             BlackLabel: BlackLabel,
             WhiteAccuracy: WhiteAccuracy,
             BlackAccuracy: BlackAccuracy,
+            PlayerAccuracy: PlayerAccuracy,
             WhiteCounts: WhiteCounts,
             BlackCounts: BlackCounts,
             PhaseAccuracy: PhaseAccuracy,

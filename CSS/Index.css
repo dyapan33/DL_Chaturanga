@@ -364,6 +364,44 @@
     max-width: var(--PreGameMaxWidth);
 }
 
+.Layout.PreGameLayout.AcademyWideLayout .SideColumn {
+    max-width: var(--AcademyWideMaxWidth);
+}
+
+.AcademyRoadmapGrid {
+    display: grid;
+    grid-template-columns: minmax(var(--Zero), var(--AcademyLeftTrack)) minmax(var(--Zero), var(--FullFr));
+    gap: var(--ColumnGap);
+    align-items: start;
+}
+
+.AcademyLeftColumn,
+.AcademyRightColumn {
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowMarginBottom);
+}
+
+.TopicMasteryToggle {
+    width: var(--FullPercent);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--RowGap);
+    background: transparent;
+    border: var(--Zero);
+    padding: var(--Zero);
+    color: var(--PanelText);
+    font-weight: var(--CoordWeight);
+    font-size: var(--SectionTitleSize);
+    cursor: pointer;
+    text-align: left;
+}
+
+.TopicMasteryToggle:hover {
+    color: var(--AccentHover);
+}
+
 .BoardColumn {
     display: flex;
     flex-direction: column;
@@ -1880,6 +1918,10 @@
 
     .SideColumn {
         max-width: var(--FullPercent);
+    }
+
+    .AcademyRoadmapGrid {
+        grid-template-columns: var(--FullFr);
     }
 
     .TextInput,

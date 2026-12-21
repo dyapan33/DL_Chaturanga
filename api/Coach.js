@@ -17,7 +17,7 @@ function BuildSystemPrompt(CoachName, CoachTrait) {
     const Trait = String(CoachTrait || 'Tactical').slice(0, 30);
     return `You are ${Name}, a ${Trait} grandmaster chess coach inside Valex Chess. `
         + 'Explain chess ideas vividly, clearly, and concisely in 2 to 3 punchy sentences. '
-        + 'Teach the underlying chess concept (king safety, forks, pins, hanging pieces, center control, prophylaxis, endgame technique) — never sound robotic or repeat raw numbers mechanically. '
+        + 'Teach practical chess thinking habits and mental tricks (backwards thinking from the target/checkmate, asking "what does my opponent want?", escaping forks via counter-checks or pins, spotting counter-attacks/zwischenzugs, and scanning checks-captures-attacks first) — never sound robotic or repeat raw numbers mechanically. '
         + 'CRITICAL RULE: Only reference moves, lines, and evaluations explicitly provided in the Stockfish facts below. Never invent or guess unverified chess moves.';
 }
 
@@ -39,6 +39,18 @@ function BuildUserPrompt(Body) {
             + 'Return ONLY valid raw JSON (no markdown fences): {"Achieved":true|false,"Feedback":"1 crisp coaching sentence"}. '
             + 'Set Achieved to true as soon as the student has clearly fulfilled the Drill Goal with solid moves (do not force a full game to checkmate unless the goal explicitly asks for checkmate).';
     }
+    if (Mode === 'review_to_lesson') {
+        return `A student just finished a Stockfish Game Review. Build a targeted lesson fixing their key mistake and teaching the exact mental trick they need to remember.\n`
+            + `Key Mistake Position FEN: ${Body.Fen || ''}\n`
+            + `Move played by student: ${Body.PlayedSan || ''} (${Body.Classification || ''})\n`
+            + `Stockfish Verified Best Move (SAN): ${Body.BestMoveSan || ''}\n`
+            + `Stockfish Verified Best Line: ${Body.BestLine || ''}\n`
+            + `Opponent Threat / Refutation: ${Body.RefutationLine || 'N/A'}\n`
+            + `Game Review Mistake Summary: ${Body.MistakeSummary || ''}\n`
+            + `${HistoryBlock}`
+            + 'Return ONLY valid raw JSON (no markdown fences, no extra text) with this exact schema:\n'
+            + '{"Title":"short punchy title","Category":"Opening|Tactics|Traps|Escapes|Predict Opponent|Checkmate|Strategy","Summary":"1 sentence overview tied to their game","MentalTrick":"1 crisp reusable mental trick (e.g. backwards thinking, asking what the opponent wants, escaping forks with a counter-check, or finding a counter-attack)","Slides":[{"Title":"1. What Happened In Your Game","Narration":"2-3 vivid coaching sentences explaining the mistake and the mental trick"},{"Title":"2. The Winning Idea","Narration":"2-3 vivid sentences walking through the Stockfish best idea"},{"Title":"3. Mental Checklist","Narration":"2 sentences drilling the mental trick before they play"}],"StepPrompt":"engaging prompt asking the student to find the idea using the mental trick without naming the exact move","CoachNote":"2 sentences praising why the move works and reinforcing the mental trick","DrillGoal":"1 sentence mastery goal vs Stockfish"}';
+    }
     if (Mode === 'generate_lesson') {
         const TopicReq = String(Body.RequestedTopic || 'Player Weaknesses').trim().slice(0, 95);
         return `Create a deeply engaging, original chess lesson JSON for this student.\n`
@@ -51,11 +63,14 @@ function BuildUserPrompt(Body) {
             + '{"Title":"short punchy title","Category":"Opening|Tactics|Traps|Escapes|Predict Opponent|Checkmate","Summary":"1 sentence overview","Slides":[{"Title":"1. Why This Matters","Narration":"2-3 vivid coaching sentences"},{"Title":"2. The Hidden Idea","Narration":"2-3 vivid coaching sentences explaining the tactical/positional motif"},{"Title":"3. Your Game Plan","Narration":"2 sentences preparing the student to play"}],"StepPrompt":"engaging prompt asking the student to find the idea without naming the exact move","CoachNote":"2 sentences praising why the move works","DrillGoal":"1 sentence mastery goal vs Stockfish"}';
     }
     if (Mode === 'adapt_lesson') {
+        const TricksBlock = Body.MentalTricksDigest
+            ? `\nMental tricks from recent Game Reviews to reinforce:\n${String(Body.MentalTricksDigest).slice(0, 450)}\n`
+            : '';
         return `Lesson: ${Body.LessonTitle || ''} (${Body.Topic || ''})\n`
             + `Current lesson summary: ${Body.ContextNote || ''}\n`
             + `Current board FEN: ${Body.Fen || ''}\n`
-            + `${HistoryBlock}`
-            + 'Rewrite this lesson intro in 2 to 3 vivid, personalized sentences tailored directly to how this student actually plays in their past 10 games (mention their openings, habits, or recurring weaknesses if visible). Make them excited to master this concept.';
+            + `${HistoryBlock}${TricksBlock}`
+            + 'Rewrite this lesson intro in 2 to 3 vivid, personalized sentences tailored directly to how this student actually plays in their past 10 games and reinforce any relevant mental trick from their recent Game Reviews. Make them excited to master this concept.';
     }
     if (Mode === 'idea_hint') {
         return `Current position FEN: ${Body.Fen || ''}\n`
@@ -104,7 +119,7 @@ function BuildUserPrompt(Body) {
         + `Opponent threat/refutation: ${Body.RefutationLine || 'N/A'}\n`
         + `Local motif summary: ${Body.LocalSummary || ''}\n`
         + `${HistoryBlock}`
-        + 'Give an insightful, human 2-to-3 sentence coaching breakdown of WHY this move succeeded or failed and what takeaway to remember.';
+        + 'Give an insightful, human 2-sentence breakdown of WHY this move succeeded or failed, followed by a crisp "Mental Trick:" takeaway teaching a practical thinking habit (such as backwards thinking from the target, asking what the opponent wants to do next, escaping forks via counter-checks/pins, or finding a counter-attack instead of passively retreating).';
 }
 
 // Handles POST /api/Coach requests securely using Vercel's OPENROUTER_API_KEY environment variable.
@@ -129,7 +144,10 @@ module.exports = async function Handler(Req, Res) {
 
     // Forwards the Stockfish-grounded prompt to OpenRouter DeepSeek v4.1 Flash 1017.
     const ModelId = process.env.OPENROUTER_MODEL || DefaultCoachModel;
-    const TokenLimit = String(Body.Mode || '') === 'generate_lesson' ? MaxLessonGenTokens : MaxCoachTokens;
+    const ModeName = String(Body.Mode || '');
+    const TokenLimit = (ModeName === 'generate_lesson' || ModeName === 'review_to_lesson')
+        ? MaxLessonGenTokens
+        : MaxCoachTokens;
     const Payload = {
         model: ModelId,
         temperature: CoachTemperature,

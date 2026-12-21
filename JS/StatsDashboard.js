@@ -12,12 +12,17 @@ const StatsPercentFull = 100;
 const StatsDrawScore = 0.5;
 const FideBaseElo = 100;
 const FideDiffCap = 400;
+const FidePerfMaxOffset = 400;
+const FideProvisionalGames = 5;
+const FideMinRatedPlies = 5;
 const FideKNew = 40;
 const FideKStandard = 20;
 const FideKMaster = 10;
 const FideNewGamesLimit = 30;
 const FideKNewCeiling = 2300;
 const FideMasterThreshold = 2400;
+const EnginePerfSlope = 25;
+const EnginePerfOffset = 150;
 const InsightsStorageKey = 'ValexChessInsights_v1';
 const EloResetStorageKey = 'ValexChessEloReset_v1';
 
@@ -57,6 +62,8 @@ class StatsDashboardView {
         // Safely reads and parses the insights JSON object from localStorage.
         const Empty = {
             ReviewsCount: Zero,
+            ReviewAccSum: Zero,
+            ReviewAccCount: Zero,
             OpeningSum: Zero,
             OpeningCount: Zero,
             MiddlegameSum: Zero,
@@ -88,6 +95,10 @@ class StatsDashboardView {
         }
         const Current = this.LoadInsights();
         Current.ReviewsCount += One;
+        if (typeof Report.PlayerAccuracy === 'number' && !Number.isNaN(Report.PlayerAccuracy)) {
+            Current.ReviewAccSum += Report.PlayerAccuracy;
+            Current.ReviewAccCount += One;
+        }
         if (Report.PhaseAccuracy) {
             if (Report.PhaseAccuracy.Opening !== null) {
                 Current.OpeningSum += Report.PhaseAccuracy.Opening;
@@ -136,6 +147,42 @@ class StatsDashboardView {
         return 'loss';
     }
 
+    // Checks whether a saved game qualifies for standard FIDE-formula rating calculation.
+    IsFideQualifyingRecord(Record) {
+        // Excludes sandbox games, non-standard variants, handicap odds games, and short non-mate aborts.
+        if (!Record || Record.IsSandbox) {
+            return false;
+        }
+        if (Record.Variant && Record.Variant !== 'standard') {
+            return false;
+        }
+        if (Record.OddsPieces) {
+            return false;
+        }
+        if ((Number(Record.OddsTimes) || One) > One) {
+            return false;
+        }
+        const PlyCount = Array.isArray(Record.History) ? Record.History.length : Zero;
+        const LowerResult = String(Record.Result || '').toLowerCase();
+        if (PlyCount < FideMinRatedPlies && !LowerResult.includes('checkmate')) {
+            return false;
+        }
+        return true;
+    }
+
+    // Computes the FIDE Article 8.2 performance rating offset (dp) for a fractional score ratio.
+    ComputeFidePerformanceOffset(ScoreRatio) {
+        // Maps fractional score p in [0, 1] onto the standard FIDE [-400, +400] dp offset curve.
+        if (ScoreRatio >= One) {
+            return FidePerfMaxOffset;
+        }
+        if (ScoreRatio <= Zero) {
+            return -FidePerfMaxOffset;
+        }
+        const RawOffset = -FideDiffCap * Math.log10((One / ScoreRatio) - One);
+        return Math.round(Math.max(-FidePerfMaxOffset, Math.min(FidePerfMaxOffset, RawOffset)));
+    }
+
     // Computes estimated local Elo, W/L/D splits, daily streak, recent form, and top openings.
     ComputeStats(Games, PuzzleStats) {
         // Filters finished non-sandbox games in chronological order for rating progression.
@@ -146,6 +193,8 @@ class StatsDashboardView {
         let Rating = StatsBaseElo;
         let FideRating = FideBaseElo;
         let FideGamesPlayed = Zero;
+        let FideProvisionalOppSum = Zero;
+        let FideProvisionalScoreSum = Zero;
         let FideReachedMaster = false;
         let Wins = Zero;
         let Losses = Zero;
@@ -172,20 +221,34 @@ class StatsDashboardView {
                 const Expected = One / (One + Math.pow(StatsEloExpBase, (OppElo - Rating) / StatsEloScale));
                 Rating = Math.max(StatsMinElo, Math.round(Rating + StatsEloKFactor * (ActualScore - Expected)));
 
-                // Updates FIDE Elo using 400-point capped diff, FIDE dynamic K-factor (40/20/10), and 100 floor.
-                const FideOppElo = Math.max(StatsMinElo, OppElo);
-                const CappedDiff = Math.max(-FideDiffCap, Math.min(FideDiffCap, FideOppElo - FideRating));
-                const FideExpected = One / (One + Math.pow(StatsEloExpBase, CappedDiff / StatsEloScale));
-                let FideK = FideKStandard;
-                if (FideReachedMaster) {
-                    FideK = FideKMaster;
-                } else if (FideGamesPlayed < FideNewGamesLimit && FideRating < FideKNewCeiling) {
-                    FideK = FideKNew;
-                }
-                FideRating = Math.max(StatsMinElo, Math.round(FideRating + FideK * (ActualScore - FideExpected)));
-                FideGamesPlayed += One;
-                if (FideRating >= FideMasterThreshold) {
-                    FideReachedMaster = true;
+                // Updates FIDE Elo only on qualifying standard games using Article 8.2 provisional Rp then K=40/20/10.
+                if (this.IsFideQualifyingRecord(Record)) {
+                    const RawFideOpp = Record.IsMultiplayer
+                        ? (FideGamesPlayed >= FideProvisionalGames ? FideRating : StatsMultiplayerElo)
+                        : (Number(Record.BotElo) || DefaultBotElo);
+                    const FideOppElo = Math.max(StatsMinElo, RawFideOpp);
+                    FideGamesPlayed += One;
+                    if (FideGamesPlayed <= FideProvisionalGames) {
+                        FideProvisionalOppSum += FideOppElo;
+                        FideProvisionalScoreSum += ActualScore;
+                        const AvgOpp = FideProvisionalOppSum / FideGamesPlayed;
+                        const ScoreRatio = FideProvisionalScoreSum / FideGamesPlayed;
+                        const PerfOffset = this.ComputeFidePerformanceOffset(ScoreRatio);
+                        FideRating = Math.max(StatsMinElo, Math.round(AvgOpp + PerfOffset));
+                    } else {
+                        const CappedDiff = Math.max(-FideDiffCap, Math.min(FideDiffCap, FideOppElo - FideRating));
+                        const FideExpected = One / (One + Math.pow(StatsEloExpBase, CappedDiff / StatsEloScale));
+                        let FideK = FideKStandard;
+                        if (FideReachedMaster) {
+                            FideK = FideKMaster;
+                        } else if (FideGamesPlayed <= FideNewGamesLimit && FideRating < FideKNewCeiling) {
+                            FideK = FideKNew;
+                        }
+                        FideRating = Math.max(StatsMinElo, Math.round(FideRating + FideK * (ActualScore - FideExpected)));
+                    }
+                    if (FideRating >= FideMasterThreshold) {
+                        FideReachedMaster = true;
+                    }
                 }
             }
             if (Outcome === 'win') {
@@ -231,6 +294,8 @@ class StatsDashboardView {
         return {
             MergedElo: Rating,
             FideElo: FideRating,
+            FideGamesPlayed: FideGamesPlayed,
+            FideProvisional: FideGamesPlayed < FideProvisionalGames,
             TotalGames: Total,
             Wins: Wins,
             Draws: Draws,
@@ -299,7 +364,10 @@ class StatsDashboardView {
         const HeroGrid = document.createElement('div');
         HeroGrid.className = 'StatsHeroGrid';
         HeroGrid.appendChild(this.BuildMetricCard('Valex Elo', String(Data.MergedElo)));
-        HeroGrid.appendChild(this.BuildMetricCard('Elo (FIDE Formula)', String(Data.FideElo), 'Unofficial'));
+        const FideNote = Data.FideProvisional
+            ? `Provisional (${Data.FideGamesPlayed}/${FideProvisionalGames}) · Unofficial`
+            : 'Unofficial';
+        HeroGrid.appendChild(this.BuildMetricCard('Elo (FIDE Formula)', String(Data.FideElo), FideNote));
         HeroGrid.appendChild(this.BuildMetricCard('Games Played', String(Data.TotalGames)));
         HeroGrid.appendChild(this.BuildMetricCard('Play Streak', `${Data.StreakDays}d`));
         HeroGrid.appendChild(this.BuildMetricCard('Puzzles Solved', String(Data.PuzzleSolved)));
@@ -423,6 +491,24 @@ class StatsDashboardView {
         LengthRow.appendChild(LenLabel);
         LengthRow.appendChild(LenVal);
         Box.appendChild(LengthRow);
+
+        // Estimates engine performance Elo from average Stockfish Game Review accuracy.
+        const PerfRow = document.createElement('div');
+        PerfRow.className = 'StatsOpeningRow';
+        const PerfLabel = document.createElement('span');
+        PerfLabel.textContent = 'Engine Performance Est.';
+        const PerfVal = document.createElement('span');
+        PerfVal.className = 'StatsOpeningMeta';
+        if (Insights.ReviewAccCount > Zero) {
+            const AvgAcc = Math.round(Insights.ReviewAccSum / Insights.ReviewAccCount);
+            const EstPerfElo = Math.max(StatsMinElo, Math.round(AvgAcc * EnginePerfSlope - EnginePerfOffset));
+            PerfVal.textContent = `~${EstPerfElo} Elo (${AvgAcc}% avg acc.)`;
+        } else {
+            PerfVal.textContent = 'Run a Game Review';
+        }
+        PerfRow.appendChild(PerfLabel);
+        PerfRow.appendChild(PerfVal);
+        Box.appendChild(PerfRow);
 
         // Displays Opening, Middlegame, and Endgame accuracy from reviewed games.
         const Phases = [

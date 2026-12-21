@@ -63,6 +63,9 @@
     --MobileMenuOffset: 15px;
     --MobileMenuTopPad: 65px;
     --PreGameMaxWidth: 450px;
+    --AcademyWideMaxWidth: 1090px;
+    --AcademyLeftTrack: 390px;
+    --FullFr: 1fr;
     --LogoFontSize: 25px;
     --PhysicsZIndex: 15;
     --PanelRadius: 21px;

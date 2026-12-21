@@ -92,6 +92,26 @@ class AiCoachClient {
         }
     }
 
+    // Asks DeepSeek v4.1 Flash to author a lesson + mental trick directly from a completed Game Review.
+    async BuildLessonFromReview(Params) {
+        // Calls /api/Coach in review_to_lesson mode and safely parses the returned JSON payload.
+        const RawText = await this.PostCoachRequest(Object.assign({ Mode: 'review_to_lesson' }, Params));
+        if (!RawText) {
+            return null;
+        }
+        try {
+            const StartIdx = RawText.indexOf('{');
+            const EndIdx = RawText.lastIndexOf('}');
+            if (StartIdx < Zero || EndIdx <= StartIdx) {
+                return null;
+            }
+            const Parsed = JSON.parse(RawText.slice(StartIdx, EndIdx + One));
+            return (Parsed && typeof Parsed.Title === 'string') ? Parsed : null;
+        } catch (Error) {
+            return null;
+        }
+    }
+
     // Asks DeepSeek v4.1 Flash + Stockfish whether the student has completed the Mastery Drill goal.
     async EvaluateDrillGoal(Params) {
         // Calls /api/Coach in evaluate_drill mode and parses { Achieved, Feedback }.
