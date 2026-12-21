@@ -5,9 +5,30 @@ const AiCoachMaxCacheEntries = 95;
 // Communicates with the serverless /api/Coach endpoint with response caching and offline fallback.
 class AiCoachClient {
     Initialize() {
-        // Initializes the in-memory response cache map.
+        // Initializes the in-memory response cache map and safe markdown-it renderer.
         this.Cache = {};
         this.CacheKeys = [];
+        this.Markdown = (typeof window !== 'undefined' && typeof window.markdownit === 'function')
+            ? window.markdownit({ html: false, linkify: false, breaks: true })
+            : null;
+    }
+
+    // Safely renders Markdown AI output into TargetEl using markdown-it with plain-text fallback.
+    RenderMarkdownInto(TargetEl, RawText) {
+        // Uses markdown-it (html disabled for XSS safety) when loaded, otherwise sets textContent.
+        if (!TargetEl) {
+            return;
+        }
+        const SafeText = String(RawText || '');
+        if (!this.Markdown && typeof window !== 'undefined' && typeof window.markdownit === 'function') {
+            this.Markdown = window.markdownit({ html: false, linkify: false, breaks: true });
+        }
+        if (this.Markdown) {
+            TargetEl.classList.add('MarkdownBody');
+            TargetEl.innerHTML = this.Markdown.render(SafeText);
+        } else {
+            TargetEl.textContent = SafeText;
+        }
     }
 
     // Fetches a rich AI Coach explanation for a Game Review move, caching by position and move.

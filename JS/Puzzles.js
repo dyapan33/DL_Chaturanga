@@ -775,7 +775,7 @@ class PuzzleManager {
             const PuzzleEntry = {
                 Title: `Missed Tactic vs ${Task.GameRec.OpponentLabel || 'Opponent'}`,
                 Rating: Number(Task.GameRec.BotElo) || this.Stats.PuzzleElo || DefaultPlayerPuzzleElo,
-                ToDo: `You played ${Task.PlayedSan} here — find Stockfish's stronger move.`,
+                ToDo: `You played ${Task.PlayedSan} here — find the engine's stronger move.`,
                 Theme: ThemeLabel,
                 Tier: 'tailored',
                 Fen: Task.BeforeFen,

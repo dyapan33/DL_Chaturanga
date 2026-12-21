@@ -1,7 +1,7 @@
 {
     "name": "Valex Chess",
     "short_name": "Valex Chess",
-    "description": "Play chess against Stockfish bots, friends, random public opponents, and tailored puzzles.",
+    "description": "Play chess against smart AI bots, friends, random public opponents, and tailored puzzles.",
     "start_url": "/",
     "scope": "/",
     "display": "standalone",

@@ -2977,7 +2977,7 @@ class Controller {
         }
         this.Status.SetRoomCode('');
         this.UpdateSidebarNavActive('tailored');
-        this.Status.SetMessage('Stockfish is scanning your saved games for missed tactics...');
+        this.Status.SetMessage('Scanning your saved games for missed tactics...');
         this.Status.Render(this.State);
         this.RenderPuzzlePanel();
 
@@ -2988,7 +2988,7 @@ class Controller {
             this.Bot,
             (DoneCount, TotalCount) => {
                 if (this.InTailoredPuzzleMode) {
-                    this.Status.SetMessage(`Stockfish scanning your games... (${DoneCount}/${TotalCount})`);
+                    this.Status.SetMessage(`Scanning your games... (${DoneCount}/${TotalCount})`);
                     this.Status.Render(this.State);
                 }
             },
@@ -3197,7 +3197,7 @@ class Controller {
         this.Board.SetFlipped(Puzzle.SideToMove === 'b');
         const SideLabel = Puzzle.SideToMove === 'w' ? 'White' : 'Black';
         if (Puzzle.IsTailored && Puzzle.PlayedSan) {
-            this.Status.SetMessage(`${SideLabel} to move — you played ${Puzzle.PlayedSan} here. Find Stockfish's better move!`);
+            this.Status.SetMessage(`${SideLabel} to move — you played ${Puzzle.PlayedSan} here. Find the stronger move!`);
         } else {
             this.Status.SetMessage(`${SideLabel} to move (${Puzzle.Theme}) — find the winning tactic!`);
         }
@@ -3494,7 +3494,7 @@ class Controller {
             const TailoredInfo = document.createElement('div');
             TailoredInfo.className = 'HistoryStatus';
             if (this.TailoredScanning) {
-                TailoredInfo.textContent = 'Scanning your archived games with Stockfish...';
+                TailoredInfo.textContent = 'Scanning your archived games for tactics...';
             } else if (this.TailoredPuzzleList.length === Zero) {
                 TailoredInfo.textContent = 'No tailored puzzles found yet. Play a game to generate puzzles from your mistakes!';
             } else {
@@ -3898,7 +3898,7 @@ class Controller {
                 : Zero;
             const StatusText = document.createElement('div');
             StatusText.className = 'ReviewCoachText';
-            StatusText.textContent = `Analyzing move ${this.ReviewScanDone} of ${this.ReviewScanTotal} with Stockfish...`;
+            StatusText.textContent = `Analyzing move ${this.ReviewScanDone} of ${this.ReviewScanTotal}...`;
             const Track = document.createElement('div');
             Track.className = 'ReviewProgressTrack';
             const Fill = document.createElement('div');
@@ -3985,7 +3985,7 @@ class Controller {
             MetaLine.appendChild(AccBadge);
             const CoachBody = document.createElement('div');
             CoachBody.className = 'ReviewCoachText';
-            CoachBody.textContent = MoveReview.AiCoachText || MoveReview.CoachText;
+            this.AiCoach.RenderMarkdownInto(CoachBody, MoveReview.AiCoachText || MoveReview.CoachText);
             Bubble.appendChild(MoveRow);
             Bubble.appendChild(MetaLine);
             Bubble.appendChild(CoachBody);
@@ -4064,7 +4064,7 @@ class Controller {
             if (this.ReviewAiAnswer) {
                 const AnsBox = document.createElement('div');
                 AnsBox.className = 'BotSpeechBubble';
-                AnsBox.textContent = this.ReviewAiAnswer;
+                this.AiCoach.RenderMarkdownInto(AnsBox, this.ReviewAiAnswer);
                 Bubble.appendChild(AnsBox);
             }
             const CanRetry = MoveReview.MoverIsPlayer
@@ -4122,7 +4122,7 @@ class Controller {
             LessonSyncBox.className = 'LessonCoachCard';
             const SyncText = document.createElement('div');
             SyncText.className = 'ReviewCoachText';
-            SyncText.textContent = this.ReviewLessonNotice;
+            this.AiCoach.RenderMarkdownInto(SyncText, this.ReviewLessonNotice);
             LessonSyncBox.appendChild(SyncText);
             if (this.ReviewUpdatedLessonId) {
                 const OpenBtn = document.createElement('button');
@@ -4421,7 +4421,7 @@ class Controller {
             this.EvalBarBox.classList.remove('Hidden');
         }
         this.Status.SetRoomCode('');
-        this.Status.SetMessage('Analysis Board — drag pieces freely to explore Stockfish top 3 lines.');
+        this.Status.SetMessage('Analysis Board — drag pieces freely to explore the top 3 lines.');
         this.UpdateSidebarNavActive('analysis');
         this.ApplyState(this.Game.GetState());
     }
@@ -4557,7 +4557,7 @@ class Controller {
             if (this.AnalysisLines.length === Zero) {
                 const Wait = document.createElement('div');
                 Wait.className = 'ReviewCoachText';
-                Wait.textContent = 'Calculating top 3 Stockfish lines...';
+                Wait.textContent = 'Calculating top 3 engine lines...';
                 List.appendChild(Wait);
             } else {
                 for (let Index = Zero; Index < this.AnalysisLines.length; Index += One) {
@@ -5723,7 +5723,7 @@ class Controller {
             const GenBox = document.createElement('div');
             GenBox.className = 'LessonCourseCard';
             const GenTitle = document.createElement('strong');
-            GenTitle.textContent = 'AI Lesson Creator (DeepSeek + Stockfish)';
+            GenTitle.textContent = 'AI Lesson Creator';
             const GenMeta = document.createElement('div');
             GenMeta.className = 'LessonCourseMeta';
             GenMeta.textContent = 'Ask the AI to create a brand-new lesson on any topic — or leave blank to target your past 10 games.';
@@ -5856,7 +5856,9 @@ class Controller {
                     LName.textContent = Lesson.Title;
                     const LCat = document.createElement('span');
                     LCat.className = 'LessonCategoryTag';
-                    LCat.textContent = Stars > Zero ? `${Lesson.Category} · ${'★'.repeat(Stars)}` : Lesson.Category;
+                    const IsAiLesson = String(Lesson.Id || '').startsWith('ai_');
+                    const BaseTag = IsAiLesson ? `${Lesson.Category} · AI` : Lesson.Category;
+                    LCat.textContent = Stars > Zero ? `${BaseTag} · ${'★'.repeat(Stars)}` : BaseTag;
                     Left.appendChild(LName);
                     Left.appendChild(LCat);
                     const StatusIcon = document.createElement('i');
@@ -5915,7 +5917,7 @@ class Controller {
                 BeatTitle.textContent = Beat.Title;
                 CoachCard.appendChild(BeatTitle);
             }
-            BodyText.textContent = Beat ? Beat.Narration : Entry.Lesson.Summary;
+            this.AiCoach.RenderMarkdownInto(BodyText, Beat ? Beat.Narration : Entry.Lesson.Summary);
         } else if (this.LessonPhase === 'walkthrough') {
             const Step = Entry.Lesson.Steps[this.LessonStepIndex];
             BodyText.textContent = Step ? Step.Prompt : Entry.Lesson.Summary;
@@ -5929,7 +5931,7 @@ class Controller {
         if (this.LessonStepFeedback) {
             const Feed = document.createElement('div');
             Feed.className = 'RetryMistakeStatus';
-            Feed.textContent = this.LessonStepFeedback;
+            this.AiCoach.RenderMarkdownInto(Feed, this.LessonStepFeedback);
             CoachCard.appendChild(Feed);
         }
 
@@ -5964,7 +5966,7 @@ class Controller {
             if (this.LessonAiAnswer) {
                 const AnsBox = document.createElement('div');
                 AnsBox.className = 'BotSpeechBubble';
-                AnsBox.textContent = this.LessonAiAnswer;
+                this.AiCoach.RenderMarkdownInto(AnsBox, this.LessonAiAnswer);
                 CoachCard.appendChild(AnsBox);
             }
         }
@@ -6473,9 +6475,11 @@ class Controller {
                     { Title: '2. The Winning Idea', Fen: TargetFen, MoveUci: BestUci, ArrowFrom: BestUci.slice(Zero, Two), ArrowTo: BestUci.slice(Two, Four), HighlightSquare: BestUci.slice(Zero, Two), Narration: CoachNote },
                     { Title: '3. Mental Checklist', Fen: TargetFen, MoveUci: '', ArrowFrom: '', ArrowTo: '', HighlightSquare: BestUci.slice(Zero, Two), Narration: MentalTrick }
                 ];
+            const PlayerStats = this.StatsView.ComputeStats(this.Store.LoadGames(), null);
             const ReviewLesson = {
                 Id: `ai_rev_${Date.now()}`,
                 SourceGameId: SourceGameId,
+                TargetElo: PlayerStats.MergedElo,
                 Title: LessonTitle,
                 Category: Category,
                 Summary: Summary,
@@ -6540,7 +6544,7 @@ class Controller {
         }
         const CleanTopic = String(TopicInput || '').trim();
         this.LessonGenerating = true;
-        this.LessonGenStatus = 'Scanning position with Stockfish and authoring lesson with DeepSeek...';
+        this.LessonGenStatus = 'Analyzing position and authoring your personalized lesson...';
         this.RenderLessonsPanel();
 
         // Selects a real midgame position from the player's recent games when no specific topic is requested.
@@ -6591,7 +6595,7 @@ class Controller {
                 const Summary = (AiJson && AiJson.Summary) ? AiJson.Summary : `Master the key tactical idea in this position (${BestLine}).`;
                 const StepPrompt = (AiJson && AiJson.StepPrompt) ? AiJson.StepPrompt : 'Study the tension on the board and find the strongest forcing idea!';
                 const CoachNote = (AiJson && AiJson.CoachNote) ? AiJson.CoachNote : `Great find! ${BestSan} seizes the initiative (${BestLine}).`;
-                const DrillGoal = (AiJson && AiJson.DrillGoal) ? AiJson.DrillGoal : 'Play 3 accurate moves against Stockfish to prove you mastered this position.';
+                const DrillGoal = (AiJson && AiJson.DrillGoal) ? AiJson.DrillGoal : 'Play 3 accurate moves against the coach to prove you mastered this position.';
                 const AiSlides = (AiJson && Array.isArray(AiJson.Slides) && AiJson.Slides.length >= Three) ? AiJson.Slides : null;
                 const MovieBeats = AiSlides
                     ? [
@@ -6600,8 +6604,10 @@ class Controller {
                         { Title: AiSlides[Two].Title || '3. Your Game Plan', Fen: TargetFen, MoveUci: '', ArrowFrom: '', ArrowTo: '', HighlightSquare: BestUci.slice(Zero, Two), Narration: AiSlides[Two].Narration || StepPrompt }
                     ]
                     : null;
+                const PlayerStats = this.StatsView.ComputeStats(this.Store.LoadGames(), null);
                 const NewLesson = {
                     Id: `ai_${Date.now()}`,
+                    TargetElo: PlayerStats.MergedElo,
                     Title: LessonTitle,
                     Category: Category,
                     Summary: Summary,

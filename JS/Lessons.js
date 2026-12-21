@@ -944,22 +944,35 @@ class LessonManager {
         }
     }
 
-    // Returns the active course list including any AI-generated custom lessons at the top.
-    GetAllCourses() {
-        // Prepends the AI Custom Lessons course when at least one AI lesson has been created.
-        if (this.AiCustomLessons && this.AiCustomLessons.length > Zero) {
-            const AiCourse = {
-                Id: 'band_ai_custom',
-                BandLabel: 'AI Tailored',
-                Title: 'AI-Created Courses For You',
-                Goal: 'Fix recurring mistakes and sharpen your playing style based on your last 10 games.',
-                CoachName: 'AI Grandmaster Coach',
-                CoachElo: 1800,
-                Lessons: this.AiCustomLessons
-            };
-            return [AiCourse].concat(LessonCourses);
+    // Maps an Elo rating to the corresponding Elo band index (0 to 3).
+    ResolveBandIndexForElo(EloValue) {
+        // Selects the matching course index using BandOneMaxElo, BandTwoMaxElo, and BandThreeMaxElo.
+        const Rating = Number(EloValue) || DefaultStartElo;
+        if (Rating <= BandOneMaxElo) {
+            return Zero;
         }
-        return LessonCourses;
+        if (Rating <= BandTwoMaxElo) {
+            return One;
+        }
+        if (Rating <= BandThreeMaxElo) {
+            return Two;
+        }
+        return Three;
+    }
+
+    // Returns the 4 main Elo courses with AI-generated lessons integrated directly into their matching band.
+    GetAllCourses() {
+        // Clones each core course and prepends matching AI-generated lessons into its Lessons array.
+        const Courses = LessonCourses.map((Course) => Object.assign({}, Course, { Lessons: Course.Lessons.slice() }));
+        if (this.AiCustomLessons && this.AiCustomLessons.length > Zero) {
+            for (let Index = this.AiCustomLessons.length - One; Index >= Zero; Index -= One) {
+                const AiLesson = this.AiCustomLessons[Index];
+                const TargetElo = AiLesson.TargetElo || (AiLesson.Drill && AiLesson.Drill.BotElo) || DefaultStartElo;
+                const BandIdx = Math.min(Courses.length - One, this.ResolveBandIndexForElo(TargetElo));
+                Courses[BandIdx].Lessons.unshift(AiLesson);
+            }
+        }
+        return Courses;
     }
 
     // Loads AI-generated custom lessons from localStorage.

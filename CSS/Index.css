@@ -402,6 +402,38 @@
     color: var(--AccentHover);
 }
 
+.MarkdownBody p {
+    margin: var(--Zero) var(--Zero) var(--RowGap) var(--Zero);
+}
+
+.MarkdownBody p:last-child {
+    margin-bottom: var(--Zero);
+}
+
+.MarkdownBody ul,
+.MarkdownBody ol {
+    margin: var(--Zero) var(--Zero) var(--RowGap) var(--Zero);
+    padding-left: var(--PanelPadding);
+}
+
+.MarkdownBody li {
+    margin-bottom: var(--ActivePressY);
+}
+
+.MarkdownBody strong {
+    color: var(--PanelText);
+    font-weight: var(--CoordWeight);
+}
+
+.MarkdownBody code {
+    background: var(--SurfaceElevated);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--CoordOffsetX);
+    padding: var(--Zero) var(--CoordOffsetX);
+    font-size: var(--SmallFontSize);
+    color: var(--AccentHover);
+}
+
 .BoardColumn {
     display: flex;
     flex-direction: column;

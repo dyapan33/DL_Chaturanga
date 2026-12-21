@@ -250,7 +250,8 @@ class FeedbackManager {
         }
         try {
             window.speechSynthesis.cancel();
-            const Utterance = new SpeechSynthesisUtterance(String(Text));
+            const CleanSpeech = String(Text).replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim();
+            const Utterance = new SpeechSynthesisUtterance(CleanSpeech);
             const Rating = Number(BotElo) || DefaultBotElo;
             if (Rating <= TtsChaoticMaxElo) {
                 Utterance.pitch = TtsPitchChaotic;
