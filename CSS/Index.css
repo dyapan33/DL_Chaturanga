@@ -3274,75 +3274,8 @@
 }
 
 @media (max-width: 950px) {
-    .AcademyRoadmapGrid,
-    .GamesArchiveGrid,
-    .SettingsAdvancedGrid {
+    .AcademyRoadmapGrid {
         grid-template-columns: var(--FullFr);
-    }
-
-    .SettingsPiecesGrid {
-        grid-template-columns: repeat(3, minmax(var(--Zero), var(--FullFr)));
-    }
-
-    .SettingsSliderGrid,
-    .TrophyWallGrid,
-    .SignatureThemeGrid {
-        grid-template-columns: var(--FullFr);
-    }
-
-    .SidebarDropdownMenu {
-        position: static;
-        width: var(--FullPercent);
-        box-shadow: none;
-    }
-
-    .SettingsTabBtn {
-        font-size: var(--MobileSmallSize);
-        padding: var(--MobileButtonPadY) var(--CoordOffsetX);
-        gap: var(--CoordOffsetY);
-    }
-
-    .GamesArchivePanelCard {
-        min-height: auto;
-    }
-
-    .GamesArchiveToolbar {
-        flex-direction: column;
-        align-items: stretch;
-        gap: var(--RowGap);
-    }
-
-    .GamesSearchWrap,
-    .GamesArchiveModeSelect {
-        width: var(--FullPercent);
-        min-width: var(--Zero);
-    }
-
-    .GamesFilterPills {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(var(--Zero), var(--FullFr)));
-        gap: var(--CoordOffsetX);
-        width: var(--FullPercent);
-    }
-
-    .GamesFilterPills .PrimaryButton,
-    .GamesFilterPills .SecondaryButton {
-        width: var(--FullPercent);
-        padding: var(--MobileControlPadding) var(--CoordOffsetX);
-    }
-
-    .GameArchiveCard {
-        padding: var(--MobilePanelPadding);
-        gap: var(--RowGap);
-    }
-
-    .GameArchiveCardActions {
-        width: var(--FullPercent);
-    }
-
-    .GameArchiveCardActions .PrimaryButton,
-    .GameArchiveCardActions .DangerButton {
-        flex: var(--One);
     }
 
     .AcademyLeftColumn {
@@ -3352,22 +3285,29 @@
 
 @media (max-width: 750px) {
     :root {
-        --PanelPadding: var(--MobilePanelPadding);
-        --ControlPadding: var(--MobileControlPadding);
-        --PanelRadius: var(--MobileRadius);
-        --ControlRadius: var(--MobileRadius);
-        --ButtonRadius: var(--MobileRadius);
-        --ButtonPad: var(--MobileButtonPadY);
-        --LayoutGap: var(--MobileGap);
-        --ColumnGap: var(--MobileGap);
-        --RowMarginBottom: var(--MobileGap);
-        --SectionTitleSize: var(--MobileTitleSize);
-        --ControlFontSize: var(--MobileFontSize);
-        --BadgeFontSize: var(--MobileSmallSize);
-        --SmallFontSize: var(--MobileSmallSize);
-        --StatsFormPillSize: var(--MobileFormPillSize);
+        --PanelPadding: 13px;
+        --ControlPadding: 9px;
+        --PanelRadius: 15px;
+        --ControlRadius: 11px;
+        --ButtonRadius: 11px;
+        --ButtonPad: 9px;
+        --LayoutGap: 11px;
+        --ColumnGap: 11px;
+        --RowGap: 7px;
+        --RowMarginBottom: 9px;
+        --SectionTitleSize: 15px;
+        --ControlFontSize: 13px;
+        --BadgeFontSize: 11px;
+        --SmallFontSize: 11px;
+        --LogoFontSize: 21px;
+        --ButtonMinHeight: 39px;
+        --StatsFormPillSize: 19px;
+        --BandArtHeight: 65px;
+        --PromoImageSize: 35px;
+        --MobileMenuTopPad: 57px;
     }
 
+    /* Shell, Floating Menu Button & Slide-Over Navigation Drawer */
     .AppShell {
         flex-direction: column;
         width: var(--FullPercent);
@@ -3376,9 +3316,14 @@
 
     .MobileMenuButton {
         display: inline-flex;
-        padding: var(--MobileControlPadding);
-        top: var(--MobileGap);
-        left: var(--MobileGap);
+        align-items: center;
+        justify-content: center;
+        width: 41px;
+        height: 41px;
+        padding: var(--Zero);
+        top: 9px;
+        left: 9px;
+        border-radius: var(--ControlRadius);
     }
 
     .SidebarBackdrop {
@@ -3399,13 +3344,14 @@
         position: fixed;
         top: var(--Zero);
         left: var(--Zero);
-        width: var(--SidebarWidth);
+        width: 285px;
         max-width: var(--DrawerMaxWidth);
         height: var(--FullHeight);
         z-index: var(--ModalZIndex);
         border-right: var(--ControlBorderWidth) solid var(--PanelBorder);
         border-bottom: none;
-        padding: var(--MobilePanelPadding);
+        padding: 15px 13px;
+        gap: 9px;
         margin-left: var(--Zero);
         transform: translateX(var(--NegativeFullPercent));
         transition: transform var(--MediumTransition) var(--SpringCurve);
@@ -3419,15 +3365,36 @@
         transform: translateX(var(--Zero));
     }
 
+    /* Mobile Puzzles & Tools inline accordion with Down (closed) / Up (open) chevrons */
+    .SidebarDropdownChevron {
+        transform: rotate(90deg);
+    }
+
+    .SidebarDropdownToggle.Open .SidebarDropdownChevron {
+        transform: rotate(-90deg);
+    }
+
+    .SidebarDropdownMenu {
+        position: static;
+        width: var(--FullPercent);
+        padding: 7px;
+        gap: 7px;
+        box-shadow: none;
+        animation: PanelEnter var(--FastTransition) var(--SmoothCurve);
+    }
+
     .SavedGamesList {
         max-height: none;
     }
 
+    /* Main Workspace & Containers */
     .Layout {
-        padding: var(--MobileMenuTopPad) var(--MobileGap) var(--MobilePanelPadding);
-        gap: var(--MobileGap);
+        padding: var(--MobileMenuTopPad) 9px 19px;
+        gap: 11px;
         margin-left: var(--Zero);
         width: var(--FullPercent);
+        flex-direction: column;
+        align-items: stretch;
     }
 
     .BoardColumn,
@@ -3435,6 +3402,11 @@
     .Layout.PreGameLayout .SideColumn,
     .Layout.PreGameLayout.AcademyWideLayout .SideColumn,
     .Panel,
+    .GamesArchivePanelCard,
+    .SettingsCategoryCard,
+    .SettingsSection,
+    .SettingsDrawerRow,
+    .ProfileIdentityBanner,
     .LessonCourseCard,
     .LessonCoachCard,
     .AcademyHeroCard,
@@ -3448,10 +3420,15 @@
         overflow-wrap: anywhere;
     }
 
+    .GamesArchivePanelCard {
+        min-height: auto;
+    }
+
+    /* Chessboard, Eval Bar & Mobile Game Review Controls */
     .BoardWithEvalRow {
         width: var(--FullPercent);
         max-width: var(--FullPercent);
-        gap: var(--CoordOffsetX);
+        gap: 5px;
         justify-content: center;
         --SquareSize: min(65px, calc((100vw - var(--MobileBoardOffset)) * var(--MobileSquareScale)));
     }
@@ -3467,47 +3444,68 @@
 
     .BoardWithEvalRow #BoardPanel .Panel {
         width: auto;
-        padding: var(--MobileControlPadding);
+        padding: 7px;
         max-width: var(--FullPercent);
     }
 
     .BoardReviewBar {
-        padding: var(--CoordOffsetX) var(--MobileControlPadding);
-        gap: var(--CoordOffsetX);
+        padding: 7px 9px;
+        gap: 7px;
     }
 
     .BoardReviewControls {
-        gap: var(--CoordOffsetX);
+        gap: 7px;
     }
 
     .BoardReviewControls .PrimaryButton,
     .BoardReviewControls .HistoryButton {
-        padding: var(--CoordOffsetX) var(--MobileButtonPadX);
-        font-size: var(--MobileFontSize);
+        padding: 7px 11px;
+        font-size: var(--ControlFontSize);
+        min-height: 35px;
     }
 
     .BoardReviewMoveText {
-        font-size: var(--MobileSmallSize);
-        line-height: 1.3;
+        font-size: var(--SmallFontSize);
+        line-height: 1.35;
     }
 
-    .AcademyRoadmapGrid {
-        grid-template-columns: var(--FullFr);
-        gap: var(--MobileGap);
+    .BoardHintBar {
+        justify-content: center;
+        text-align: center;
+        font-size: var(--SmallFontSize);
+        gap: 5px;
     }
 
-    .AcademyLeftColumn,
-    .AcademyRightColumn {
-        gap: var(--MobileGap);
+    .Coord {
+        font-size: var(--MobileCoordFontSize);
     }
 
+    /* Uniform Touch-Friendly Inputs, Buttons & Badges */
     .TextInput,
+    .SelectInput,
     select {
-        font-size: var(--MobileInputFontSize);
-        padding: var(--MobileControlPadding) var(--MobileButtonPadX);
+        font-size: 13px;
+        padding: 9px 11px;
+        min-height: var(--ButtonMinHeight);
         width: var(--FullPercent);
         max-width: var(--FullPercent);
         min-width: var(--Zero);
+    }
+
+    .GamesArchiveSearch {
+        padding-left: 35px;
+    }
+
+    .PrimaryButton,
+    .SecondaryButton,
+    .DangerButton,
+    .HistoryButton {
+        min-height: var(--ButtonMinHeight);
+        padding: 7px 11px;
+        font-size: 13px;
+        min-width: var(--Zero);
+        max-width: var(--FullPercent);
+        gap: 5px;
     }
 
     .Controls,
@@ -3523,39 +3521,26 @@
     .OpponentBannerCard,
     .TournamentMatchCard,
     .TournamentPlayerList,
-    .StatsHeroGrid,
     .StatsFormStrip {
         flex-wrap: wrap;
-        gap: var(--CoordOffsetX);
+        gap: 7px;
         max-width: var(--FullPercent);
-    }
-
-    .PrimaryButton,
-    .SecondaryButton,
-    .DangerButton,
-    .HistoryButton {
-        padding: var(--MobileButtonPadY) var(--MobileButtonPadX);
-        font-size: var(--MobileFontSize);
-        min-width: var(--Zero);
-        max-width: var(--FullPercent);
-        gap: var(--CoordOffsetX);
     }
 
     .Controls .PrimaryButton,
     .Controls .SecondaryButton,
     .Controls .DangerButton {
-        flex: var(--One) var(--One) auto;
+        flex: var(--One) var(--One) calc(var(--HalfPercent) - 5px);
         min-width: var(--Zero);
     }
 
     .ReviewAskRow .TextInput {
-        flex: var(--One) var(--One) auto;
-        min-width: var(--Zero);
+        flex: var(--One) var(--One) var(--FullPercent);
     }
 
     .ReviewAskRow .PrimaryButton,
     .ReviewAskRow .SecondaryButton {
-        flex-shrink: var(--Zero);
+        flex: var(--One);
     }
 
     .Badge,
@@ -3567,47 +3552,272 @@
     .ClockBadge,
     .MaterialLeadBadge,
     .SavedGamePill,
-    .ReviewEvalSwing {
-        padding: var(--MobileBadgePadY) var(--MobileBadgePadX);
-        font-size: var(--MobileSmallSize);
+    .ReviewEvalSwing,
+    .PlayerBadgeChip {
+        padding: 3px 9px;
+        font-size: 11px;
         max-width: var(--FullPercent);
         white-space: normal;
         line-height: 1.25;
     }
 
-    .StatsHeroGrid .ReviewAccuracyCard,
-    .ReviewAccuracyGrid .ReviewAccuracyCard {
-        padding: var(--MobileControlPadding);
-        min-width: calc(var(--HalfPercent) - var(--CoordOffsetX));
+    /* Mobile Settings Studio (Hub, Preferences in Pigments, Data & Backup) */
+    .ProfileIdentityBanner {
+        padding: 13px;
+        gap: 9px;
     }
 
-    .ReviewAccuracyValue {
-        font-size: var(--SectionTitleSize);
+    .ProfileIdentityTop {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 7px;
+    }
+
+    .SettingsDrawerRow {
+        padding: 13px;
+        gap: 11px;
+    }
+
+    .SettingsSubpageTop {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 9px;
+        margin-bottom: 11px;
+    }
+
+    .SettingsHeaderActions {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(var(--Zero), var(--FullFr)));
+        gap: 7px;
+        width: var(--FullPercent);
+    }
+
+    .SettingsHeaderActions .SecondaryButton,
+    .SettingsHeaderActions .DangerButton {
+        width: var(--FullPercent);
+        padding: 7px 5px;
+        font-size: 11px;
+        white-space: normal;
+        text-align: center;
+    }
+
+    .SettingsTabsBar {
+        margin-bottom: 11px;
+    }
+
+    .SettingsTabBtn {
+        flex-direction: column;
+        gap: 3px;
+        padding: 7px 3px;
+        font-size: 11px;
+        text-align: center;
+        line-height: 1.15;
+    }
+
+    .SettingsModeSlider {
+        max-width: var(--FullPercent);
+        width: var(--FullPercent);
+    }
+
+    .SettingsSliderGrid,
+    .SignatureThemeGrid,
+    .SettingsAdvancedGrid {
+        grid-template-columns: var(--FullFr);
+        gap: 9px;
+    }
+
+    .SettingsRangeInput::-webkit-slider-thumb {
+        width: 21px;
+        height: 21px;
+    }
+
+    .SettingsMiniBoardRow {
+        flex-direction: column;
+        align-items: center;
+        gap: 11px;
+    }
+
+    .SettingsBoardPresets {
+        width: var(--FullPercent);
+    }
+
+    .SettingsBoardPresetGrid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(var(--Zero), var(--FullFr)));
+        gap: 7px;
+    }
+
+    .SettingsBoardPresetBtn {
+        width: var(--FullPercent);
+        justify-content: flex-start;
+    }
+
+    .SettingsSwatchRow {
+        gap: 9px;
+    }
+
+    .SettingsColorPill {
+        flex: var(--One) var(--One) auto;
+        justify-content: center;
+    }
+
+    .SettingsPiecesGrid {
+        grid-template-columns: repeat(3, minmax(var(--Zero), var(--FullFr)));
+        gap: 7px;
+    }
+
+    .SettingsPieceCard {
+        padding: 9px 5px;
+    }
+
+    .SettingsBgActions {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 7px;
+    }
+
+    .SettingsBgActions .PrimaryButton,
+    .SettingsBgActions .SecondaryButton,
+    .SettingsBgActions .DangerButton {
+        width: var(--FullPercent);
+    }
+
+    /* Mobile Lessons & Academy */
+    .AcademyRoadmapGrid {
+        grid-template-columns: var(--FullFr);
+        gap: 11px;
+    }
+
+    .AcademyLeftColumn,
+    .AcademyRightColumn {
+        position: static;
+        gap: 11px;
+    }
+
+    .LessonCourseCard {
+        padding: 11px;
+        gap: 9px;
+    }
+
+    .LessonCourseHeader {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 7px;
+    }
+
+    .LessonCourseHeader .SecondaryButton,
+    .LessonCourseHeader .PrimaryButton {
+        width: var(--FullPercent);
+    }
+
+    .AcademyRankRow {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 7px;
     }
 
     .SkillTreeBranch {
-        padding-left: var(--MobilePanelPadding);
-        margin-left: var(--CoordOffsetX);
-        gap: var(--CoordOffsetX);
+        padding-left: 15px;
+        margin-left: 5px;
+        gap: 7px;
     }
 
     .SkillTreeBranch .LessonRow::before {
-        left: calc(var(--MobilePanelPadding) * var(--NegativeOne) - var(--CoordOffsetX));
+        left: -19px;
     }
 
     .LessonRow {
-        padding: var(--MobileControlPadding) var(--MobileButtonPadX);
-        font-size: var(--MobileFontSize);
+        padding: 9px 11px;
+        font-size: 13px;
+        align-items: center;
     }
 
-    .BoardHintBar {
-        justify-content: center;
-        text-align: center;
-        font-size: var(--MobileSmallSize);
-        gap: var(--CoordOffsetX);
+    .LessonRowLeft {
+        min-width: var(--Zero);
+        flex: var(--One);
     }
 
-    .Coord {
-        font-size: var(--MobileCoordFontSize);
+    /* Mobile Your Games Archive */
+    .GamesArchiveToolbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 9px;
+    }
+
+    .GamesSearchWrap,
+    .GamesArchiveModeSelect {
+        width: var(--FullPercent);
+        min-width: var(--Zero);
+    }
+
+    .GamesFilterPills {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(var(--Zero), var(--FullFr)));
+        gap: 5px;
+        width: var(--FullPercent);
+    }
+
+    .GamesFilterPills .PrimaryButton,
+    .GamesFilterPills .SecondaryButton {
+        width: var(--FullPercent);
+        padding: 7px 3px;
+        font-size: 11px;
+    }
+
+    .GamesArchiveGrid {
+        grid-template-columns: var(--FullFr);
+        gap: 9px;
+    }
+
+    .GameArchiveCard {
+        padding: 11px;
+        gap: 9px;
+    }
+
+    .GameArchiveCardActions {
+        width: var(--FullPercent);
+    }
+
+    .GameArchiveCardActions .PrimaryButton,
+    .GameArchiveCardActions .DangerButton {
+        flex: var(--One);
+    }
+
+    /* Mobile Stats & Achievements Wall */
+    .StatsHeroGrid {
+        grid-template-columns: repeat(2, minmax(var(--Zero), var(--FullFr)));
+        gap: 7px;
+    }
+
+    .StatsHeroGrid .ReviewAccuracyCard,
+    .ReviewAccuracyGrid .ReviewAccuracyCard {
+        padding: 9px;
+        min-width: var(--Zero);
+    }
+
+    .ReviewAccuracyValue {
+        font-size: 19px;
+    }
+
+    .TrophyWallGrid {
+        grid-template-columns: var(--FullFr);
+        gap: 9px;
+    }
+
+    .StatsSectionBox .GamesFilterPills {
+        grid-template-columns: repeat(3, minmax(var(--Zero), var(--FullFr)));
+    }
+
+    /* Mobile Toasts & Full-Screen Celebrations */
+    .GamifyToast {
+        top: 57px;
+        left: 9px;
+        right: 9px;
+        padding: 9px 13px;
+    }
+
+    .StreakCelebrationCard,
+    .ChestModalCard {
+        padding: 23px 15px;
     }
 }

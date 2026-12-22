@@ -10,13 +10,13 @@
             <stop offset="100%" stop-color="#1E293B"/>
         </linearGradient>
     </defs>
-    <!-- Handles -->
+    <!-- Handles & Stem behind cup -->
     <path d="M18 16H11C11 26 15 31 22 31" stroke="#F59E0B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="M46 16H53C53 26 49 31 42 31" stroke="#F59E0B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-    <!-- Cup Body -->
+    <rect x="28" y="37" width="8" height="12" rx="2" fill="url(#ChampGold)"/>
+    <!-- Cup Body cleanly on top -->
     <path d="M17 11H47V24C47 33.5 40.5 40 32 40C23.5 40 17 33.5 17 24V11Z" fill="url(#ChampGold)" stroke="#FEF08A" stroke-width="1.5" stroke-linejoin="round"/>
-    <!-- Stem & Base -->
-    <rect x="28" y="39" width="8" height="10" rx="2" fill="url(#ChampGold)"/>
+    <!-- Base -->
     <path d="M21 51C21 49.3 22.3 48 24 48H40C41.7 48 43 49.3 43 51V55H21V51Z" fill="url(#ChampBase)" stroke="#F59E0B" stroke-width="1.5"/>
     <rect x="17" y="55" width="30" height="4" rx="2" fill="#F59E0B"/>
     <!-- Center Star -->

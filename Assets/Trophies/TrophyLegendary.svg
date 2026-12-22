@@ -8,9 +8,9 @@
     </defs>
     <path d="M9 7.5H4.8C4.8 14.2 7.5 17.2 11.5 17.2" stroke="#FBBF24" stroke-width="2.2" stroke-linecap="round"/>
     <path d="M23 7.5H27.2C27.2 14.2 24.5 17.2 20.5 17.2" stroke="#FBBF24" stroke-width="2.2" stroke-linecap="round"/>
+    <rect x="14" y="18.5" width="4" height="6.5" fill="#F59E0B"/>
     <path d="M8.5 4.5H23.5V12.5C23.5 17 20.2 20.5 16 20.5C11.8 20.5 8.5 17 8.5 12.5V4.5Z" fill="url(#LegCup)" stroke="#FEF08A" stroke-width="1.2"/>
     <path d="M16 7.8L17.4 10.7L20.5 11.1L18.2 13.3L18.8 16.4L16 14.9L13.2 16.4L13.8 13.3L11.5 11.1L14.6 10.7L16 7.8Z" fill="#FFFBEB"/>
-    <rect x="14" y="20.2" width="4" height="4.5" fill="#F59E0B"/>
     <rect x="9" y="24.5" width="14" height="3.2" rx="1.6" fill="#D97706" stroke="#FEF08A" stroke-width="0.8"/>
     <circle cx="26" cy="5" r="1.4" fill="#FEF08A">
         <animate attributeName="opacity" values="0.25;1;0.25" dur="1.9s" repeatCount="indefinite"/>

@@ -2499,7 +2499,7 @@ class Controller {
         MenuEl.classList.remove('Hidden');
         ToggleBtn.classList.add('Open');
         ToggleBtn.setAttribute('aria-expanded', 'true');
-        const DesktopBreakpointPx = 950;
+        const DesktopBreakpointPx = 750;
         const FlyoutGapPx = Nine;
         const EdgeMarginPx = Ten;
         if (window.innerWidth > DesktopBreakpointPx) {

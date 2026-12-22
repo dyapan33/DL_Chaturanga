@@ -8,7 +8,7 @@
     </defs>
     <path d="M9 8H6C6 13.5 8 16 11.5 16" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/>
     <path d="M23 8H26C26 13.5 24 16 20.5 16" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/>
+    <rect x="14" y="18.5" width="4" height="6.5" fill="#94A3B8"/>
     <path d="M9 5H23V12.5C23 16.8 19.9 20 16 20C12.1 20 9 16.8 9 12.5V5Z" fill="url(#SilverCup)" stroke="#E2E8F0" stroke-width="1"/>
-    <rect x="14" y="19.5" width="4" height="5" fill="#94A3B8"/>
     <rect x="10.5" y="24.5" width="11" height="3" rx="1.5" fill="#64748B"/>
 </svg>
