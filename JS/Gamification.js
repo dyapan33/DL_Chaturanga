@@ -1,6 +1,6 @@
 // Defines storage keys, XP curves, ranks, achievements, badges, and unlockable Signature Themes.
-const GamifyStorageKey = 'ValexChessGamify_v1';
-const GamifyLegacyAcademyKey = 'ValexChessAcademy_v1';
+const GamifyStorageKey = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.Gamify : 'ValexChessGamify_v1';
+const GamifyLegacyAcademyKey = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.Academy : 'ValexChessAcademy_v1';
 const GamifyBaseLevelXp = 150;
 const GamifyLevelStepXp = 75;
 const GamifyMaxPinnedBadges = Three;

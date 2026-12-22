@@ -15,6 +15,46 @@ const TierAdvancedMax = 2050;
 
 const ValidModes = ['all', 'daily', 'random'];
 const ValidTiers = ['auto', '800', '1300', '1800', '2300'];
+const RateLimitWindowMs = 60000;
+const RateLimitMaxRequests = 65;
+const RateLimitMaxBuckets = 500;
+const RateLimitBuckets = new Map();
+
+// Resolves a best-effort client IP address from Vercel proxy headers.
+function ResolveClientIp(Request) {
+    const Forwarded = Request && Request.headers ? Request.headers['x-forwarded-for'] : '';
+    if (typeof Forwarded === 'string' && Forwarded.trim()) {
+        return Forwarded.split(',')[0].trim();
+    }
+    const RealIp = Request && Request.headers ? Request.headers['x-real-ip'] : '';
+    if (typeof RealIp === 'string' && RealIp.trim()) {
+        return RealIp.trim();
+    }
+    return 'unknown';
+}
+
+// Applies a sliding-window per-IP rate limit to protect the public Puzzle API.
+function CheckPuzzleRateLimit(Request) {
+    const Now = Date.now();
+    if (RateLimitBuckets.size > RateLimitMaxBuckets) {
+        for (const [Key, Entry] of RateLimitBuckets.entries()) {
+            if (Now > Entry.ResetAt) {
+                RateLimitBuckets.delete(Key);
+            }
+        }
+    }
+    const Ip = ResolveClientIp(Request);
+    const Existing = RateLimitBuckets.get(Ip);
+    if (!Existing || Now > Existing.ResetAt) {
+        const Fresh = { Count: 1, ResetAt: Now + RateLimitWindowMs };
+        RateLimitBuckets.set(Ip, Fresh);
+        return { Allowed: true, Remaining: RateLimitMaxRequests - 1, RetryAfterSec: 0 };
+    }
+    Existing.Count += 1;
+    const Remaining = Math.max(0, RateLimitMaxRequests - Existing.Count);
+    const RetryAfterSec = Math.max(1, Math.ceil((Existing.ResetAt - Now) / 1000));
+    return { Allowed: Existing.Count <= RateLimitMaxRequests, Remaining: Remaining, RetryAfterSec: RetryAfterSec };
+}
 
 // Maps a player Elo to the closest puzzle tier key (port of ResolveAutoTier).
 function ResolveAutoTier(Rating) {
@@ -83,6 +123,17 @@ module.exports = function Handler(Request, Response) {
     if (Method !== 'GET') {
         ApplyCommonHeaders(Response, 'no-store');
         Response.status(405).json({ error: 'Method not allowed. This API is read-only.', allowed: ['GET', 'OPTIONS'] });
+        return;
+    }
+
+    // Enforces per-IP sliding-window rate limiting on all GET requests.
+    const RateInfo = CheckPuzzleRateLimit(Request);
+    Response.setHeader('X-RateLimit-Limit', String(RateLimitMaxRequests));
+    Response.setHeader('X-RateLimit-Remaining', String(RateInfo.Remaining));
+    if (!RateInfo.Allowed) {
+        ApplyCommonHeaders(Response, 'no-store');
+        Response.setHeader('Retry-After', String(RateInfo.RetryAfterSec));
+        Response.status(429).json({ error: 'Too many requests. Please try again shortly.' });
         return;
     }
 

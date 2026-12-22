@@ -368,6 +368,32 @@ class BotSelectorView {
         Box.className = 'MultiplayerSection';
         Box.appendChild(this.BuildNameRow());
 
+        // Creates the one-time Terms & Fair Play acceptance checkbox when not yet accepted.
+        const NeedsTerms = typeof ValexIsTermsAccepted === 'function' ? !ValexIsTermsAccepted() : false;
+        let TermsCheck = null;
+        if (NeedsTerms) {
+            const TermsLabel = document.createElement('label');
+            TermsLabel.className = 'HistoryStatus';
+            TermsLabel.style.display = 'flex';
+            TermsLabel.style.alignItems = 'flex-start';
+            TermsLabel.style.gap = '7px';
+            TermsLabel.style.cursor = 'pointer';
+            TermsCheck = document.createElement('input');
+            TermsCheck.type = 'checkbox';
+            const TermsSpan = document.createElement('span');
+            TermsSpan.textContent = 'I agree to the ';
+            const TermsA = document.createElement('a');
+            TermsA.href = 'Terms.html';
+            TermsA.target = '_blank';
+            TermsA.rel = 'noopener noreferrer';
+            TermsA.textContent = 'Terms & Conditions and Fair Play Rules';
+            TermsSpan.appendChild(TermsA);
+            TermsSpan.appendChild(document.createTextNode(' before playing online.'));
+            TermsLabel.appendChild(TermsCheck);
+            TermsLabel.appendChild(TermsSpan);
+            Box.appendChild(TermsLabel);
+        }
+
         // Creates the Create Game button that generates a room code and shareable link.
         const CreateBtn = document.createElement('button');
         CreateBtn.type = 'button';
@@ -379,6 +405,13 @@ class BotSelectorView {
         CreateBtn.appendChild(PlusIcon);
         CreateBtn.appendChild(CreateLabel);
         CreateBtn.addEventListener('click', () => {
+            if (TermsCheck && !TermsCheck.checked) {
+                this.SetStatusNotice('Please accept the Terms & Conditions and Fair Play Rules first.');
+                return;
+            }
+            if (TermsCheck && TermsCheck.checked && typeof ValexSetTermsAccepted === 'function') {
+                ValexSetTermsAccepted(true);
+            }
             const Name = (this.NameInput ? this.NameInput.value : this.PlayerName).trim();
             this.PlayerName = Name;
             if (Name === '') {
@@ -503,6 +536,43 @@ class BotSelectorView {
             QueueBox.appendChild(CancelBtn);
             Box.appendChild(QueueBox);
         } else {
+            const NeedsPublicTerms = typeof ValexIsTermsAccepted === 'function' ? !ValexIsTermsAccepted() : false;
+            this.PublicTermsCheck = null;
+            if (NeedsPublicTerms) {
+                const TermsLabel = document.createElement('label');
+                TermsLabel.className = 'HistoryStatus';
+                TermsLabel.style.display = 'flex';
+                TermsLabel.style.alignItems = 'flex-start';
+                TermsLabel.style.gap = '7px';
+                TermsLabel.style.cursor = 'pointer';
+                const PublicCheck = document.createElement('input');
+                PublicCheck.type = 'checkbox';
+                this.PublicTermsCheck = PublicCheck;
+                const TermsSpan = document.createElement('span');
+                TermsSpan.textContent = 'I agree to the ';
+                const TermsA = document.createElement('a');
+                TermsA.href = 'Terms.html';
+                TermsA.target = '_blank';
+                TermsA.rel = 'noopener noreferrer';
+                TermsA.textContent = 'Terms & Conditions and Fair Play Rules';
+                TermsSpan.appendChild(TermsA);
+                TermsSpan.appendChild(document.createTextNode(' (no engines, no sandbagging, safe names only).'));
+                TermsLabel.appendChild(PublicCheck);
+                TermsLabel.appendChild(TermsSpan);
+                Box.appendChild(TermsLabel);
+            } else {
+                const RulesNote = document.createElement('div');
+                RulesNote.className = 'HistoryStatus';
+                RulesNote.textContent = 'Fair Play: No external engines, no sandbagging, and safe display names only (no player chat). ';
+                const RulesLink = document.createElement('a');
+                RulesLink.href = 'Terms.html';
+                RulesLink.target = '_blank';
+                RulesLink.rel = 'noopener noreferrer';
+                RulesLink.textContent = 'Read Fair Play & Conduct Rules';
+                RulesNote.appendChild(RulesLink);
+                Box.appendChild(RulesNote);
+            }
+
             const FindBtn = document.createElement('button');
             FindBtn.type = 'button';
             FindBtn.className = 'PrimaryButton';
@@ -556,7 +626,14 @@ class BotSelectorView {
 
     // Validates the player name and invokes OnJoinPublicLobby with current setup choices.
     TriggerPublicSearch() {
-        // Reads the display name and selected time control before joining the public queue.
+        // Verifies Terms acceptance, reads the display name and time control before joining the public queue.
+        if (this.PublicTermsCheck && !this.PublicTermsCheck.checked) {
+            this.SetPublicStatus('Please accept the Terms & Conditions and Fair Play Rules first.');
+            return;
+        }
+        if (this.PublicTermsCheck && this.PublicTermsCheck.checked && typeof ValexSetTermsAccepted === 'function') {
+            ValexSetTermsAccepted(true);
+        }
         const Name = (this.NameInput ? this.NameInput.value : this.PlayerName).trim();
         this.PlayerName = Name;
         if (Name === '') {

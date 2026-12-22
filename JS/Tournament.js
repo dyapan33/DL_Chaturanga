@@ -1,8 +1,8 @@
 // Defines transport prefixes and knockout validation rules for Valex Chess Tournaments.
 const TournamentRelayHttpPrefix = 'https://ntfy.sh/ValexChessTourn_';
 const TournamentRelayWsPrefix = 'wss://ntfy.sh/ValexChessTourn_';
-const TournamentChannelPrefix = 'ValexChessTournChan_';
-const TournamentStoragePrefix = 'ValexChessTournStore_';
+const TournamentChannelPrefix = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.TournChanPrefix : 'ValexChessTournChan_';
+const TournamentStoragePrefix = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.TournStorePrefix : 'ValexChessTournStore_';
 const TournamentCodeLength = Five;
 const TournamentIdLength = Nine;
 const TournamentMinPlayers = Four;
@@ -253,6 +253,45 @@ class TournamentManager {
             Match.FairPlay.BlackTier = Packet.Tier;
             Match.FairPlay.BlackScore = Packet.Score;
         }
+        this.BroadcastState();
+        this.NotifyUi();
+    }
+
+    // Sends a live PlayerReport alert for a tournament match to the Tournament Host.
+    ReportPlayerToHost(MatchId, ReportedName, Reason) {
+        // Publishes a PlayerReport packet and applies it locally if this peer is the Host.
+        if (!MatchId) {
+            return;
+        }
+        const Packet = {
+            Kind: 'PlayerReport',
+            SenderId: this.PeerId,
+            MatchId: MatchId,
+            ReportedName: String(ReportedName || 'Opponent'),
+            Reason: String(Reason || 'Reported')
+        };
+        this.PublishPacket(Packet);
+        if (this.IsHost) {
+            this.ApplyPlayerReportAsHost(Packet);
+        }
+    }
+
+    // Records a player report alert on the authoritative Tournament Host so they can review or disqualify.
+    ApplyPlayerReportAsHost(Packet) {
+        // Attaches PlayerReport metadata onto the active match and broadcasts state to the Host UI.
+        if (!this.IsHost || !this.State || !this.State.Rounds || this.State.Rounds.length === Zero) {
+            return;
+        }
+        const LatestRound = this.State.Rounds[this.State.Rounds.length - One];
+        const Match = LatestRound.Matches.find((Item) => Item.Id === Packet.MatchId);
+        if (!Match) {
+            return;
+        }
+        Match.PlayerReport = {
+            ReportedName: String(Packet.ReportedName || 'Opponent'),
+            Reason: String(Packet.Reason || 'Reported'),
+            At: Date.now()
+        };
         this.BroadcastState();
         this.NotifyUi();
     }
@@ -540,6 +579,10 @@ class TournamentManager {
         }
         if (Packet.Kind === 'FairPlayReport' && this.IsHost) {
             this.ApplyFairPlayReportAsHost(Packet);
+            return;
+        }
+        if (Packet.Kind === 'PlayerReport' && this.IsHost) {
+            this.ApplyPlayerReportAsHost(Packet);
             return;
         }
 

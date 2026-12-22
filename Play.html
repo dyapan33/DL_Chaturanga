@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="referrer" content="no-referrer">
+    <meta name="theme-color" content="#059BFA">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Valex Chess">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta property="og:title" content="Valex Chess">
+    <meta property="og:description" content="Play chess against smart AI bots, friends, random public opponents, and tailored puzzles — zero sign-up, zero ads.">
+    <meta property="og:image" content="Assets/Logo/ValexLogo.svg">
+    <title>Valex Chess</title>
+    <link rel="manifest" href="Manifest.json">
+    <link rel="icon" type="image/svg+xml" href="Assets/Logo/ValexLogo.svg">
+    <link rel="apple-touch-icon" href="Assets/Logo/ValexLogo.svg">
+    <link rel="stylesheet" href="CSS/Style.css">
+    <link rel="stylesheet" href="CSS/Index.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/peerjs@latest/dist/peerjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/markdown-it@14.1.0/dist/markdown-it.min.js"></script>
+</head>
+<body>
+    <div id="ValexCustomBgLayer" class="CustomBgLayer Hidden" aria-hidden="true"></div>
+    <div class="AppShell">
+        <button id="MobileMenuButton" class="MobileMenuButton" type="button" aria-label="Open menu">
+            <i data-lucide="menu"></i>
+        </button>
+        <div id="SidebarBackdrop" class="SidebarBackdrop"></div>
+
+        <aside id="AppSidebar" class="AppSidebar">
+            <div class="SidebarHeader">
+                <h1 id="SidebarLogo" class="SidebarLogo">Valex Chess</h1>
+                <br>
+                <p><i>D Letten app</i></p>
+                <div class="SidebarToolbar">
+                    <button id="SidebarCloseButton" class="SidebarIconButton" type="button" title="Close sidebar" aria-label="Close sidebar">
+                        <i data-lucide="panel-left-close"></i>
+                    </button>
+                    <button id="SidebarAudioButton" class="SidebarIconButton" type="button" title="Toggle sound" aria-label="Toggle sound">
+                        <i data-lucide="volume-2"></i>
+                    </button>
+                    <button id="SidebarSettingsButton" class="SidebarIconButton" type="button" title="Settings" aria-label="Settings">
+                        <i data-lucide="settings"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="SidebarDivider"></div>
+            <button id="SidebarHomeButton" class="SecondaryButton SidebarActionBtn" type="button">
+                <span class="SidebarActionInner">
+                    <i data-lucide="home"></i>
+                    <span>Home</span>
+                </span>
+            </button>
+            <button id="SidebarGamesButton" class="SecondaryButton SidebarActionBtn" type="button">
+                <span class="SidebarActionInner">
+                    <i data-lucide="history"></i>
+                    <span>Your Games</span>
+                </span>
+            </button>
+            <button id="SidebarLessonsButton" class="SecondaryButton SidebarActionBtn" type="button">
+                <span class="SidebarActionInner">
+                    <i data-lucide="graduation-cap"></i>
+                    <span>Lessons</span>
+                </span>
+            </button>
+            <button id="SidebarTournamentButton" class="SecondaryButton SidebarActionBtn" type="button">
+                <span class="SidebarActionInner">
+                    <i data-lucide="trophy"></i>
+                    <span>Tournaments</span>
+                </span>
+            </button>
+            <button id="SidebarStatsButton" class="SecondaryButton SidebarActionBtn" type="button">
+                <span class="SidebarActionInner">
+                    <i data-lucide="bar-chart-3"></i>
+                    <span>Stats</span>
+                </span>
+            </button>
+            <div class="SidebarDivider"></div>
+            <div class="SidebarDropdown">
+                <button id="SidebarPuzzlesToggleButton" class="SecondaryButton SidebarActionBtn SidebarDropdownToggle" type="button" aria-expanded="false">
+                    <span class="SidebarActionInner">
+                        <i data-lucide="puzzle"></i>
+                        <span>Puzzles</span>
+                    </span>
+                    <i data-lucide="chevron-right" class="SidebarDropdownChevron"></i>
+                </button>
+                <div id="SidebarPuzzlesMenu" class="SidebarPuzzleGroup SidebarDropdownMenu Hidden">
+                    <button id="SidebarDailyPuzzleButton" class="SecondaryButton SidebarActionBtn" type="button">
+                        <span class="SidebarActionInner">
+                            <i data-lucide="sparkles"></i>
+                            <span>Daily Puzzle</span>
+                        </span>
+                    </button>
+                    <button id="SidebarRandomPuzzleButton" class="SecondaryButton SidebarActionBtn" type="button">
+                        <span class="SidebarActionInner">
+                            <i data-lucide="puzzle"></i>
+                            <span>Random Puzzle</span>
+                        </span>
+                    </button>
+                    <button id="SidebarTailoredPuzzleButton" class="SecondaryButton SidebarActionBtn" type="button">
+                        <span class="SidebarActionInner">
+                            <i data-lucide="brain"></i>
+                            <span>Tailored Puzzles</span>
+                        </span>
+                    </button>
+                    <button id="SidebarPuzzleRushButton" class="SecondaryButton SidebarActionBtn" type="button">
+                        <span class="SidebarActionInner">
+                            <i data-lucide="zap"></i>
+                            <span>Puzzle Rush</span>
+                        </span>
+                    </button>
+                    <button id="SidebarPuzzleBattleButton" class="SecondaryButton SidebarActionBtn" type="button">
+                        <span class="SidebarActionInner">
+                            <i data-lucide="swords"></i>
+                            <span>Puzzle Battle</span>
+                        </span>
+                    </button>
+                </div>
+            </div>
+            <div class="SidebarDropdown">
+                <button id="SidebarToolsToggleButton" class="SecondaryButton SidebarActionBtn SidebarDropdownToggle" type="button" aria-expanded="false">
+                    <span class="SidebarActionInner">
+                        <i data-lucide="compass"></i>
+                        <span>Tools</span>
+                    </span>
+                    <i data-lucide="chevron-right" class="SidebarDropdownChevron"></i>
+                </button>
+                <div id="SidebarToolsMenu" class="SidebarPuzzleGroup SidebarDropdownMenu Hidden">
+                    <button id="SidebarAnalysisButton" class="SecondaryButton SidebarActionBtn" type="button">
+                        <span class="SidebarActionInner">
+                            <i data-lucide="microscope"></i>
+                            <span>Analysis Board</span>
+                        </span>
+                    </button>
+                    <button id="SidebarExplorerButton" class="SecondaryButton SidebarActionBtn" type="button">
+                        <span class="SidebarActionInner">
+                            <i data-lucide="book-open"></i>
+                            <span>Opening Explorer</span>
+                        </span>
+                    </button>
+                    <button id="SidebarDrillsButton" class="SecondaryButton SidebarActionBtn" type="button">
+                        <span class="SidebarActionInner">
+                            <i data-lucide="target"></i>
+                            <span>Endgame Drills</span>
+                        </span>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <main id="WorkspaceLayout" class="Layout PreGameLayout">
+            <section id="BoardColumn" class="BoardColumn Hidden">
+                <div class="BoardWithEvalRow">
+                    <div id="EvalBar" class="EvalBar Hidden" aria-label="Position evaluation">
+                        <div id="EvalBarFill" class="EvalBarFill"></div>
+                        <span id="EvalBarTopLabel" class="EvalBarLabel EvalBarTopLabel"></span>
+                        <span id="EvalBarBottomLabel" class="EvalBarLabel EvalBarBottomLabel">0.0</span>
+                    </div>
+                    <div id="BoardPanel"></div>
+                </div>
+                <div id="BoardReviewBar" class="BoardReviewBar Hidden"></div>
+                <div id="PromotionPanel" class="Hidden"></div>
+                <div id="DrawOfferPanel" class="Hidden"></div>
+            </section>
+
+            <aside id="SideColumn" class="SideColumn">
+                <div id="OpponentBanner" class="Hidden"></div>
+                <div id="BotSelector"></div>
+                <div id="GamesArchivePanel" class="Hidden"></div>
+                <div id="SettingsPanel" class="Hidden"></div>
+                <div id="StatsPanel" class="Hidden"></div>
+                <div id="LessonsPanel" class="Hidden"></div>
+                <div id="TournamentPanel" class="Hidden"></div>
+                <div id="ToolsPanel" class="Hidden"></div>
+                <div id="PuzzlePanel" class="Hidden"></div>
+                <div id="GameReviewPanel" class="Hidden"></div>
+                <div id="SandboxPanel" class="Hidden"></div>
+                <div id="MoveList" class="Hidden"></div>
+
+                <div id="GameControls" class="Controls Hidden">
+                    <button id="UndoButton" class="PrimaryButton" type="button">
+                        <i data-lucide="rotate-ccw"></i>
+                        <span id="UndoButtonText">Undo</span>
+                    </button>
+
+                    <button id="DrawButton" class="SecondaryButton" type="button">
+                        <i data-lucide="handshake"></i>
+                        <span id="DrawButtonText">Draw Request</span>
+                    </button>
+
+                    <button id="ResignButton" class="DangerButton" type="button">
+                        <i data-lucide="flag"></i>
+                        <span>Resign</span>
+                    </button>
+                </div>
+                
+                <div id="PostGameControls" class="Controls Hidden">
+                    <button id="ReviewGameButton" class="PrimaryButton Hidden" type="button">
+                        <i data-lucide="sparkles"></i>
+                        <span>Game Review</span>
+                    </button>
+
+                    <button id="RematchButton" class="SecondaryButton Hidden" type="button">
+                        <i data-lucide="repeat"></i>
+                        <span>Rematch</span>
+                    </button>
+
+                    <button id="NewGameButton" class="SecondaryButton" type="button">
+                        <i data-lucide="refresh-cw"></i>
+                        <span>New Game</span>
+                    </button>
+                </div>
+                <div id="StatusPanel" class="Hidden"></div>
+            </aside>
+        </main>
+    </div>
+    <div id="StreakToast" class="StreakToast Hidden" aria-live="polite"></div>
+    <div id="ChestOverlay" class="ChestOverlay Hidden" aria-live="polite"></div>
+    <div id="GamifyToast" class="GamifyToast Hidden" aria-live="polite"></div>
+    <div id="ConsentBanner" class="ConsentBanner Hidden" role="dialog" aria-label="Local storage consent"></div>
+
+    <script src="JS/StorageKeys.js"></script>
+    <script src="JS/LegalBanners.js"></script>
+    <script src="JS/ChessGame.js"></script>
+    <script src="JS/ChessBot.js"></script>
+    <script src="JS/Multiplayer.js"></script>
+    <script src="JS/PublicLobby.js"></script>
+    <script src="JS/Tournament.js"></script>
+    <script src="JS/Physics.js"></script>
+    <script src="JS/Feedback.js"></script>
+    <script src="JS/Puzzles.js"></script>
+    <script src="JS/Openings.js"></script>
+    <script src="JS/FairPlay.js"></script>
+    <script src="JS/GameStore.js"></script>
+    <script src="JS/BotPersonality.js"></script>
+    <script src="JS/StatsDashboard.js"></script>
+    <script src="JS/DrillsAndExplorer.js"></script>
+    <script src="JS/LessonCatalog.js"></script>
+    <script src="JS/Lessons.js"></script>
+    <script src="JS/AiCoach.js"></script>
+    <script src="JS/GameReview.js"></script>
+    <script src="JS/Settings.js"></script>
+    <script src="JS/Gamification.js"></script>
+    <script src="JS/Board.js"></script>
+    <script src="JS/BotSelector.js"></script>
+    <script src="JS/MoveList.js"></script>
+    <script src="JS/Status.js"></script>
+    <script src="JS/Main.js"></script>
+</body>
+</html>
+
+

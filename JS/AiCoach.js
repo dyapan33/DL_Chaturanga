@@ -1,6 +1,7 @@
 // Defines client endpoint and cache limit for the OpenRouter AI Coach proxy.
 const AiCoachApiPath = '/api/Coach';
 const AiCoachMaxCacheEntries = 95;
+const AiGuidanceDisclaimerText = 'Automated AI guidance only — may be inaccurate and is not professional advice or a definitive ruling.';
 
 // Communicates with the serverless /api/Coach endpoint with response caching and offline fallback.
 class AiCoachClient {
@@ -31,6 +32,12 @@ class AiCoachClient {
             TargetEl.innerHTML = this.Markdown.render(SafeText);
         } else {
             TargetEl.textContent = SafeText;
+        }
+        if (SafeText.trim() && typeof document !== 'undefined' && typeof TargetEl.appendChild === 'function') {
+            const Note = document.createElement('div');
+            Note.className = 'AiGuidanceNote';
+            Note.textContent = AiGuidanceDisclaimerText;
+            TargetEl.appendChild(Note);
         }
     }
 
@@ -204,9 +211,79 @@ class AiCoachClient {
         }
     }
 
-    // Sends a POST request to /api/Coach and returns the reply string or empty string on fallback.
+    // Sanitises a multiplayer or tournament display name via AI (when opted in) with strict local fallback.
+    async SanitizeDisplayName(RawName) {
+        // Strips emails, URLs, and unsafe characters locally, then asks /api/Coach when AI opt-in is enabled.
+        const LocalCleaned = String(RawName || '')
+            .replace(/\S+@\S+\.\S+/g, '')
+            .replace(/https?:\/\/\S+/gi, '')
+            .replace(/[^a-zA-Z0-9 _-]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(Zero, 20);
+        if (!LocalCleaned) {
+            return 'Player';
+        }
+        if (typeof ValexIsAiCoachOptedIn === 'function' && !ValexIsAiCoachOptedIn()) {
+            return LocalCleaned;
+        }
+        const AiResult = await this.PostCoachRequest({
+            Mode: 'sanitize_name',
+            DisplayName: LocalCleaned
+        });
+        if (!AiResult) {
+            return LocalCleaned;
+        }
+        const CleanAi = AiResult.replace(/["'`*#<>]+/g, '').replace(/\s+/g, ' ').trim().slice(Zero, 20);
+        return CleanAi || LocalCleaned;
+    }
+
+    // Redacts personal data (emails, phones, URLs, IPs, cards, SSNs, tokens, handles, personal phrases) from free-text input.
+    static RedactPersonalData(RawText) {
+        // Applies deterministic PII redaction patterns while preserving chess terms and move descriptions.
+        if (typeof RawText !== 'string' || !RawText) {
+            return '';
+        }
+        return RawText
+            .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, '[REDACTED_EMAIL]')
+            .replace(/\b(?:https?:\/\/|www\.)[^\s]+/gi, '[REDACTED_URL]')
+            .replace(/\b(?:sk-[a-zA-Z0-9_-]{10,}|ghp_[a-zA-Z0-9]{15,}|Bearer\s+[A-Za-z0-9._-]{15,})\b/gi, '[REDACTED_SECRET]')
+            .replace(/\b\d{3}-\d{2}-\d{4}\b/g, '[REDACTED_ID]')
+            .replace(/\b(?:\d[ -]*?){13,19}\b/g, '[REDACTED_CARD]')
+            .replace(/\b(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)|\d{2,4})[\s.-]\d{3,4}[\s.-]\d{3,4}\b/g, '[REDACTED_PHONE]')
+            .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '[REDACTED_IP]')
+            .replace(/(^|\s)@[A-Za-z0-9_]{2,30}\b/g, '$1[REDACTED_HANDLE]')
+            .replace(/\b(my\s+(?:real\s+)?name\s+is|i\s+live\s+at|my\s+address\s+is|my\s+password\s+is|i\s+go\s+to\s+school\s+at|my\s+school\s+is|my\s+birthday\s+is)\s+[^.!?\n]{2,60}/gi, '$1 [REDACTED_PII]')
+            .replace(/\b(i\s+am|i'm)\s+\d{1,2}\s*(?:years?\s*old|yo)\b/gi, '$1 [REDACTED_AGE]');
+    }
+
+    // Returns a shallow copy of Body with all free-text fields passed through RedactPersonalData.
+    static RedactRequestPayload(Body) {
+        // Preserves structured chess fields (FEN, SAN, Mode) while redacting any user-supplied text fields.
+        if (!Body || typeof Body !== 'object') {
+            return Body;
+        }
+        const ExemptKeys = ['Mode', 'Fen', 'PlayedSan', 'BestMoveSan', 'BestLine', 'RefutationLine', 'CoachName', 'CoachTrait', 'Variant', 'PlayerSide', 'Classification'];
+        const Clean = {};
+        const Keys = Object.keys(Body);
+        for (let Index = Zero; Index < Keys.length; Index += One) {
+            const Key = Keys[Index];
+            const Val = Body[Key];
+            if (typeof Val === 'string' && !ExemptKeys.includes(Key)) {
+                Clean[Key] = AiCoachClient.RedactPersonalData(Val);
+            } else {
+                Clean[Key] = Val;
+            }
+        }
+        return Clean;
+    }
+
+    // Sends a POST request to /api/Coach (strictly gated by AI Coach opt-in, PII-redacted, zero prompt logging).
     async PostCoachRequest(Body) {
-        // Exits gracefully in offline or non-HTTP environments.
+        // Blocks all external AI requests unless the user explicitly opted in, redacts PII, and exits gracefully offline.
+        if (typeof ValexIsAiCoachOptedIn === 'function' && !ValexIsAiCoachOptedIn()) {
+            return '';
+        }
         if (typeof fetch !== 'function' || typeof window === 'undefined' || !window.location) {
             return '';
         }
@@ -214,11 +291,12 @@ class AiCoachClient {
         if (Proto !== 'http:' && Proto !== 'https:') {
             return '';
         }
+        const SafeBody = AiCoachClient.RedactRequestPayload(Body);
         try {
             const Response = await fetch(AiCoachApiPath, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(Body)
+                body: JSON.stringify(SafeBody)
             });
             if (!Response.ok) {
                 return '';

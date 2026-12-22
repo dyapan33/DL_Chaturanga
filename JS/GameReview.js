@@ -25,6 +25,7 @@ const ReviewMateCpMagnitude = 9500;
 const ReviewMinEvalBarPercent = 5;
 const ReviewMaxEvalBarPercent = 95;
 const ReviewStepYieldMs = 15;
+const GameReviewGuidanceNote = 'Automated coaching guidance only — evaluations and explanations may be inaccurate and are not professional advice or a definitive ruling.';
 const ReviewPvMaxPlies = 3;
 const ReviewOpeningMaxPly = 15;
 const ReviewMiddlegameMaxPly = 49;
@@ -771,6 +772,7 @@ class GameReviewEngine {
             WhiteAccuracy: WhiteAccuracy,
             BlackAccuracy: BlackAccuracy,
             PlayerAccuracy: PlayerAccuracy,
+            GuidanceDisclaimer: GameReviewGuidanceNote,
             WhiteCounts: WhiteCounts,
             BlackCounts: BlackCounts,
             PhaseAccuracy: PhaseAccuracy,

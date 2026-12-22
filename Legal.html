@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="referrer" content="no-referrer">
+    <title>Legal Drawer — Valex Chess</title>
+    <link rel="icon" type="image/svg+xml" href="Assets/Logo/ValexLogo.svg">
+    <link rel="stylesheet" href="CSS/Style.css">
+    <link rel="stylesheet" href="CSS/Index.css">
+    <link rel="stylesheet" href="CSS/Site.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/markdown-it@14.1.0/dist/markdown-it.min.js"></script>
+</head>
+<body class="SitePageBody">
+    <div id="SiteNavbar"></div>
+
+    <main class="SiteMain">
+        <section id="LegalDrawerListSection" class="Panel GamesArchivePanelCard">
+            <div class="SettingsCategoryCard">
+                <div class="SettingsCategoryTitleWrap">
+                    <div class="SettingsCategoryTitle">Legal Drawer</div>
+                    <div class="SettingsSectionSubtitle">Every policy, risk assessment, compliance record, licence, and project notice for Valex Chess. Select any document to read it.</div>
+                </div>
+                <div id="LegalDrawerList" class="LegalDrawerList" role="list"></div>
+            </div>
+        </section>
+
+        <section id="LegalDocViewerSection" class="Panel GamesArchivePanelCard Hidden">
+            <div class="SettingsCategoryCard">
+                <div class="LegalViewerTopBar">
+                    <button id="LegalDrawerBackBtn" class="SecondaryButton" type="button">
+                        <i data-lucide="arrow-left"></i>
+                        <span>Back to Legal Drawer</span>
+                    </button>
+                    <a id="LegalDocRawLink" class="SecondaryButton" href="#" target="_blank" rel="noopener noreferrer">
+                        <i data-lucide="external-link"></i>
+                        <span>Open Raw File</span>
+                    </a>
+                </div>
+                <div class="SettingsCategoryTitleWrap">
+                    <div id="LegalDocViewerTitle" class="SettingsCategoryTitle">Document</div>
+                    <div id="LegalDocViewerPath" class="SettingsSectionSubtitle"></div>
+                </div>
+                <article id="LegalDocBody" class="SettingsSection MarkdownBody">Loading document...</article>
+            </div>
+        </section>
+    </main>
+
+    <div id="SiteFooter"></div>
+
+    <script src="JS/SiteChrome.js"></script>
+    <script>
+        // Renders the full Legal Drawer list and switches to a markdown-it reader view when any file is selected.
+        (function InitValexLegalDrawer() {
+            const LegalDocuments = [
+                { Title: 'Privacy Policy & Cookie Policy', Path: 'Legal/PrivacyPolicy.md', Icon: 'shield', PlainText: false },
+                { Title: 'Terms and Conditions (EULA & Fair Play)', Path: 'Legal/TermsAndConditions.md', Icon: 'file-text', PlainText: false },
+                { Title: 'Third-Party Services & CDNs', Path: 'Legal/ThirdParty.md', Icon: 'globe', PlainText: false },
+                { Title: 'Third-Party Open-Source Notices', Path: 'Legal/ThirdPartyNotices.md', Icon: 'scale', PlainText: false },
+                { Title: 'Web Permissions Reference', Path: 'Legal/Permissions.md', Icon: 'key', PlainText: false },
+                { Title: 'Children\'s Risk Assessment & ICO AADC', Path: 'Legal/ChildrenRiskAssessment.md', Icon: 'heart-handshake', PlainText: false },
+                { Title: 'Illegal Harms Risk Assessment (OSA)', Path: 'Legal/IllegalHarmsAssessment.md', Icon: 'shield-alert', PlainText: false },
+                { Title: 'AI Coach DPIA & Transfer Risk Assessment', Path: 'Legal/AiDpia.md', Icon: 'cpu', PlainText: false },
+                { Title: 'Record of Processing Activities (ROPA)', Path: 'Legal/Ropa.md', Icon: 'database', PlainText: false },
+                { Title: 'Security Policy, Records & Breach Process', Path: 'Legal/SecurityAndAccountability.md', Icon: 'lock', PlainText: false },
+                { Title: 'Marketing Claims & Fair Trading Record', Path: 'Legal/Marketing.md', Icon: 'megaphone', PlainText: false },
+                { Title: 'Project Licence (BSD 3-Clause)', Path: 'LICENSE', Icon: 'award', PlainText: true },
+                { Title: 'Crawler & Scraping Rules (robots.txt)', Path: 'robots.txt', Icon: 'bot', PlainText: true },
+                { Title: 'Project Documentation (README.md)', Path: 'README.md', Icon: 'book-open', PlainText: false }
+            ];
+
+            const ListSection = document.getElementById('LegalDrawerListSection');
+            const ViewerSection = document.getElementById('LegalDocViewerSection');
+            const ListHost = document.getElementById('LegalDrawerList');
+            const BackBtn = document.getElementById('LegalDrawerBackBtn');
+            const RawLink = document.getElementById('LegalDocRawLink');
+            const ViewerTitle = document.getElementById('LegalDocViewerTitle');
+            const ViewerPath = document.getElementById('LegalDocViewerPath');
+            const DocBody = document.getElementById('LegalDocBody');
+
+            function ShowListView(UpdateUrl) {
+                ViewerSection.classList.add('Hidden');
+                ListSection.classList.remove('Hidden');
+                if (UpdateUrl && window.history && typeof window.history.pushState === 'function') {
+                    window.history.pushState({}, '', 'Legal.html');
+                }
+                window.scrollTo(0, 0);
+            }
+
+            async function OpenDocument(DocEntry, UpdateUrl) {
+                // Hides every element of the drawer list and renders the chosen file with markdown-it.
+                ListSection.classList.add('Hidden');
+                ViewerSection.classList.remove('Hidden');
+                ViewerTitle.textContent = DocEntry.Title;
+                ViewerPath.textContent = DocEntry.Path;
+                RawLink.href = DocEntry.Path;
+                DocBody.textContent = 'Loading document...';
+                if (UpdateUrl && window.history && typeof window.history.pushState === 'function') {
+                    window.history.pushState({ doc: DocEntry.Path }, '', `Legal.html?doc=${encodeURIComponent(DocEntry.Path)}`);
+                }
+                window.scrollTo(0, 0);
+
+                try {
+                    const Res = await fetch(DocEntry.Path, { cache: 'no-store' });
+                    if (!Res.ok) {
+                        DocBody.textContent = `Could not load ${DocEntry.Path}.`;
+                        return;
+                    }
+                    const RawText = await Res.text();
+                    const MdSource = DocEntry.PlainText ? `\`\`\`text\n${RawText}\n\`\`\`` : RawText;
+                    if (typeof window.markdownit === 'function') {
+                        const Md = window.markdownit({ html: true, linkify: true, breaks: true });
+                        DocBody.innerHTML = Md.render(MdSource);
+                    } else {
+                        DocBody.textContent = RawText;
+                    }
+                } catch (Error) {
+                    DocBody.textContent = `Could not load ${DocEntry.Path}.`;
+                }
+            }
+
+            function RenderDrawerList() {
+                ListHost.innerHTML = '';
+                for (let Idx = 0; Idx < LegalDocuments.length; Idx += 1) {
+                    const Entry = LegalDocuments[Idx];
+                    const Btn = document.createElement('button');
+                    Btn.type = 'button';
+                    Btn.className = 'LegalDrawerItem';
+                    Btn.setAttribute('role', 'listitem');
+
+                    const Left = document.createElement('div');
+                    Left.className = 'LegalDrawerItemLeft';
+                    const Icon = document.createElement('i');
+                    Icon.setAttribute('data-lucide', Entry.Icon);
+                    const TextWrap = document.createElement('div');
+                    TextWrap.className = 'LegalDrawerItemText';
+                    const Title = document.createElement('div');
+                    Title.className = 'LegalDrawerItemTitle';
+                    Title.textContent = Entry.Title;
+                    const PathEl = document.createElement('div');
+                    PathEl.className = 'LegalDrawerItemPath';
+                    PathEl.textContent = Entry.Path;
+                    TextWrap.appendChild(Title);
+                    TextWrap.appendChild(PathEl);
+                    Left.appendChild(Icon);
+                    Left.appendChild(TextWrap);
+
+                    const Chevron = document.createElement('i');
+                    Chevron.setAttribute('data-lucide', 'chevron-right');
+                    Chevron.className = 'LegalDrawerChevron';
+
+                    Btn.appendChild(Left);
+                    Btn.appendChild(Chevron);
+                    Btn.addEventListener('click', () => {
+                        OpenDocument(Entry, true);
+                    });
+                    ListHost.appendChild(Btn);
+                }
+                if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                    window.lucide.createIcons();
+                }
+            }
+
+            BackBtn.addEventListener('click', () => {
+                ShowListView(true);
+            });
+
+            window.addEventListener('popstate', () => {
+                const Params = new URLSearchParams(window.location.search);
+                const Requested = Params.get('doc');
+                if (!Requested) {
+                    ShowListView(false);
+                    return;
+                }
+                const Found = LegalDocuments.find((Item) => Item.Path.toLowerCase() === Requested.toLowerCase());
+                if (Found) {
+                    OpenDocument(Found, false);
+                } else {
+                    ShowListView(false);
+                }
+            });
+
+            RenderDrawerList();
+            const InitialParams = new URLSearchParams(window.location.search);
+            const InitialDoc = InitialParams.get('doc');
+            if (InitialDoc) {
+                const Match = LegalDocuments.find((Item) => Item.Path.toLowerCase() === InitialDoc.toLowerCase());
+                if (Match) {
+                    OpenDocument(Match, false);
+                }
+            }
+        })();
+    </script>
+</body>
+</html>

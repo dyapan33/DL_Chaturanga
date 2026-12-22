@@ -1,5 +1,5 @@
 // Defines storage constants for persisting played games in localStorage.
-const GameArchiveStorageKey = 'ValexChessGames_v1';
+const GameArchiveStorageKey = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.Games : 'ValexChessGames_v1';
 const MaxStoredGames = 50;
 const GameIdRandomLength = Nine;
 

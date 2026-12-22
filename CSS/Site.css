@@ -1,0 +1,450 @@
+/* Shared layout styling for the Homepage (Index.html), Navbar.html, Footer.html, and Legal.html Drawer. */
+
+.SitePageBody {
+    min-height: 100vh;
+    width: var(--FullPercent);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    background: var(--CanvasBg);
+    color: var(--PanelText);
+    overflow-x: clip;
+}
+
+#SiteNavbar,
+#SiteFooter {
+    width: var(--FullPercent);
+    display: block;
+}
+
+a.PrimaryButton,
+a.SecondaryButton,
+a.DangerButton {
+    text-decoration: none;
+}
+
+.SiteNavbar {
+    position: sticky;
+    top: var(--Zero);
+    z-index: 45;
+    width: var(--FullPercent);
+    background: var(--PanelBack);
+    border-bottom: var(--ControlBorderWidth) solid var(--PanelBorder);
+}
+
+.SiteNavbarInner {
+    width: var(--FullPercent);
+    box-sizing: border-box;
+    margin: var(--Zero);
+    padding: 13px 35px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.SiteBrand {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    text-decoration: none;
+    color: var(--PanelText);
+    font-weight: var(--CoordWeight);
+    font-size: 19px;
+}
+
+.SiteBrandLogo {
+    width: 31px;
+    height: 31px;
+    display: block;
+}
+
+.SiteNavLinks {
+    display: flex;
+    align-items: center;
+    gap: 21px;
+    flex-wrap: wrap;
+}
+
+.SiteNavLink {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px var(--Zero);
+    border: none;
+    background: transparent;
+    color: var(--MutedText);
+    text-decoration: none;
+    font-size: 15px;
+    font-weight: var(--CoordWeight);
+    transition: color 0.15s ease;
+}
+
+.SiteNavLink svg {
+    width: 15px;
+    height: 15px;
+}
+
+.SiteNavLink:hover {
+    color: var(--PanelText);
+}
+
+.SiteNavLink.ActiveSiteNav {
+    color: var(--Accent);
+}
+
+.SiteMain {
+    flex: var(--One);
+    width: var(--FullPercent);
+    margin: var(--Zero);
+    padding: 29px 35px 45px;
+    box-sizing: border-box;
+}
+
+.HomeHeroCard {
+    background: var(--PanelBack);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--PanelRadius);
+    padding: 45px 45px;
+    min-height: 455px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 45px;
+    margin-bottom: 25px;
+}
+
+.HomeHeroContent {
+    flex: var(--One);
+    min-width: var(--Zero);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 17px;
+}
+
+.HomeHeroVisual {
+    flex-shrink: var(--Zero);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.HeroBoardFrame {
+    position: relative;
+    width: 395px;
+    height: 395px;
+    border-radius: var(--ControlRadius);
+    overflow: hidden;
+    border: 3px solid var(--PanelBorder);
+    box-shadow: 0 11px 29px rgba(0, 0, 0, 0.35);
+}
+
+.HeroBoardGrid {
+    width: var(--FullPercent);
+    height: var(--FullPercent);
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+}
+
+.HeroBoardSq {
+    width: var(--FullPercent);
+    height: var(--FullPercent);
+    transition: background 0.25s ease;
+}
+
+.HeroSqLight {
+    background: var(--BoardLight);
+}
+
+.HeroSqDark {
+    background: var(--BoardDark);
+}
+
+.HeroSqLast {
+    box-shadow: inset 0 0 0 99px var(--LastMoveColor);
+}
+
+.HeroPieceLayer {
+    position: absolute;
+    inset: var(--Zero);
+    pointer-events: none;
+}
+
+.HeroBoardPiece {
+    position: absolute;
+    top: var(--Zero);
+    left: var(--Zero);
+    width: 12.5%;
+    height: 12.5%;
+    padding: 3px;
+    box-sizing: border-box;
+    object-fit: contain;
+    transition: transform 0.55s cubic-bezier(0.25, 0.85, 0.35, 1), opacity 0.3s ease;
+}
+
+.HeroPieceCaptured {
+    opacity: var(--Zero);
+}
+
+.HomeHeroBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    background: var(--SurfaceElevated);
+    color: var(--Accent);
+    font-size: var(--SmallFontSize);
+    font-weight: var(--CoordWeight);
+}
+
+.HomeHeroTitle {
+    margin: var(--Zero);
+    font-size: clamp(27px, 4.5vw, 43px);
+    line-height: 1.15;
+    color: var(--PanelText);
+}
+
+.HomeHeroSubtitle {
+    margin: var(--Zero);
+    max-width: 685px;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--MutedText);
+}
+
+.HomeHeroActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 11px;
+    margin-top: 5px;
+}
+
+.HomeFeatureGrid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 17px;
+}
+
+.HomeFeatureCard {
+    background: var(--PanelBack);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--PanelRadius);
+    padding: 35px 21px;
+    min-height: 235px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 15px;
+}
+
+.HomeFeatureIconCircle {
+    width: 51px;
+    height: 51px;
+    border-radius: var(--HalfPercent);
+    border: 1px solid var(--Accent);
+    background: rgba(5, 155, 250, 0.25);
+    color: var(--Accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: var(--Zero);
+}
+
+.HomeFeatureIconCircle svg {
+    width: 23px;
+    height: 23px;
+}
+
+.HomeFeatureTitle {
+    margin: var(--Zero);
+    font-size: 19px;
+    line-height: 1.25;
+    font-weight: var(--CoordWeight);
+    color: var(--PanelText);
+}
+
+.HomeFeatureText {
+    margin: var(--Zero);
+    font-size: var(--ControlFontSize);
+    line-height: 1.55;
+    color: var(--MutedText);
+}
+
+@media (max-width: 1055px) {
+    .HomeHeroCard {
+        flex-direction: column;
+        align-items: stretch;
+        min-height: auto;
+    }
+
+    .HeroBoardFrame {
+        width: 315px;
+        height: 315px;
+    }
+
+    .HomeFeatureGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.LegalDrawerList {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.LegalDrawerItem {
+    width: var(--FullPercent);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 13px;
+    padding: 13px 15px;
+    border-radius: var(--ControlRadius);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    background: var(--SurfaceElevated);
+    color: var(--PanelText);
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.LegalDrawerItem:hover {
+    background: var(--SecondaryHover);
+    border-color: var(--Accent);
+}
+
+.LegalDrawerItemLeft {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: var(--Zero);
+}
+
+.LegalDrawerItemLeft svg {
+    width: 19px;
+    height: 19px;
+    color: var(--Accent);
+    flex-shrink: var(--Zero);
+}
+
+.LegalDrawerItemText {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: var(--Zero);
+}
+
+.LegalDrawerItemTitle {
+    font-size: 15px;
+    font-weight: var(--CoordWeight);
+    color: var(--PanelText);
+}
+
+.LegalDrawerItemPath {
+    font-size: var(--SmallFontSize);
+    color: var(--MutedText);
+    word-break: break-word;
+}
+
+.LegalDrawerChevron {
+    width: 19px;
+    height: 19px;
+    color: var(--MutedText);
+    flex-shrink: var(--Zero);
+}
+
+.LegalViewerTopBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 11px;
+    flex-wrap: wrap;
+    margin-bottom: 15px;
+}
+
+.SiteFooter {
+    width: var(--FullPercent);
+    background: var(--PanelBack);
+    border-top: var(--ControlBorderWidth) solid var(--PanelBorder);
+    margin-top: auto;
+}
+
+.SiteFooterInner {
+    width: var(--FullPercent);
+    box-sizing: border-box;
+    margin: var(--Zero);
+    padding: 19px 35px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.SiteFooterTitle {
+    font-weight: var(--CoordWeight);
+    font-size: 15px;
+    color: var(--PanelText);
+}
+
+.SiteFooterMeta {
+    font-size: var(--SmallFontSize);
+    color: var(--MutedText);
+    margin-top: 3px;
+}
+
+.SiteFooterLinks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 13px;
+    font-size: var(--SmallFontSize);
+}
+
+.SiteFooterLinks a {
+    color: var(--MutedText);
+    text-decoration: none;
+}
+
+.SiteFooterLinks a:hover {
+    color: var(--Accent);
+    text-decoration: underline;
+}
+
+@media (max-width: 750px) {
+    .SiteNavbarInner {
+        padding: 9px 13px;
+    }
+
+    .SiteNavLink {
+        padding: 5px var(--Zero);
+        font-size: 13px;
+    }
+
+    .SiteMain {
+        padding: 17px 13px 29px;
+    }
+
+    .HomeHeroCard {
+        padding: 21px 17px;
+        gap: 21px;
+    }
+
+    .HeroBoardFrame {
+        width: 265px;
+        height: 265px;
+    }
+
+    .HomeFeatureGrid {
+        grid-template-columns: 1fr;
+    }
+}

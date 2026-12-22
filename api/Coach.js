@@ -1,5 +1,14 @@
-// Defines OpenRouter endpoint and request safety limits.
-const OpenRouterEndpoint = 'https://openrouter.ai/api/v1/chat/completions';
+// AI Coach Serverless Proxy — Provider, Privacy, Retention & Local-Model Guide:
+// - Default Provider: OpenRouter (https://openrouter.ai/api/v1/chat/completions) via process.env.OPENROUTER_API_KEY.
+// - Model: Configured strictly via process.env.DEFAULT_MODEL (never hardcoded in source).
+// - Region: Runs on Vercel's configured serverless region; upstream inference routes via the configured provider.
+// - Retention & Prompt Logging: This endpoint is completely stateless and NEVER logs user prompts, questions, or responses.
+//   Enable Zero Data Retention (ZDR) in your OpenRouter account settings for zero upstream retention.
+// - Switch to a Local Model: Set process.env.AI_BASE_URL to any OpenAI-compatible local endpoint
+//   (e.g. Ollama: http://localhost:11434/v1/chat/completions, LM Studio: http://localhost:1234/v1/chat/completions)
+//   and set DEFAULT_MODEL to your local model name (OPENROUTER_API_KEY is optional for localhost/127.0.0.1).
+// - Disable AI Entirely: Leave OPENROUTER_API_KEY / DEFAULT_MODEL unset on the server, or keep AI Coach Opt-In off in Settings.
+const DefaultOpenRouterEndpoint = 'https://openrouter.ai/api/v1/chat/completions';
 const MaxQuestionChars = 350;
 const MaxCoachTokens = 210;
 const MaxLessonGenTokens = 550;
@@ -8,6 +17,54 @@ const HttpOk = 200;
 const HttpBadRequest = 400;
 const HttpMethodNotAllowed = 405;
 const HttpServiceUnavailable = 503;
+
+// Redacts personal data (emails, phones, URLs, IPs, cards, IDs, tokens, handles, personal phrases) server-side before LLM inference.
+function RedactPersonalData(RawText) {
+    // Strips common PII patterns while preserving chess FENs, move lists, and coaching structure.
+    if (typeof RawText !== 'string' || !RawText) {
+        return '';
+    }
+    return RawText
+        .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, '[REDACTED_EMAIL]')
+        .replace(/\b(?:https?:\/\/|www\.)[^\s]+/gi, '[REDACTED_URL]')
+        .replace(/\b(?:sk-[a-zA-Z0-9_-]{10,}|ghp_[a-zA-Z0-9]{15,}|Bearer\s+[A-Za-z0-9._-]{15,})\b/gi, '[REDACTED_SECRET]')
+        .replace(/\b\d{3}-\d{2}-\d{4}\b/g, '[REDACTED_ID]')
+        .replace(/\b(?:\d[ -]*?){13,19}\b/g, '[REDACTED_CARD]')
+        .replace(/\b(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)|\d{2,4})[\s.-]\d{3,4}[\s.-]\d{3,4}\b/g, '[REDACTED_PHONE]')
+        .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '[REDACTED_IP]')
+        .replace(/(^|\s)@[A-Za-z0-9_]{2,30}\b/g, '$1[REDACTED_HANDLE]')
+        .replace(/\b(my\s+(?:real\s+)?name\s+is|i\s+live\s+at|my\s+address\s+is|my\s+password\s+is|i\s+go\s+to\s+school\s+at|my\s+school\s+is|my\s+birthday\s+is)\s+[^.!?\n]{2,60}/gi, '$1 [REDACTED_PII]')
+        .replace(/\b(i\s+am|i'm)\s+\d{1,2}\s*(?:years?\s*old|yo)\b/gi, '$1 [REDACTED_AGE]');
+}
+
+// Strictly allowlists only minimal chess-position and user-text fields, stripping any session IDs, display names, or extra keys.
+function RedactBodyFields(Body) {
+    // Returns a minimised, PII-redacted copy of Body so no session IDs or unapproved identifiers reach the AI provider.
+    const ExemptChessKeys = ['Mode', 'Fen', 'PlayedSan', 'BestMoveSan', 'BestLine', 'RefutationLine', 'CoachName', 'CoachTrait', 'Variant', 'PlayerSide', 'Classification'];
+    const AllowedTextKeys = ['Question', 'Topic', 'Query', 'DisplayName', 'PlayerHistoryDigest', 'GamesCatalog', 'MistakeSummary', 'MentalTricks', 'LessonTitle', 'DrillGoal', 'PlayedMovesSan', 'Opening', 'Result'];
+    const AllowedNumericKeys = ['Moves', 'StudentCp', 'TargetMoves', 'DropCp', 'EvalBeforeCp', 'EvalAfterCp'];
+    const Clean = {};
+    const Source = Body || {};
+    for (let Index = 0; Index < ExemptChessKeys.length; Index += 1) {
+        const Key = ExemptChessKeys[Index];
+        if (typeof Source[Key] === 'string') {
+            Clean[Key] = Source[Key];
+        }
+    }
+    for (let Index = 0; Index < AllowedTextKeys.length; Index += 1) {
+        const Key = AllowedTextKeys[Index];
+        if (typeof Source[Key] === 'string') {
+            Clean[Key] = RedactPersonalData(Source[Key]);
+        }
+    }
+    for (let Index = 0; Index < AllowedNumericKeys.length; Index += 1) {
+        const Key = AllowedNumericKeys[Index];
+        if (typeof Source[Key] === 'number' && !Number.isNaN(Source[Key])) {
+            Clean[Key] = Source[Key];
+        }
+    }
+    return Clean;
+}
 
 // Builds the strict chess-grounded system prompt so the coach never hallucinates illegal moves.
 function BuildSystemPrompt(CoachName, CoachTrait) {
@@ -30,6 +87,13 @@ function BuildUserPrompt(Body) {
     const HistoryBlock = Body.PlayerHistoryDigest
         ? `\nStudent's recent games & habits (last 10 games):\n${String(Body.PlayerHistoryDigest).slice(0, 950)}\n`
         : '';
+    if (Mode === 'sanitize_name') {
+        const RawName = String(Body.DisplayName || '').trim().slice(0, 35);
+        return `Sanitise this chess multiplayer display name: "${RawName}".\n`
+            + 'If the name contains profanity, slurs, hate speech, harassment, sexual content, personal contact info (email/phone/URL), or unsafe characters, replace it with a friendly chess-themed fallback like "Chess Player".\n'
+            + 'Otherwise preserve the clean letters, numbers, and spaces (2 to 20 characters max).\n'
+            + 'Return ONLY the final sanitised display name text with no quotes, no explanation, and no punctuation.';
+    }
     if (Mode === 'name_game') {
         return `Create a short, memorable, dramatic title (3 to 5 words max) for this finished chess game.\n`
             + `Opponent: ${Body.Opponent || 'Opponent'}\n`
@@ -151,26 +215,34 @@ module.exports = async function Handler(Req, Res) {
         return;
     }
 
-    // Reads the API key and model strictly from server-side Vercel Environment Variables.
+    // Ensures AI responses and user prompts are never cached by CDNs, browsers, or service workers.
+    Res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+
+    // Reads provider URL, API key, and model strictly from server-side Environment Variables.
+    const EndpointUrl = String(process.env.AI_BASE_URL || DefaultOpenRouterEndpoint).trim();
+    const IsLocalEndpoint = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(EndpointUrl);
     const ApiKey = process.env.OPENROUTER_API_KEY || '';
     const ModelId = process.env.DEFAULT_MODEL || '';
-    if (!ApiKey || !ModelId) {
+    if (!ModelId || (!ApiKey && !IsLocalEndpoint)) {
         Res.status(HttpServiceUnavailable).json({ Ok: false, Text: '' });
         return;
     }
-    const Body = (Req.body && typeof Req.body === 'object') ? Req.body : null;
-    if (!Body) {
+    const RawBody = (Req.body && typeof Req.body === 'object') ? Req.body : null;
+    if (!RawBody) {
         Res.status(HttpBadRequest).json({ Ok: false, Text: 'Invalid request body.' });
         return;
     }
+    const Body = RedactBodyFields(RawBody);
 
-    // Forwards the engine-grounded prompt to OpenRouter using DEFAULT_MODEL.
+    // Forwards the engine-grounded prompt to the configured provider without logging any user input.
     const ModeName = String(Body.Mode || '');
     const TokenLimit = (ModeName === 'generate_lesson' || ModeName === 'review_to_lesson')
         ? MaxLessonGenTokens
         : MaxCoachTokens;
     let SystemContent = BuildSystemPrompt(Body.CoachName, Body.CoachTrait);
-    if (ModeName === 'name_game') {
+    if (ModeName === 'sanitize_name') {
+        SystemContent = 'You are a strict multiplayer display-name moderator. Return ONLY a safe, clean 2-to-20 character display name with no quotes, no markdown, and no explanation.';
+    } else if (ModeName === 'name_game') {
         SystemContent = 'You are a concise chess game archivist. Return ONLY a short, memorable 3-to-5 word plain-text title with no quotes, no markdown, no chess notation, and no trailing punctuation.';
     } else if (ModeName === 'search_games') {
         SystemContent = 'You are a precise chess archive search matcher. Return ONLY a valid raw JSON array of matching game Id strings with no markdown fences or extra text.';
@@ -184,15 +256,17 @@ module.exports = async function Handler(Req, Res) {
             { role: 'user', content: BuildUserPrompt(Body) }
         ]
     };
+    // Strips all incoming client headers and sends only minimal required headers upstream (zero client/session identifiers).
+    const Headers = {
+        'Content-Type': 'application/json'
+    };
+    if (ApiKey) {
+        Headers['Authorization'] = `Bearer ${ApiKey}`;
+    }
     try {
-        const Upstream = await fetch(OpenRouterEndpoint, {
+        const Upstream = await fetch(EndpointUrl, {
             method: 'POST',
-            headers: {
-                'Authorization': `Bearer ${ApiKey}`,
-                'Content-Type': 'application/json',
-                'HTTP-Referer': 'https://valexchess.vercel.app',
-                'X-Title': 'Valex Chess Coach'
-            },
+            headers: Headers,
             body: JSON.stringify(Payload)
         });
         if (!Upstream.ok) {

@@ -147,7 +147,12 @@ class Controller {
         this.GamifyToastEl = document.getElementById('GamifyToast');
         this.GamifyToastTimerId = null;
         this.ChestOverlayBox = document.getElementById('ChestOverlay');
+        this.ConsentBannerBox = document.getElementById('ConsentBanner');
         this.PendingChestReward = null;
+        this.ConfirmDeleteDataArmed = false;
+        this.ReportPanelOpen = false;
+        this.ReportSubmittedNote = '';
+        this.LastSubmittedReport = null;
         this.SettingsTab = 'appearance';
         this.SettingsPigmentGroup = 'All';
         this.SettingsPigmentSearch = '';
@@ -725,14 +730,15 @@ class Controller {
         this.ApplyState(this.Game.GetState());
     }
 
-    // Creates a multiplayer room and displays its code and shareable link.
-    CreateMultiplayerGame(HostColor, HostName, TimeSeconds, IncrementSeconds, VariantName) {
-        // Validates that the host entered a name before creating the room.
-        const CleanName = String(HostName || '').trim();
-        if (CleanName === '') {
+    // Creates a multiplayer room and displays its code and shareable link (with AI name sanitisation).
+    async CreateMultiplayerGame(HostColor, HostName, TimeSeconds, IncrementSeconds, VariantName) {
+        // Validates and sanitises the host display name before creating the room.
+        const RawName = String(HostName || '').trim();
+        if (RawName === '') {
             this.Selector.SetStatusNotice('Please enter your name before creating a game.');
             return;
         }
+        const CleanName = this.AiCoach ? await this.AiCoach.SanitizeDisplayName(RawName) : RawName;
         this.ClearPublicGuestTimer();
         this.Lobby.LeaveQueue();
         const ResolvedVariant = VariantName === true ? 'chess960' : (VariantName || 'standard');
@@ -747,14 +753,15 @@ class Controller {
         this.Selector.SetCreatedRoom(RoomInfo);
     }
 
-    // Joins a multiplayer room by code or shareable URL link.
-    JoinMultiplayerGame(CodeOrLink, GuestName) {
-        // Validates that the guest entered a name before joining the room.
-        const CleanName = String(GuestName || '').trim();
-        if (CleanName === '') {
+    // Joins a multiplayer room by code or shareable URL link (with AI name sanitisation).
+    async JoinMultiplayerGame(CodeOrLink, GuestName) {
+        // Validates and sanitises the guest display name before joining the room.
+        const RawName = String(GuestName || '').trim();
+        if (RawName === '') {
             this.Selector.SetStatusNotice('Please enter your name before joining a game.');
             return;
         }
+        const CleanName = this.AiCoach ? await this.AiCoach.SanitizeDisplayName(RawName) : RawName;
         this.ClearPublicGuestTimer();
         this.Lobby.LeaveQueue();
         const Joined = this.Network.JoinRoom(CodeOrLink, CleanName);
@@ -765,14 +772,15 @@ class Controller {
         this.Selector.SetStatusNotice(`Joining room ${Joined.RoomCode}...`);
     }
 
-    // Enters the PeerJS public matchmaking queue to pair with a random opponent.
-    JoinPublicLobbyQueue(PreferredColor, PlayerName, TimeSeconds, IncrementSeconds) {
-        // Validates the display name, resets prior connections, and joins the public queue.
-        const CleanName = String(PlayerName || '').trim();
-        if (CleanName === '') {
+    // Enters the PeerJS public matchmaking queue to pair with a random opponent (with AI name sanitisation).
+    async JoinPublicLobbyQueue(PreferredColor, PlayerName, TimeSeconds, IncrementSeconds) {
+        // Validates and sanitises the display name before joining the public queue.
+        const RawName = String(PlayerName || '').trim();
+        if (RawName === '') {
             this.Selector.SetPublicStatus('Please enter your name before searching.');
             return;
         }
+        const CleanName = this.AiCoach ? await this.AiCoach.SanitizeDisplayName(RawName) : RawName;
         this.ClearPublicGuestTimer();
         this.Network.Disconnect();
         this.PublicPlayerName = CleanName;
@@ -2613,19 +2621,524 @@ class Controller {
                 return RowBtn;
             };
 
+            const UnlockedAchCount = this.Gamify ? this.Gamify.State.UnlockedIds.length : Zero;
+            const TotalAchCount = typeof GamifyAchievements !== 'undefined' ? GamifyAchievements.length : 16;
             DrawerList.appendChild(MakeDrawerRow(
                 'palette',
                 'Preferences in Pigments',
                 'Themes, accents, typography, glassmorphism, custom boards, pieces, and every CSS colour variable.',
                 'pigments'
             ));
+            const BlockedCount = typeof ValexGetBlockedPlayers === 'function' ? ValexGetBlockedPlayers().length : Zero;
+            DrawerList.appendChild(MakeDrawerRow(
+                'trophy',
+                'Achievements & Trophies',
+                `${UnlockedAchCount}/${TotalAchCount} unlocked · Track milestones, earn Valex XP, and pin badges next to your name.`,
+                'achievements'
+            ));
+            DrawerList.appendChild(MakeDrawerRow(
+                'shield-alert',
+                'Safety & Blocking',
+                `${BlockedCount} blocked player${BlockedCount === One ? '' : 's'} · Manage blocked opponents and local incident reports.`,
+                'safety'
+            ));
             DrawerList.appendChild(MakeDrawerRow(
                 'database',
-                'Data & Backup',
+                'Data Management',
                 'Export or import all your saved games, stats, streaks, puzzles, lessons, and customisations.',
                 'backup'
             ));
+            DrawerList.appendChild(MakeDrawerRow(
+                'scale',
+                'Legal',
+                'Privacy Policy, Terms of Service, Fair Play Policy, and third-party open-source licenses.',
+                'legal'
+            ));
             Panel.appendChild(DrawerList);
+
+            // Adds direct standalone legal links right on the Settings hub.
+            const LegalFooter = document.createElement('div');
+            LegalFooter.className = 'SettingsLegalFooter';
+            const LegalLinks = [
+                { Href: 'Legal.html', Label: 'Fair Play & Licenses (Legal.html)' },
+                { Href: 'Privacy.html', Label: 'Privacy Policy' },
+                { Href: 'Terms.html', Label: 'Terms of Service' }
+            ];
+            for (let Index = Zero; Index < LegalLinks.length; Index += One) {
+                const Lnk = document.createElement('a');
+                Lnk.className = 'SecondaryButton';
+                Lnk.href = LegalLinks[Index].Href;
+                Lnk.target = '_blank';
+                Lnk.rel = 'noopener noreferrer';
+                const LnkIcon = document.createElement('i');
+                LnkIcon.setAttribute('data-lucide', 'external-link');
+                const LnkTxt = document.createElement('span');
+                LnkTxt.textContent = LegalLinks[Index].Label;
+                Lnk.appendChild(LnkIcon);
+                Lnk.appendChild(LnkTxt);
+                LegalFooter.appendChild(Lnk);
+            }
+            Panel.appendChild(LegalFooter);
+            this.SettingsBox.appendChild(Panel);
+            this.RefreshIcons();
+            return;
+        }
+
+        if (this.SettingsPage === 'achievements' && this.Gamify) {
+            const TopBar = document.createElement('div');
+            TopBar.className = 'SettingsSubpageTop';
+            const BackBtn = document.createElement('button');
+            BackBtn.type = 'button';
+            BackBtn.className = 'SecondaryButton';
+            const BackIcon = document.createElement('i');
+            BackIcon.setAttribute('data-lucide', 'arrow-left');
+            const BackTxt = document.createElement('span');
+            BackTxt.textContent = 'Settings';
+            BackBtn.appendChild(BackIcon);
+            BackBtn.appendChild(BackTxt);
+            BackBtn.addEventListener('click', () => {
+                this.SettingsPage = 'root';
+                this.SettingsSlideDir = 'back';
+                this.RenderSettingsPanel();
+            });
+            TopBar.appendChild(BackBtn);
+            Panel.appendChild(TopBar);
+
+            const Metrics = this.CollectGamifyMetrics();
+            this.Gamify.EvaluateAchievements(Metrics);
+            const AllList = this.Gamify.GetAchievementProgressList(Metrics);
+            const UnlockedCount = AllList.filter((Item) => Item.Unlocked).length;
+            const LockedCount = AllList.length - UnlockedCount;
+
+            const AchCard = document.createElement('div');
+            AchCard.className = this.SettingsSlideDir === 'forward' ? 'SettingsCategoryCard SettingsPageForward' : 'SettingsCategoryCard';
+            this.SettingsSlideDir = '';
+            const ATitleWrap = document.createElement('div');
+            ATitleWrap.className = 'SettingsCategoryTitleWrap';
+            const ATitle = document.createElement('div');
+            ATitle.className = 'SettingsCategoryTitle';
+            const AIcon = document.createElement('i');
+            AIcon.setAttribute('data-lucide', 'trophy');
+            const AName = document.createElement('span');
+            AName.textContent = `Achievements & Trophies (${UnlockedCount}/${AllList.length})`;
+            ATitle.appendChild(AIcon);
+            ATitle.appendChild(AName);
+            const ASub = document.createElement('div');
+            ASub.className = 'SettingsSectionSubtitle';
+            ASub.textContent = 'Unlock trophies across games, puzzles, reviews, and lessons. Pin up to 3 unlocked badges next to your name.';
+            ATitleWrap.appendChild(ATitle);
+            ATitleWrap.appendChild(ASub);
+            AchCard.appendChild(ATitleWrap);
+
+            this.SettingsTrophyFilter = this.SettingsTrophyFilter || 'all';
+            const FilterTabs = document.createElement('div');
+            FilterTabs.className = 'SettingsTabsBar';
+            if (this.SettingsTrophyFilter === 'unlocked') {
+                FilterTabs.classList.add('SlideSecond');
+            } else if (this.SettingsTrophyFilter === 'locked') {
+                FilterTabs.classList.add('SlideThird');
+            }
+            const GridHost = document.createElement('div');
+            GridHost.className = 'TrophyWallGrid';
+
+            const RenderTrophyCards = () => {
+                GridHost.innerHTML = '';
+                const FreshList = this.Gamify.GetAchievementProgressList(Metrics);
+                const Filtered = FreshList.filter((Item) => {
+                    if (this.SettingsTrophyFilter === 'unlocked') {
+                        return Item.Unlocked;
+                    }
+                    if (this.SettingsTrophyFilter === 'locked') {
+                        return !Item.Unlocked;
+                    }
+                    return true;
+                });
+                for (let Index = Zero; Index < Filtered.length; Index += One) {
+                    const Ach = Filtered[Index];
+                    const Card = document.createElement('div');
+                    Card.className = Ach.Unlocked
+                        ? `TrophyCard TrophyUnlocked Rarity_${Ach.Rarity}`
+                        : 'TrophyCard TrophyCardLocked';
+                    const ArtBox = document.createElement('div');
+                    ArtBox.className = 'TrophyArtBox';
+                    const RarityCap = Ach.Rarity.charAt(Zero).toUpperCase() + Ach.Rarity.slice(One);
+                    const TrophyImg = document.createElement('img');
+                    TrophyImg.src = `Assets/Trophies/Trophy${RarityCap}.svg`;
+                    TrophyImg.alt = Ach.Rarity;
+                    ArtBox.appendChild(TrophyImg);
+
+                    const Body = document.createElement('div');
+                    Body.className = 'TrophyContent';
+                    const CardTop = document.createElement('div');
+                    CardTop.className = 'TrophyCardTop';
+                    const TName = document.createElement('div');
+                    TName.className = 'TrophyTitleWrap';
+                    TName.textContent = Ach.Name;
+                    const XpBadge = document.createElement('span');
+                    XpBadge.className = 'TrophyXpBadge';
+                    const Flask = document.createElement('img');
+                    Flask.src = 'Assets/Icons/XpFlask.svg';
+                    Flask.alt = '';
+                    const XpNum = document.createElement('span');
+                    XpNum.textContent = `+${Ach.Xp} XP`;
+                    XpBadge.appendChild(Flask);
+                    XpBadge.appendChild(XpNum);
+                    CardTop.appendChild(TName);
+                    CardTop.appendChild(XpBadge);
+
+                    const Desc = document.createElement('div');
+                    Desc.className = 'SettingsBgStatus';
+                    Desc.textContent = Ach.Desc;
+
+                    const Bar = document.createElement('div');
+                    Bar.className = 'XpProgressBar';
+                    const Fill = document.createElement('div');
+                    Fill.className = 'XpProgressFill';
+                    Fill.style.width = `${Ach.Percent}%`;
+                    Bar.appendChild(Fill);
+
+                    const Foot = document.createElement('div');
+                    Foot.className = 'TrophyMetaRow';
+                    const RaritySpan = document.createElement('span');
+                    RaritySpan.className = `TrophyRarityTag Rarity_${Ach.Rarity}`;
+                    RaritySpan.textContent = Ach.Unlocked ? `${Ach.Rarity} · Unlocked` : `${Ach.Rarity} · ${Ach.Current} / ${Ach.Target}`;
+                    Foot.appendChild(RaritySpan);
+                    if (Ach.Unlocked) {
+                        const PinBtn = document.createElement('button');
+                        PinBtn.type = 'button';
+                        PinBtn.className = Ach.Pinned ? 'PrimaryButton' : 'SecondaryButton';
+                        PinBtn.textContent = Ach.Pinned ? 'Pinned' : 'Pin Badge';
+                        PinBtn.addEventListener('click', () => {
+                            this.Gamify.TogglePinnedBadge(Ach.Id);
+                            RenderTrophyCards();
+                        });
+                        Foot.appendChild(PinBtn);
+                    }
+
+                    Body.appendChild(CardTop);
+                    Body.appendChild(Desc);
+                    Body.appendChild(Bar);
+                    Body.appendChild(Foot);
+                    Card.appendChild(ArtBox);
+                    Card.appendChild(Body);
+                    GridHost.appendChild(Card);
+                }
+            };
+
+            const FilterDefs = [
+                { Key: 'all', Label: `All (${AllList.length})`, SlideClass: '' },
+                { Key: 'unlocked', Label: `Unlocked (${UnlockedCount})`, SlideClass: 'SlideSecond' },
+                { Key: 'locked', Label: `Locked (${LockedCount})`, SlideClass: 'SlideThird' }
+            ];
+            for (let Index = Zero; Index < FilterDefs.length; Index += One) {
+                const Def = FilterDefs[Index];
+                const FBtn = document.createElement('button');
+                FBtn.type = 'button';
+                FBtn.dataset.filterKey = Def.Key;
+                FBtn.className = this.SettingsTrophyFilter === Def.Key ? 'SettingsTabBtn ActiveSettingsTab' : 'SettingsTabBtn';
+                FBtn.textContent = Def.Label;
+                FBtn.addEventListener('click', () => {
+                    this.SettingsTrophyFilter = Def.Key;
+                    FilterTabs.classList.remove('SlideSecond', 'SlideThird');
+                    if (Def.SlideClass) {
+                        FilterTabs.classList.add(Def.SlideClass);
+                    }
+                    const AllBtns = FilterTabs.querySelectorAll('.SettingsTabBtn');
+                    for (let BIndex = Zero; BIndex < AllBtns.length; BIndex += One) {
+                        AllBtns[BIndex].classList.toggle('ActiveSettingsTab', AllBtns[BIndex].dataset.filterKey === Def.Key);
+                    }
+                    RenderTrophyCards();
+                });
+                FilterTabs.appendChild(FBtn);
+            }
+
+            AchCard.appendChild(FilterTabs);
+            AchCard.appendChild(GridHost);
+            Panel.appendChild(AchCard);
+            this.SettingsBox.appendChild(Panel);
+            RenderTrophyCards();
+            this.RefreshIcons();
+            return;
+        }
+
+        if (this.SettingsPage === 'legal') {
+            const TopBar = document.createElement('div');
+            TopBar.className = 'SettingsSubpageTop';
+            const BackBtn = document.createElement('button');
+            BackBtn.type = 'button';
+            BackBtn.className = 'SecondaryButton';
+            const BackIcon = document.createElement('i');
+            BackIcon.setAttribute('data-lucide', 'arrow-left');
+            const BackTxt = document.createElement('span');
+            BackTxt.textContent = 'Settings';
+            BackBtn.appendChild(BackIcon);
+            BackBtn.appendChild(BackTxt);
+            BackBtn.addEventListener('click', () => {
+                this.SettingsPage = 'root';
+                this.SettingsSlideDir = 'back';
+                this.RenderSettingsPanel();
+            });
+
+            this.SettingsLegalDoc = this.SettingsLegalDoc || 'Privacy.html';
+            const OpenLink = document.createElement('a');
+            OpenLink.className = 'SecondaryButton';
+            OpenLink.href = this.SettingsLegalDoc;
+            OpenLink.target = '_blank';
+            OpenLink.rel = 'noopener noreferrer';
+            const OpenIcon = document.createElement('i');
+            OpenIcon.setAttribute('data-lucide', 'external-link');
+            const OpenTxt = document.createElement('span');
+            OpenTxt.textContent = 'Open Standalone Page';
+            OpenLink.appendChild(OpenIcon);
+            OpenLink.appendChild(OpenTxt);
+            TopBar.appendChild(BackBtn);
+            TopBar.appendChild(OpenLink);
+            Panel.appendChild(TopBar);
+
+            const LegalCard = document.createElement('div');
+            LegalCard.className = this.SettingsSlideDir === 'forward' ? 'SettingsCategoryCard SettingsPageForward' : 'SettingsCategoryCard';
+            this.SettingsSlideDir = '';
+            const LTitleWrap = document.createElement('div');
+            LTitleWrap.className = 'SettingsCategoryTitleWrap';
+            const LTitle = document.createElement('div');
+            LTitle.className = 'SettingsCategoryTitle';
+            const LIcon = document.createElement('i');
+            LIcon.setAttribute('data-lucide', 'scale');
+            const LName = document.createElement('span');
+            LName.textContent = 'Legal';
+            LTitle.appendChild(LIcon);
+            LTitle.appendChild(LName);
+            const LSub = document.createElement('div');
+            LSub.className = 'SettingsSectionSubtitle';
+            LSub.textContent = 'Loaded directly from Privacy.html, Terms.html, and Legal.html.';
+            LTitleWrap.appendChild(LTitle);
+            LTitleWrap.appendChild(LSub);
+            LegalCard.appendChild(LTitleWrap);
+
+            const LegalTabs = document.createElement('div');
+            LegalTabs.className = 'SettingsTabsBar';
+            if (this.SettingsLegalDoc === 'Terms.html') {
+                LegalTabs.classList.add('SlideSecond');
+            } else if (this.SettingsLegalDoc === 'Legal.html') {
+                LegalTabs.classList.add('SlideThird');
+            }
+            const DocDefs = [
+                { File: 'Privacy.html', Label: 'Privacy Policy', Icon: 'shield', SlideClass: '' },
+                { File: 'Terms.html', Label: 'Terms & Fair Play', Icon: 'file-text', SlideClass: 'SlideSecond' },
+                { File: 'Legal.html', Label: 'Licences', Icon: 'scale', SlideClass: 'SlideThird' }
+            ];
+            const DocBody = document.createElement('div');
+            DocBody.className = 'SettingsSection MarkdownBody';
+            const LoadDocIntoBody = (FileName) => {
+                OpenLink.href = FileName;
+                DocBody.textContent = 'Loading document...';
+                if (FileName === 'Privacy.html' || FileName === 'Terms.html') {
+                    const MdPath = FileName === 'Privacy.html' ? 'Legal/PrivacyPolicy.md' : 'Legal/TermsAndConditions.md';
+                    fetch(MdPath)
+                        .then((Res) => (Res.ok ? Res.text() : ''))
+                        .then((MdText) => {
+                            if (!MdText) {
+                                DocBody.textContent = `Open ${FileName} directly to view this document.`;
+                                return;
+                            }
+                            if (typeof window !== 'undefined' && typeof window.markdownit === 'function') {
+                                const LegalMd = window.markdownit({ html: true, linkify: true, breaks: true });
+                                DocBody.innerHTML = LegalMd.render(MdText);
+                            } else {
+                                DocBody.textContent = MdText;
+                            }
+                        })
+                        .catch(() => {
+                            DocBody.textContent = `Open ${FileName} directly to view this document.`;
+                        });
+                    return;
+                }
+                fetch(FileName)
+                    .then((Res) => (Res.ok ? Res.text() : ''))
+                    .then((HtmlText) => {
+                        if (!HtmlText) {
+                            DocBody.textContent = `Open ${FileName} directly to view this document.`;
+                            return;
+                        }
+                        const Parser = new DOMParser();
+                        const ParsedDoc = Parser.parseFromString(HtmlText, 'text/html');
+                        const Article = ParsedDoc.getElementById('LegalDocBody');
+                        if (Article) {
+                            DocBody.innerHTML = Article.innerHTML;
+                        } else {
+                            DocBody.textContent = `Edit ${FileName} to add your document content.`;
+                        }
+                    })
+                    .catch(() => {
+                        DocBody.textContent = `Open ${FileName} directly to view this document.`;
+                    });
+            };
+            for (let Index = Zero; Index < DocDefs.length; Index += One) {
+                const Def = DocDefs[Index];
+                const DBtn = document.createElement('button');
+                DBtn.type = 'button';
+                DBtn.dataset.docFile = Def.File;
+                DBtn.className = this.SettingsLegalDoc === Def.File ? 'SettingsTabBtn ActiveSettingsTab' : 'SettingsTabBtn';
+                const DIcon = document.createElement('i');
+                DIcon.setAttribute('data-lucide', Def.Icon);
+                const DTxt = document.createElement('span');
+                DTxt.textContent = Def.Label;
+                DBtn.appendChild(DIcon);
+                DBtn.appendChild(DTxt);
+                DBtn.addEventListener('click', () => {
+                    this.SettingsLegalDoc = Def.File;
+                    LegalTabs.classList.remove('SlideSecond', 'SlideThird');
+                    if (Def.SlideClass) {
+                        LegalTabs.classList.add(Def.SlideClass);
+                    }
+                    const AllBtns = LegalTabs.querySelectorAll('.SettingsTabBtn');
+                    for (let BIndex = Zero; BIndex < AllBtns.length; BIndex += One) {
+                        AllBtns[BIndex].classList.toggle('ActiveSettingsTab', AllBtns[BIndex].dataset.docFile === Def.File);
+                    }
+                    LoadDocIntoBody(Def.File);
+                });
+                LegalTabs.appendChild(DBtn);
+            }
+            LegalCard.appendChild(LegalTabs);
+            LegalCard.appendChild(DocBody);
+            Panel.appendChild(LegalCard);
+            this.SettingsBox.appendChild(Panel);
+            this.RefreshIcons();
+            LoadDocIntoBody(this.SettingsLegalDoc);
+            return;
+        }
+
+        if (this.SettingsPage === 'safety') {
+            const TopBar = document.createElement('div');
+            TopBar.className = 'SettingsSubpageTop';
+            const BackBtn = document.createElement('button');
+            BackBtn.type = 'button';
+            BackBtn.className = 'SecondaryButton';
+            const BackIcon = document.createElement('i');
+            BackIcon.setAttribute('data-lucide', 'arrow-left');
+            const BackTxt = document.createElement('span');
+            BackTxt.textContent = 'Settings';
+            BackBtn.appendChild(BackIcon);
+            BackBtn.appendChild(BackTxt);
+            BackBtn.addEventListener('click', () => {
+                this.SettingsPage = 'root';
+                this.SettingsSlideDir = 'back';
+                this.RenderSettingsPanel();
+            });
+            TopBar.appendChild(BackBtn);
+            Panel.appendChild(TopBar);
+
+            const SafetyCard = document.createElement('div');
+            SafetyCard.className = this.SettingsSlideDir === 'forward' ? 'SettingsCategoryCard SettingsPageForward' : 'SettingsCategoryCard';
+            this.SettingsSlideDir = '';
+            const STitleWrap = document.createElement('div');
+            STitleWrap.className = 'SettingsCategoryTitleWrap';
+            const STitle = document.createElement('div');
+            STitle.className = 'SettingsCategoryTitle';
+            const SIcon = document.createElement('i');
+            SIcon.setAttribute('data-lucide', 'shield-alert');
+            const SName = document.createElement('span');
+            SName.textContent = 'Safety & Blocking';
+            STitle.appendChild(SIcon);
+            STitle.appendChild(SName);
+            const SSub = document.createElement('div');
+            SSub.className = 'SettingsSectionSubtitle';
+            SSub.textContent = 'Blocked players are skipped in Public Matchmaking and masked as "Blocked Player".';
+            STitleWrap.appendChild(STitle);
+            STitleWrap.appendChild(SSub);
+            SafetyCard.appendChild(STitleWrap);
+
+            const BlockedSec = document.createElement('div');
+            BlockedSec.className = 'SettingsSection';
+            const BlockedTitle = document.createElement('strong');
+            const BlockedList = typeof ValexGetBlockedPlayers === 'function' ? ValexGetBlockedPlayers() : [];
+            BlockedTitle.textContent = `Blocked Players (${BlockedList.length})`;
+            BlockedSec.appendChild(BlockedTitle);
+            if (BlockedList.length === Zero) {
+                const EmptyBlocked = document.createElement('div');
+                EmptyBlocked.className = 'SettingsBgStatus';
+                EmptyBlocked.textContent = 'No players blocked on this device.';
+                BlockedSec.appendChild(EmptyBlocked);
+            } else {
+                for (let Index = Zero; Index < BlockedList.length; Index += One) {
+                    const Entry = BlockedList[Index];
+                    const Row = document.createElement('div');
+                    Row.className = 'StatsOpeningRow';
+                    const InfoSpan = document.createElement('span');
+                    InfoSpan.textContent = `${Entry.Name} · ${Entry.Reason || 'Reported'}`;
+                    const UnblockBtn = document.createElement('button');
+                    UnblockBtn.type = 'button';
+                    UnblockBtn.className = 'SecondaryButton';
+                    UnblockBtn.textContent = 'Unblock';
+                    UnblockBtn.addEventListener('click', () => {
+                        if (typeof ValexUnblockPlayer === 'function') {
+                            ValexUnblockPlayer(Entry.Key);
+                        }
+                        this.RenderSettingsPanel();
+                    });
+                    Row.appendChild(InfoSpan);
+                    Row.appendChild(UnblockBtn);
+                    BlockedSec.appendChild(Row);
+                }
+            }
+            SafetyCard.appendChild(BlockedSec);
+
+            const ReportsSec = document.createElement('div');
+            ReportsSec.className = 'SettingsSection';
+            const RepHead = document.createElement('div');
+            RepHead.className = 'LessonCourseHeader';
+            const RepTitle = document.createElement('strong');
+            const RepKey = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.PlayerReports : 'ValexChessPlayerReports_v1';
+            let Reports = [];
+            try {
+                const RawRep = localStorage.getItem(RepKey);
+                const ParsedRep = RawRep ? JSON.parse(RawRep) : [];
+                Reports = Array.isArray(ParsedRep) ? ParsedRep : [];
+            } catch (Error) {
+                Reports = [];
+            }
+            RepTitle.textContent = `Recent Local Reports (${Reports.length})`;
+            RepHead.appendChild(RepTitle);
+            if (Reports.length > Zero) {
+                const ClearRepBtn = document.createElement('button');
+                ClearRepBtn.type = 'button';
+                ClearRepBtn.className = 'DangerButton';
+                ClearRepBtn.textContent = 'Clear Reports';
+                ClearRepBtn.addEventListener('click', () => {
+                    try {
+                        localStorage.removeItem(RepKey);
+                    } catch (Error) {
+                        // Ignores storage errors cleanly.
+                    }
+                    this.RenderSettingsPanel();
+                });
+                RepHead.appendChild(ClearRepBtn);
+            }
+            ReportsSec.appendChild(RepHead);
+            if (Reports.length === Zero) {
+                const EmptyRep = document.createElement('div');
+                EmptyRep.className = 'SettingsBgStatus';
+                EmptyRep.textContent = 'No incident reports recorded on this device.';
+                ReportsSec.appendChild(EmptyRep);
+            } else {
+                for (let Index = Zero; Index < Reports.length; Index += One) {
+                    const Rep = Reports[Index];
+                    const Row = document.createElement('div');
+                    Row.className = 'StatsOpeningRow';
+                    const InfoSpan = document.createElement('span');
+                    const When = Rep.At ? new Date(Rep.At).toLocaleString() : '';
+                    InfoSpan.textContent = `${Rep.Opponent} · ${Rep.Reason} (${When})`;
+                    const MailLink = document.createElement('a');
+                    MailLink.className = 'SecondaryButton';
+                    MailLink.href = this.BuildReportMailtoUrl(Rep);
+                    MailLink.textContent = 'Email Report';
+                    Row.appendChild(InfoSpan);
+                    Row.appendChild(MailLink);
+                    ReportsSec.appendChild(Row);
+                }
+            }
+            SafetyCard.appendChild(ReportsSec);
+            Panel.appendChild(SafetyCard);
             this.SettingsBox.appendChild(Panel);
             this.RefreshIcons();
             return;
@@ -2661,7 +3174,7 @@ class Controller {
             const BIcon = document.createElement('i');
             BIcon.setAttribute('data-lucide', 'database');
             const BName = document.createElement('span');
-            BName.textContent = 'Data & Backup';
+            BName.textContent = 'Data Management';
             BTitle.appendChild(BIcon);
             BTitle.appendChild(BName);
             const BSub = document.createElement('div');
@@ -2749,13 +3262,224 @@ class Controller {
             ImportAllLbl.appendChild(ImpTxt);
             ImportAllLbl.appendChild(ImpInp);
 
+            const PrivacyLink = document.createElement('a');
+            PrivacyLink.className = 'SecondaryButton';
+            PrivacyLink.href = 'Privacy.html';
+            PrivacyLink.target = '_blank';
+            PrivacyLink.rel = 'noopener noreferrer';
+            const PrivIcon = document.createElement('i');
+            PrivIcon.setAttribute('data-lucide', 'shield');
+            const PrivTxt = document.createElement('span');
+            PrivTxt.textContent = 'Privacy Policy';
+            PrivacyLink.appendChild(PrivIcon);
+            PrivacyLink.appendChild(PrivTxt);
+
+            const RightsLink = document.createElement('a');
+            RightsLink.className = 'SecondaryButton';
+            RightsLink.href = 'mailto:support@dletten.com?subject=Valex%20Chess%20Data%20Rights%20Request&body=Request%20type%20(Access%20/%20Erasure%20/%20Rectification%20/%20Restriction%20/%20Objection)%3A%0A';
+            const RightsIcon = document.createElement('i');
+            RightsIcon.setAttribute('data-lucide', 'mail');
+            const RightsTxt = document.createElement('span');
+            RightsTxt.textContent = 'Submit Rights Request';
+            RightsLink.appendChild(RightsIcon);
+            RightsLink.appendChild(RightsTxt);
+
             BtnRow.appendChild(ExportAllBtn);
             BtnRow.appendChild(ImportAllLbl);
+            BtnRow.appendChild(PrivacyLink);
+            BtnRow.appendChild(RightsLink);
             SummarySec.appendChild(SumTitle);
             SummarySec.appendChild(SumList);
             SummarySec.appendChild(BtnRow);
             SummarySec.appendChild(StatusNote);
             BackupCard.appendChild(SummarySec);
+
+            // AI Coach Opt-In & Personal Data Warning section.
+            const AiOptSec = document.createElement('div');
+            AiOptSec.className = 'SettingsSection';
+            const AiOptTitle = document.createElement('strong');
+            AiOptTitle.textContent = 'AI Coach Opt-In';
+            const AiOptEnabled = typeof ValexIsAiCoachOptedIn === 'function' ? ValexIsAiCoachOptedIn() : false;
+            const AiOptDesc = document.createElement('div');
+            AiOptDesc.className = 'SettingsBgStatus';
+            AiOptDesc.textContent = AiOptEnabled
+                ? 'AI Coach is enabled. Chess positions and redacted free-text prompts are sent to a third-party cloud AI provider (OpenRouter Inc.); processing may occur outside the UK under UK GDPR transfer safeguards (UK IDTA/Addendum or adequacy).'
+                : 'AI Coach is OFF by default. Enabling sends chess positions and redacted free-text prompts to a third-party cloud AI provider (OpenRouter Inc.); processing may occur outside the UK under UK GDPR transfer safeguards (UK IDTA/Addendum or adequacy).';
+            const AiWarn = document.createElement('div');
+            AiWarn.className = 'PrivacyWarningNote';
+            AiWarn.textContent = 'Privacy warning: Do not enter personal data (real names, emails, phone numbers, addresses, or passwords) into the AI Coach.';
+            const AiOptBtn = document.createElement('button');
+            AiOptBtn.type = 'button';
+            AiOptBtn.className = AiOptEnabled ? 'DangerButton' : 'PrimaryButton';
+            AiOptBtn.textContent = AiOptEnabled ? 'Disable AI Coach' : 'Enable AI Coach (Opt In)';
+            AiOptSec.appendChild(AiOptTitle);
+            AiOptSec.appendChild(AiOptDesc);
+            AiOptSec.appendChild(AiWarn);
+            if (!AiOptEnabled) {
+                const AgeRow = document.createElement('label');
+                AgeRow.className = 'SettingsBgActions';
+                const AgeChk = document.createElement('input');
+                AgeChk.type = 'checkbox';
+                const AgeTxt = document.createElement('span');
+                AgeTxt.className = 'SettingsBgStatus';
+                AgeTxt.textContent = 'I confirm I am 13 or older (or have parent/guardian permission) and agree to the Terms & Conditions to enable the optional AI Coach.';
+                AgeRow.appendChild(AgeChk);
+                AgeRow.appendChild(AgeTxt);
+                AiOptBtn.disabled = true;
+                AgeChk.addEventListener('change', () => {
+                    AiOptBtn.disabled = !AgeChk.checked;
+                });
+                AiOptSec.appendChild(AgeRow);
+            }
+            AiOptBtn.addEventListener('click', () => {
+                if (typeof ValexSetAiCoachOptIn === 'function') {
+                    ValexSetAiCoachOptIn(!AiOptEnabled);
+                }
+                this.RenderSettingsPanel();
+            });
+            AiOptSec.appendChild(AiOptBtn);
+            BackupCard.appendChild(AiOptSec);
+
+            // Local Storage Consent preference switcher.
+            const ConsentSec = document.createElement('div');
+            ConsentSec.className = 'SettingsSection';
+            const ConsentTitle = document.createElement('strong');
+            ConsentTitle.textContent = 'Browser Storage Consent';
+            const CurrentConsent = typeof ValexGetStorageConsent === 'function' ? ValexGetStorageConsent() : '';
+            const ConsentDesc = document.createElement('div');
+            ConsentDesc.className = 'SettingsBgStatus';
+            ConsentDesc.textContent = CurrentConsent === 'rejected'
+                ? 'Current choice: Reject All — local storage is disabled. Nothing will be saved when you close or refresh Valex Chess.'
+                : (CurrentConsent === 'essential'
+                    ? 'Current choice: Essential Only (only core preferences and consent state).'
+                    : 'Current choice: Full Local Storage (saves games, stats, streaks, lessons, and themes on this device; zero tracking cookies).');
+            const RejectWarn = document.createElement('div');
+            RejectWarn.className = 'PrivacyWarningNote';
+            RejectWarn.textContent = 'Warning: Choosing "Reject All" disables browser storage — nothing will save (games, Elo, streaks, trophies, lessons, and themes will not persist across reloads).';
+            const ConsentRow = document.createElement('div');
+            ConsentRow.className = 'SettingsBgActions';
+            const AcceptBtn = document.createElement('button');
+            AcceptBtn.type = 'button';
+            AcceptBtn.className = (CurrentConsent !== 'essential' && CurrentConsent !== 'rejected') ? 'PrimaryButton' : 'SecondaryButton';
+            AcceptBtn.textContent = 'Accept Local Storage';
+            AcceptBtn.addEventListener('click', () => {
+                if (typeof ValexSetStorageConsent === 'function') {
+                    ValexSetStorageConsent('accepted');
+                }
+                if (this.ConsentBannerBox) {
+                    this.ConsentBannerBox.classList.add('Hidden');
+                }
+                this.RenderSettingsPanel();
+            });
+            const EssentialBtn = document.createElement('button');
+            EssentialBtn.type = 'button';
+            EssentialBtn.className = CurrentConsent === 'essential' ? 'PrimaryButton' : 'SecondaryButton';
+            EssentialBtn.textContent = 'Essential Only';
+            EssentialBtn.addEventListener('click', () => {
+                if (typeof ValexSetStorageConsent === 'function') {
+                    ValexSetStorageConsent('essential');
+                }
+                if (this.ConsentBannerBox) {
+                    this.ConsentBannerBox.classList.add('Hidden');
+                }
+                this.RenderSettingsPanel();
+            });
+            const RejectBtn = document.createElement('button');
+            RejectBtn.type = 'button';
+            RejectBtn.className = CurrentConsent === 'rejected' ? 'DangerButton' : 'SecondaryButton';
+            RejectBtn.textContent = 'Reject All';
+            RejectBtn.addEventListener('click', () => {
+                if (typeof ValexSetStorageConsent === 'function') {
+                    ValexSetStorageConsent('rejected');
+                }
+                if (this.ConsentBannerBox) {
+                    this.ConsentBannerBox.classList.add('Hidden');
+                }
+                this.RenderSettingsPanel();
+            });
+            ConsentRow.appendChild(AcceptBtn);
+            ConsentRow.appendChild(EssentialBtn);
+            ConsentRow.appendChild(RejectBtn);
+            ConsentSec.appendChild(ConsentTitle);
+            ConsentSec.appendChild(ConsentDesc);
+            ConsentSec.appendChild(RejectWarn);
+            ConsentSec.appendChild(ConsentRow);
+
+            const ConsentRec = typeof ValexGetConsentRecord === 'function' ? ValexGetConsentRecord() : null;
+            if (ConsentRec) {
+                const RecMeta = document.createElement('div');
+                RecMeta.className = 'SettingsBgStatus';
+                const FormattedAt = ConsentRec.UpdatedAt ? new Date(ConsentRec.UpdatedAt).toLocaleString() : 'Unknown';
+                const HistCount = Array.isArray(ConsentRec.History) ? ConsentRec.History.length : Zero;
+                RecMeta.textContent = `On-device consent record · Policy v${ConsentRec.PolicyVersion || '1.0'} · Updated ${FormattedAt} (${HistCount} recorded change${HistCount === One ? '' : 's'})`;
+                const DlRecBtn = document.createElement('button');
+                DlRecBtn.type = 'button';
+                DlRecBtn.className = 'SecondaryButton';
+                DlRecBtn.textContent = 'Download Consent Record';
+                DlRecBtn.addEventListener('click', () => {
+                    const BlobObj = new Blob([JSON.stringify(ConsentRec, null, Four)], { type: 'application/json' });
+                    const Url = URL.createObjectURL(BlobObj);
+                    const Link = document.createElement('a');
+                    Link.href = Url;
+                    Link.download = 'valex-chess-consent-record.json';
+                    document.body.appendChild(Link);
+                    Link.click();
+                    Link.remove();
+                    URL.revokeObjectURL(Url);
+                });
+                ConsentSec.appendChild(RecMeta);
+                ConsentSec.appendChild(DlRecBtn);
+            }
+            BackupCard.appendChild(ConsentSec);
+
+            // Local Fair Play Disclosure.
+            const FpSec = document.createElement('div');
+            FpSec.className = 'SettingsSection';
+            const FpTitle = document.createElement('strong');
+            FpTitle.textContent = 'Fair Play Disclosure';
+            const FpNotice = document.createElement('div');
+            FpNotice.className = 'FairPlayDisclosureBox';
+            FpNotice.textContent = 'Valex Chess runs Fair Play checks locally in your browser during multiplayer and tournament games (monitoring tab focus locks, move-timing consistency, and post-game move patterns). All Fair Play checks stay on-device and no personal data is transmitted.';
+            FpSec.appendChild(FpTitle);
+            FpSec.appendChild(FpNotice);
+            BackupCard.appendChild(FpSec);
+
+            // Delete My Data control with 2-step confirmation.
+            const DelSec = document.createElement('div');
+            DelSec.className = 'SettingsSection';
+            const DelTitle = document.createElement('strong');
+            DelTitle.textContent = 'Delete My Data';
+            const DelDesc = document.createElement('div');
+            DelDesc.className = 'SettingsBgStatus';
+            DelDesc.textContent = 'Permanently erase all saved games, stats, streaks, trophies, lessons, puzzles, custom pieces, backgrounds, and preferences stored on this device.';
+            const DelBtn = document.createElement('button');
+            DelBtn.type = 'button';
+            DelBtn.className = 'DangerButton';
+            DelBtn.textContent = this.ConfirmDeleteDataArmed ? 'Click Again to Permanently Delete All Data' : 'Delete All My Data';
+            DelBtn.addEventListener('click', async () => {
+                if (!this.ConfirmDeleteDataArmed) {
+                    this.ConfirmDeleteDataArmed = true;
+                    this.RenderSettingsPanel();
+                    return;
+                }
+                this.ConfirmDeleteDataArmed = false;
+                await this.Settings.DeleteAllUserData();
+                if (this.Gamify) {
+                    this.Gamify.Initialize();
+                }
+                if (this.Puzzles) {
+                    this.Puzzles.Initialize();
+                }
+                this.SyncCustomPiecesToApp();
+                this.RenderSavedGamesSidebar();
+                this.RenderConsentBannerIfNeeded();
+                this.RenderSettingsPanel();
+            });
+            DelSec.appendChild(DelTitle);
+            DelSec.appendChild(DelDesc);
+            DelSec.appendChild(DelBtn);
+            BackupCard.appendChild(DelSec);
+
             Panel.appendChild(BackupCard);
             this.SettingsBox.appendChild(Panel);
             this.RefreshIcons();
@@ -4108,7 +4832,9 @@ class Controller {
         const NameSpan = document.createElement('span');
         NameSpan.className = 'OpponentBannerName';
         if (State.IsMultiplayer) {
-            NameSpan.textContent = this.OpponentName || 'Opponent';
+            const RawOpp = this.OpponentName || 'Opponent';
+            const IsBlocked = typeof ValexIsPlayerBlocked === 'function' && ValexIsPlayerBlocked(RawOpp);
+            NameSpan.textContent = IsBlocked ? 'Blocked Player' : RawOpp;
         } else {
             const BotName = GetBotName(State.BotElo);
             const Personality = GetBotPersonality(State.BotElo);
@@ -4182,6 +4908,84 @@ class Controller {
                 CheckRow.appendChild(CheckBadge);
                 Panel.appendChild(CheckRow);
             }
+            const TelemetryJit = this.BuildJustInTimeNotice(
+                'telemetry',
+                'Fair Play Telemetry Notice: During live multiplayer games, Valex Chess checks tab focus and move timing locally in your browser to flag suspected engine assistance. This stays on-device for the live session.'
+            );
+            if (TelemetryJit) {
+                Panel.appendChild(TelemetryJit);
+            }
+            const ReportWrap = document.createElement('div');
+            ReportWrap.className = 'ReportPlayerBox';
+            const ReportToggle = document.createElement('button');
+            ReportToggle.type = 'button';
+            ReportToggle.className = 'SecondaryButton';
+            ReportToggle.textContent = this.ReportPanelOpen ? 'Cancel Report' : 'Report Player';
+            ReportToggle.addEventListener('click', () => {
+                this.ReportPanelOpen = !this.ReportPanelOpen;
+                this.ReportSubmittedNote = '';
+                this.RenderOpponentBanner(State);
+            });
+            ReportWrap.appendChild(ReportToggle);
+            if (this.ReportPanelOpen) {
+                const KidHint = document.createElement('div');
+                KidHint.className = 'SettingsBgStatus';
+                KidHint.textContent = 'Something feel wrong? Pick a reason below to block this player right away. If you are under 13, ask a parent or trusted adult before sending an email.';
+                ReportWrap.appendChild(KidHint);
+                const ReasonRow = document.createElement('div');
+                ReasonRow.className = 'Controls';
+                const Reasons = ['Unfair Play / Cheating', 'Mean or Bad Name', 'Not Moving / Quitting', 'Something Else'];
+                for (let Index = Zero; Index < Reasons.length; Index += One) {
+                    const Reason = Reasons[Index];
+                    const RBtn = document.createElement('button');
+                    RBtn.type = 'button';
+                    RBtn.className = 'DangerButton';
+                    RBtn.textContent = Reason;
+                    RBtn.addEventListener('click', () => {
+                        const RawOppName = this.OpponentName || 'Opponent';
+                        if (typeof ValexBlockPlayer === 'function') {
+                            ValexBlockPlayer(RawOppName, Reason);
+                        }
+                        const SavedRep = this.RecordLocalPlayerReport(RawOppName, Reason, FpEval, Array.isArray(State.History) ? State.History.length : Zero);
+                        if (this.ActiveTournamentMatch && this.Tournament) {
+                            this.Tournament.ReportPlayerToHost(this.ActiveTournamentMatch.Id, RawOppName, Reason);
+                        }
+                        this.LastSubmittedReport = SavedRep;
+                        this.ReportPanelOpen = false;
+                        this.ReportSubmittedNote = `Player blocked (${Reason}) — you will not match with them again. Ask a parent or adult before emailing support if you are under 13.`;
+                        this.RenderOpponentBanner(State);
+                    });
+                    ReasonRow.appendChild(RBtn);
+                }
+                ReportWrap.appendChild(ReasonRow);
+            }
+            if (this.ReportSubmittedNote) {
+                const Note = document.createElement('div');
+                Note.className = 'SettingsBgStatus';
+                Note.textContent = this.ReportSubmittedNote;
+                ReportWrap.appendChild(Note);
+                const PostRow = document.createElement('div');
+                PostRow.className = 'Controls';
+                if (this.LastSubmittedReport) {
+                    const MailBtn = document.createElement('a');
+                    MailBtn.className = 'PrimaryButton';
+                    MailBtn.href = this.BuildReportMailtoUrl(this.LastSubmittedReport);
+                    MailBtn.textContent = 'Send Email Report';
+                    PostRow.appendChild(MailBtn);
+                }
+                const LeaveBtn = document.createElement('button');
+                LeaveBtn.type = 'button';
+                LeaveBtn.className = 'DangerButton';
+                LeaveBtn.textContent = 'Leave Match';
+                LeaveBtn.addEventListener('click', () => {
+                    this.ReportSubmittedNote = '';
+                    this.LastSubmittedReport = null;
+                    this.ResetGame();
+                });
+                PostRow.appendChild(LeaveBtn);
+                ReportWrap.appendChild(PostRow);
+            }
+            Panel.appendChild(ReportWrap);
         }
 
         // Appends the live White and Black chess clocks when a time control is active.
@@ -5938,38 +6742,92 @@ class Controller {
             ShowRow.appendChild(SpeakBtn);
             Bubble.appendChild(ShowRow);
 
-            // Adds an interactive "Ask Coach Why?" follow-up question bar powered by DeepSeek.
-            const AskRow = document.createElement('div');
-            AskRow.className = 'ReviewAskRow';
-            const AskInput = document.createElement('input');
-            AskInput.type = 'text';
-            AskInput.className = 'TextInput';
-            AskInput.placeholder = 'Ask Coach why... (e.g. Why not take?)';
-            const AskBtn = document.createElement('button');
-            AskBtn.type = 'button';
-            AskBtn.className = 'SecondaryButton';
-            AskBtn.disabled = this.ReviewAiLoading;
-            AskBtn.textContent = this.ReviewAiLoading ? '...' : 'Ask';
-            const SubmitAsk = () => {
-                const Q = String(AskInput.value || '').trim();
-                if (Q) {
-                    this.SubmitReviewAskWhy(MoveReview, Q);
-                }
-            };
-            AskBtn.addEventListener('click', SubmitAsk);
-            AskInput.addEventListener('keydown', (Ev) => {
-                if (Ev.key === 'Enter') {
-                    SubmitAsk();
-                }
-            });
-            AskRow.appendChild(AskInput);
-            AskRow.appendChild(AskBtn);
-            Bubble.appendChild(AskRow);
+            // Gates "Ask Coach Why?" behind explicit AI Coach opt-in and shows a Personal Data warning.
+            const ReviewAiOptedIn = typeof ValexIsAiCoachOptedIn === 'function' ? ValexIsAiCoachOptedIn() : false;
+            if (!ReviewAiOptedIn) {
+                const OptBox = document.createElement('div');
+                OptBox.className = 'PrivacyWarningNote';
+                OptBox.textContent = 'AI Coach is off by default. Enabling sends chess positions and redacted free-text prompts to a third-party cloud AI provider (OpenRouter Inc., which may process outside the UK under UK GDPR transfer safeguards). Never enter personal data.';
+                const RevAgeRow = document.createElement('label');
+                RevAgeRow.className = 'SettingsBgActions';
+                const RevAgeChk = document.createElement('input');
+                RevAgeChk.type = 'checkbox';
+                const RevAgeTxt = document.createElement('span');
+                RevAgeTxt.className = 'SettingsBgStatus';
+                RevAgeTxt.textContent = 'I confirm I am 13+ or have parent/guardian permission to enable the AI Coach.';
+                RevAgeRow.appendChild(RevAgeChk);
+                RevAgeRow.appendChild(RevAgeTxt);
+                const EnableBtn = document.createElement('button');
+                EnableBtn.type = 'button';
+                EnableBtn.className = 'SecondaryButton';
+                EnableBtn.textContent = 'Enable AI Coach';
+                EnableBtn.disabled = true;
+                RevAgeChk.addEventListener('change', () => {
+                    EnableBtn.disabled = !RevAgeChk.checked;
+                });
+                EnableBtn.addEventListener('click', () => {
+                    if (typeof ValexSetAiCoachOptIn === 'function') {
+                        ValexSetAiCoachOptIn(true);
+                    }
+                    this.RenderGameReviewPanel();
+                });
+                Bubble.appendChild(OptBox);
+                Bubble.appendChild(RevAgeRow);
+                Bubble.appendChild(EnableBtn);
+            } else {
+                const AskRow = document.createElement('div');
+                AskRow.className = 'ReviewAskRow';
+                const AskInput = document.createElement('input');
+                AskInput.type = 'text';
+                AskInput.className = 'TextInput';
+                AskInput.placeholder = 'Ask Coach why... (do not enter personal data)';
+                const AskBtn = document.createElement('button');
+                AskBtn.type = 'button';
+                AskBtn.className = 'SecondaryButton';
+                AskBtn.disabled = this.ReviewAiLoading;
+                AskBtn.textContent = this.ReviewAiLoading ? '...' : 'Ask';
+                const SubmitAsk = () => {
+                    const Q = String(AskInput.value || '').trim();
+                    if (Q) {
+                        this.SubmitReviewAskWhy(MoveReview, Q);
+                    }
+                };
+                AskBtn.addEventListener('click', SubmitAsk);
+                AskInput.addEventListener('keydown', (Ev) => {
+                    if (Ev.key === 'Enter') {
+                        SubmitAsk();
+                    }
+                });
+                AskRow.appendChild(AskInput);
+                AskRow.appendChild(AskBtn);
+                Bubble.appendChild(AskRow);
+                const ReviewWarn = document.createElement('div');
+                ReviewWarn.className = 'PrivacyWarningNote';
+                ReviewWarn.textContent = 'Do not enter personal data (real names, emails, phone numbers, or passwords) into the coach.';
+                Bubble.appendChild(ReviewWarn);
+                const GuidanceFoot = document.createElement('div');
+                GuidanceFoot.className = 'AiGuidanceNote';
+                GuidanceFoot.textContent = Report.GuidanceDisclaimer || 'Automated coaching guidance only — may be inaccurate and is not professional advice or a definitive ruling.';
+                Bubble.appendChild(GuidanceFoot);
+            }
             if (this.ReviewAiAnswer) {
                 const AnsBox = document.createElement('div');
                 AnsBox.className = 'BotSpeechBubble';
                 this.AiCoach.RenderMarkdownInto(AnsBox, this.ReviewAiAnswer);
                 Bubble.appendChild(AnsBox);
+                const RepAiRow = document.createElement('div');
+                RepAiRow.className = 'SettingsBgActions';
+                const RepAiBtn = document.createElement('a');
+                RepAiBtn.className = 'SecondaryButton';
+                const AiSubj = encodeURIComponent('Valex Chess AI Response Report');
+                const AiBody = encodeURIComponent(
+                    `Valex Chess AI Response Report\nTimestamp (UTC): ${new Date().toISOString()}\n`
+                    + 'What felt wrong or unhelpful about the AI reply? (Please do not include personal data; if under 13, ask a parent or trusted adult before emailing.)\n'
+                );
+                RepAiBtn.href = `mailto:support@dletten.com?subject=${AiSubj}&body=${AiBody}`;
+                RepAiBtn.textContent = 'Report AI Response';
+                RepAiRow.appendChild(RepAiBtn);
+                Bubble.appendChild(RepAiRow);
             }
             const CanRetry = MoveReview.MoverIsPlayer
                 && Boolean(MoveReview.BestMoveUci)
@@ -6987,13 +7845,15 @@ class Controller {
             HostLabel.textContent = 'Host Tournament';
             HostBtn.appendChild(HostIcon);
             HostBtn.appendChild(HostLabel);
-            HostBtn.addEventListener('click', () => {
-                const Clean = String(this.TournamentPlayerName || '').trim();
-                if (!Clean) {
+            HostBtn.addEventListener('click', async () => {
+                const Raw = String(this.TournamentPlayerName || '').trim();
+                if (!Raw) {
                     this.TournamentNotice = 'Enter your name first.';
                     this.RenderTournamentPanel();
                     return;
                 }
+                const Clean = this.AiCoach ? await this.AiCoach.SanitizeDisplayName(Raw) : Raw;
+                this.TournamentPlayerName = Clean;
                 this.TournamentNotice = '';
                 this.Tournament.HostTournament(Clean, this.TournamentHostParticipates, Zero, Zero, 'standard');
             });
@@ -7019,13 +7879,15 @@ class Controller {
             JoinBtn.type = 'button';
             JoinBtn.className = 'SecondaryButton';
             JoinBtn.textContent = 'Join';
-            JoinBtn.addEventListener('click', () => {
-                const Clean = String(this.TournamentPlayerName || '').trim();
-                if (!Clean) {
+            JoinBtn.addEventListener('click', async () => {
+                const Raw = String(this.TournamentPlayerName || '').trim();
+                if (!Raw) {
                     this.TournamentNotice = 'Enter your name first.';
                     this.RenderTournamentPanel();
                     return;
                 }
+                const Clean = this.AiCoach ? await this.AiCoach.SanitizeDisplayName(Raw) : Raw;
+                this.TournamentPlayerName = Clean;
                 if (!this.Tournament.JoinTournament(JoinInput.value, Clean)) {
                     this.TournamentNotice = 'Invalid tournament code.';
                     this.RenderTournamentPanel();
@@ -7036,6 +7898,13 @@ class Controller {
             JoinRow.appendChild(JoinInput);
             JoinRow.appendChild(JoinBtn);
             Stack.appendChild(JoinRow);
+            const FpDisclose = this.BuildJustInTimeNotice(
+                'multiplayer',
+                'Privacy Notice (Multiplayer & Tournaments): Joining online play shares your sanitised display name, ephemeral room code, and chess moves via PeerJS Cloud & ntfy.sh for the live session only, plus local on-device Fair Play checks.'
+            );
+            if (FpDisclose) {
+                Stack.appendChild(FpDisclose);
+            }
             if (this.TournamentNotice) {
                 const Note = document.createElement('div');
                 Note.className = 'HistoryStatus';
@@ -7206,8 +8075,27 @@ class Controller {
                     const MCard = document.createElement('div');
                     MCard.className = Match.Status === 'playing' ? 'TournamentMatchCard TournamentMatchActive' : 'TournamentMatchCard';
                     const MLabel = document.createElement('span');
-                    MLabel.textContent = `${Match.WhiteName} vs ${Match.BlackName} — ${Match.ResultText}`;
+                    const DisplayWhite = (typeof ValexIsPlayerBlocked === 'function' && ValexIsPlayerBlocked(Match.WhiteName)) ? 'Blocked Player' : Match.WhiteName;
+                    const DisplayBlack = (typeof ValexIsPlayerBlocked === 'function' && ValexIsPlayerBlocked(Match.BlackName)) ? 'Blocked Player' : Match.BlackName;
+                    MLabel.textContent = `${DisplayWhite} vs ${DisplayBlack} — ${Match.ResultText}`;
                     MCard.appendChild(MLabel);
+                    if (Match.PlayerReport && Match.Status === 'playing') {
+                        const RepPill = document.createElement('span');
+                        RepPill.className = 'FairPlayPill FairPlay_flagged';
+                        RepPill.textContent = `Reported: ${Match.PlayerReport.Reason}`;
+                        MCard.appendChild(RepPill);
+                        if (this.Tournament.IsHost) {
+                            const ReportedId = Match.PlayerReport.ReportedName === Match.WhiteName ? Match.WhiteId : Match.BlackId;
+                            const RepDqBtn = document.createElement('button');
+                            RepDqBtn.type = 'button';
+                            RepDqBtn.className = 'DangerButton';
+                            RepDqBtn.textContent = `Disqualify ${Match.PlayerReport.ReportedName}`;
+                            RepDqBtn.addEventListener('click', () => {
+                                this.Tournament.HostDisqualifyPlayer(Match.Id, ReportedId);
+                            });
+                            MCard.appendChild(RepDqBtn);
+                        }
+                    }
                     if (Match.FairPlay && Match.Status === 'playing') {
                         const WorstTier = (Match.FairPlay.WhiteTier === 'flagged' || Match.FairPlay.BlackTier === 'flagged')
                             ? 'flagged'
@@ -7990,36 +8878,84 @@ class Controller {
             GenBox.className = 'LessonCourseCard';
             const GenTitle = document.createElement('strong');
             GenTitle.textContent = 'AI Lesson Creator';
-            const GenMeta = document.createElement('div');
-            GenMeta.className = 'LessonCourseMeta';
-            GenMeta.textContent = 'Ask the AI to create a brand-new lesson on any topic — or leave blank to target your past 10 games.';
-            const GenRow = document.createElement('div');
-            GenRow.className = 'ReviewAskRow';
-            const GenInput = document.createElement('input');
-            GenInput.type = 'text';
-            GenInput.className = 'TextInput';
-            GenInput.placeholder = 'Topic (e.g. Knight Forks, Traps, Escapes)...';
-            const GenBtn = document.createElement('button');
-            GenBtn.type = 'button';
-            GenBtn.className = 'PrimaryButton';
-            GenBtn.disabled = this.LessonGenerating;
-            GenBtn.textContent = this.LessonGenerating ? 'Creating...' : 'Add AI Lesson';
-            GenBtn.addEventListener('click', () => this.GenerateAndAddAiLesson(GenInput.value));
-            GenInput.addEventListener('keydown', (Ev) => {
-                if (Ev.key === 'Enter' && !this.LessonGenerating) {
-                    this.GenerateAndAddAiLesson(GenInput.value);
-                }
-            });
-            GenRow.appendChild(GenInput);
-            GenRow.appendChild(GenBtn);
+            const LessonsAiOptedIn = typeof ValexIsAiCoachOptedIn === 'function' ? ValexIsAiCoachOptedIn() : false;
             GenBox.appendChild(GenTitle);
-            GenBox.appendChild(GenMeta);
-            GenBox.appendChild(GenRow);
-            if (this.LessonGenStatus) {
-                const GenNote = document.createElement('div');
-                GenNote.className = 'RetryMistakeStatus';
-                GenNote.textContent = this.LessonGenStatus;
-                GenBox.appendChild(GenNote);
+            const AiJit = this.BuildJustInTimeNotice(
+                'ai_coach',
+                'AI Coach Privacy & Transfer Notice: Opting in sends chess positions and redacted free-text prompts to a third-party cloud AI provider (OpenRouter Inc.) under Zero Data Retention. Processing may occur outside the UK under UK GDPR transfer safeguards (UK IDTA/Addendum or adequacy). Never enter personal data.'
+            );
+            if (AiJit) {
+                GenBox.appendChild(AiJit);
+            }
+            if (!LessonsAiOptedIn) {
+                const OptMeta = document.createElement('div');
+                OptMeta.className = 'LessonCourseMeta';
+                OptMeta.textContent = 'AI Coach is off by default. Opt in to generate custom lessons and personalised coaching tips.';
+                const OptWarn = document.createElement('div');
+                OptWarn.className = 'PrivacyWarningNote';
+                OptWarn.textContent = 'Privacy warning: Never enter personal data (real names, emails, phone numbers, or passwords) into the AI Coach.';
+                const LesAgeRow = document.createElement('label');
+                LesAgeRow.className = 'SettingsBgActions';
+                const LesAgeChk = document.createElement('input');
+                LesAgeChk.type = 'checkbox';
+                const LesAgeTxt = document.createElement('span');
+                LesAgeTxt.className = 'SettingsBgStatus';
+                LesAgeTxt.textContent = 'I confirm I am 13 or older (or have parent/guardian permission) and agree to the Terms & Conditions to enable the optional AI Coach.';
+                LesAgeRow.appendChild(LesAgeChk);
+                LesAgeRow.appendChild(LesAgeTxt);
+                const OptBtn = document.createElement('button');
+                OptBtn.type = 'button';
+                OptBtn.className = 'PrimaryButton';
+                OptBtn.textContent = 'Enable AI Coach (Opt In)';
+                OptBtn.disabled = true;
+                LesAgeChk.addEventListener('change', () => {
+                    OptBtn.disabled = !LesAgeChk.checked;
+                });
+                OptBtn.addEventListener('click', () => {
+                    if (typeof ValexSetAiCoachOptIn === 'function') {
+                        ValexSetAiCoachOptIn(true);
+                    }
+                    this.RenderLessonsPanel();
+                });
+                GenBox.appendChild(OptMeta);
+                GenBox.appendChild(OptWarn);
+                GenBox.appendChild(LesAgeRow);
+                GenBox.appendChild(OptBtn);
+            } else {
+                const GenMeta = document.createElement('div');
+                GenMeta.className = 'LessonCourseMeta';
+                GenMeta.textContent = 'Ask the AI to create a brand-new lesson on any topic — or leave blank to target your past 10 games.';
+                const GenRow = document.createElement('div');
+                GenRow.className = 'ReviewAskRow';
+                const GenInput = document.createElement('input');
+                GenInput.type = 'text';
+                GenInput.className = 'TextInput';
+                GenInput.placeholder = 'Topic (e.g. Knight Forks, Traps, Escapes)...';
+                const GenBtn = document.createElement('button');
+                GenBtn.type = 'button';
+                GenBtn.className = 'PrimaryButton';
+                GenBtn.disabled = this.LessonGenerating;
+                GenBtn.textContent = this.LessonGenerating ? 'Creating...' : 'Add AI Lesson';
+                GenBtn.addEventListener('click', () => this.GenerateAndAddAiLesson(GenInput.value));
+                GenInput.addEventListener('keydown', (Ev) => {
+                    if (Ev.key === 'Enter' && !this.LessonGenerating) {
+                        this.GenerateAndAddAiLesson(GenInput.value);
+                    }
+                });
+                GenRow.appendChild(GenInput);
+                GenRow.appendChild(GenBtn);
+                const GenWarn = document.createElement('div');
+                GenWarn.className = 'PrivacyWarningNote';
+                GenWarn.textContent = 'Do not enter personal data (real names, emails, phone numbers, or passwords) into the AI Coach.';
+                GenBox.appendChild(GenMeta);
+                GenBox.appendChild(GenRow);
+                GenBox.appendChild(GenWarn);
+                if (this.LessonGenStatus) {
+                    const GenNote = document.createElement('div');
+                    GenNote.className = 'RetryMistakeStatus';
+                    GenNote.textContent = this.LessonGenStatus;
+                    GenBox.appendChild(GenNote);
+                }
             }
             LeftCol.appendChild(GenBox);
 
@@ -9273,14 +10209,106 @@ class Controller {
             });
         });
     }
+    // Builds a pre-filled, PII-free mailto:support@dletten.com incident report link.
+    BuildReportMailtoUrl(ReportEntry) {
+        // Formats Reason, Opponent Display Name, Fair Play telemetry, UTC time, and ply count cleanly.
+        const Safe = ReportEntry || {};
+        const Subject = encodeURIComponent(`Valex Chess Player Report: ${Safe.Reason || 'Incident'}`);
+        const Lines = [
+            'Valex Chess Player Incident Report',
+            `Reason: ${Safe.Reason || 'Other'}`,
+            `Reported Display Name: ${Safe.Opponent || 'Opponent'}`,
+            `Timestamp (UTC): ${Safe.At || new Date().toISOString()}`,
+            `Fair Play Tier: ${Safe.FairPlayTier || 'unknown'} (Score: ${Safe.FairPlayScore || Zero})`,
+            `Move Plies: ${Safe.Plies || Zero}`,
+            '',
+            'Additional details (please do not include personal data):'
+        ];
+        return `mailto:support@dletten.com?subject=${Subject}&body=${encodeURIComponent(Lines.join('\n'))}`;
+    }
+
+    // Saves a local multiplayer player report into centralised localStorage for user reference.
+    RecordLocalPlayerReport(OpponentName, Reason, FairPlaySummary, PlyCount) {
+        // Appends a timestamped report entry to ValexStorageKeys.PlayerReports safely and returns it.
+        const Entry = {
+            At: new Date().toISOString(),
+            Opponent: String(OpponentName || 'Opponent'),
+            Reason: String(Reason || 'Other'),
+            FairPlayTier: FairPlaySummary ? FairPlaySummary.Tier : 'unknown',
+            FairPlayScore: FairPlaySummary ? FairPlaySummary.Score : Zero,
+            Plies: Number(PlyCount) || Zero
+        };
+        if (typeof localStorage === 'undefined' || typeof localStorage.getItem !== 'function') {
+            return Entry;
+        }
+        const Key = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.PlayerReports : 'ValexChessPlayerReports_v1';
+        try {
+            const Raw = localStorage.getItem(Key);
+            const List = Raw ? JSON.parse(Raw) : [];
+            const SafeList = Array.isArray(List) ? List : [];
+            SafeList.unshift(Entry);
+            localStorage.setItem(Key, JSON.stringify(SafeList.slice(Zero, 50)));
+        } catch (Error) {
+            // Ignores storage quota errors cleanly.
+        }
+        return Entry;
+    }
+
+    // Builds a concise first-use just-in-time privacy notice with a direct link to Privacy.html and a dismiss button.
+    BuildJustInTimeNotice(Scope, MessageText, OnDismiss) {
+        // Returns null once the user has acknowledged Scope, otherwise returns a clean inline notice box.
+        if (typeof ValexHasSeenJitNotice === 'function' && ValexHasSeenJitNotice(Scope)) {
+            return null;
+        }
+        const Box = document.createElement('div');
+        Box.className = 'FairPlayDisclosureBox';
+        const Txt = document.createElement('div');
+        Txt.textContent = MessageText;
+        const Row = document.createElement('div');
+        Row.className = 'SettingsBgActions';
+        const Link = document.createElement('a');
+        Link.className = 'SecondaryButton';
+        Link.href = 'Privacy.html';
+        Link.target = '_blank';
+        Link.rel = 'noopener noreferrer';
+        Link.textContent = 'Full Privacy Notice';
+        const OkBtn = document.createElement('button');
+        OkBtn.type = 'button';
+        OkBtn.className = 'PrimaryButton';
+        OkBtn.textContent = 'Got it';
+        OkBtn.addEventListener('click', () => {
+            if (typeof ValexMarkJitNoticeSeen === 'function') {
+                ValexMarkJitNoticeSeen(Scope);
+            }
+            Box.remove();
+            if (typeof OnDismiss === 'function') {
+                OnDismiss();
+            }
+        });
+        Row.appendChild(OkBtn);
+        Row.appendChild(Link);
+        Box.appendChild(Txt);
+        Box.appendChild(Row);
+        return Box;
+    }
+
+    // Displays the shared blocking Cookie Consent and Privacy/Terms Acceptance banners when required.
+    RenderConsentBannerIfNeeded() {
+        // Delegates to JS/LegalBanners.js so Index.html and Play.html share identical change-date detection.
+        if (typeof window !== 'undefined' && typeof window.ValexRunLegalBanners === 'function') {
+            window.ValexRunLegalBanners();
+        }
+    }
+
+    // Boots the application once the HTML document has finished loading.
 }
 
-// Boots the application once the HTML document has finished loading.
 window.addEventListener('DOMContentLoaded', () => {
     // Creates and starts the main game controller instance.
     const App = new Controller();
     App.Initialize();
     App.Start();
+    App.RenderConsentBannerIfNeeded();
     window.ValexApp = App;
     window.TestStreakCelebration = (PrevVal, NextVal, WasFrozen, Kind) => {
         App.ShowStreakCelebration(PrevVal ?? Three, NextVal ?? (Three + One), Kind === 'Game Streak' ? 'W' : 'd', Boolean(WasFrozen), Kind || 'Daily Streak');

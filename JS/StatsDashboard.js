@@ -23,9 +23,9 @@ const FideKNewCeiling = 2300;
 const FideMasterThreshold = 2400;
 const EnginePerfSlope = 25;
 const EnginePerfOffset = 150;
-const InsightsStorageKey = 'ValexChessInsights_v1';
-const EloResetStorageKey = 'ValexChessEloReset_v1';
-const DailyStreakStorageKey = 'ValexChessDailyStreak_v1';
+const InsightsStorageKey = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.Insights : 'ValexChessInsights_v1';
+const EloResetStorageKey = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.EloReset : 'ValexChessEloReset_v1';
+const DailyStreakStorageKey = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.DailyStreak : 'ValexChessDailyStreak_v1';
 
 // Renders the Personal Elo, Streak, Win-Rate, and Opening Stats Dashboard from localStorage.
 class StatsDashboardView {
@@ -562,13 +562,6 @@ class StatsDashboardView {
                 OpenBox.appendChild(Row);
             }
             Panel.appendChild(OpenBox);
-        }
-
-        // Builds the Achievements & Trophies Wall when Gamify is available.
-        if (Gamify) {
-            Panel.appendChild(this.BuildTrophyWallBox(Gamify, GamifyMetrics, () => {
-                this.Render(Games, PuzzleStats, Gamify, GamifyMetrics);
-            }));
         }
 
         // Builds the Deep Insights section and Reset Elo action button.

@@ -1,9 +1,9 @@
 // Defines storage keys, presets, and the complete Style.css colour variable registry.
-const SettingsStorageKey = 'ValexChessSettings_v1';
-const CustomPiecesStorageKey = 'ValexChessCustomPieces_v1';
-const MediaDbName = 'ValexChessMediaDb_v1';
-const MediaStoreName = 'BackgroundMedia';
-const MediaActiveKey = 'ActiveBackground';
+const SettingsStorageKey = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.Settings : 'ValexChessSettings_v1';
+const CustomPiecesStorageKey = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.CustomPieces : 'ValexChessCustomPieces_v1';
+const MediaDbName = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.MediaDbName : 'ValexChessMediaDb_v1';
+const MediaStoreName = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.MediaStoreName : 'BackgroundMedia';
+const MediaActiveKey = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.MediaActiveKey : 'ActiveBackground';
 const MediaDbVersion = One;
 const DefaultFontSizePx = 13;
 const MinFontSizePx = 11;
@@ -826,6 +826,33 @@ class SettingsManager {
             await this.DeleteBackgroundMediaRecord();
             this.RenderBackgroundLayer(null);
         }
+        this.ApplyToDocument();
+        return true;
+    }
+
+    // Permanently deletes ALL Valex Chess localStorage keys and IndexedDB media on this device.
+    async DeleteAllUserData() {
+        // Removes every ValexChess* and ValexFairPlay* key from localStorage, clears background media, and resets theme.
+        if (typeof localStorage !== 'undefined' && typeof localStorage.length === 'number') {
+            const KeysToDelete = [];
+            for (let Index = Zero; Index < localStorage.length; Index += One) {
+                const Key = localStorage.key(Index);
+                if (Key && (Key.startsWith('ValexChess') || Key.startsWith('ValexFairPlay'))) {
+                    KeysToDelete.push(Key);
+                }
+            }
+            for (let Index = Zero; Index < KeysToDelete.length; Index += One) {
+                try {
+                    localStorage.removeItem(KeysToDelete[Index]);
+                } catch (Error) {
+                    // Ignores individual storage errors cleanly.
+                }
+            }
+        }
+        await this.DeleteBackgroundMediaRecord();
+        this.State = this.BuildDefaultState();
+        this.CustomPieces = {};
+        this.RenderBackgroundLayer(null);
         this.ApplyToDocument();
         return true;
     }

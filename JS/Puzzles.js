@@ -1,6 +1,6 @@
 // Defines Elo-tiered local tactical puzzles, storage keys, and reply timings.
-const PuzzleStatsStorageKey = 'ValexChessPuzzleStats_v1';
-const TailoredStorageKey = 'ValexChessTailoredPuzzles_v1';
+const PuzzleStatsStorageKey = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.PuzzleStats : 'ValexChessPuzzleStats_v1';
+const TailoredStorageKey = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.TailoredPuzzles : 'ValexChessTailoredPuzzles_v1';
 const PuzzleReplyDelayMs = 450;
 const MsPerDay = 86400000;
 const DefaultPuzzleEloTier = 'auto';

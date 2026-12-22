@@ -1,12 +1,26 @@
 // Defines cache name and core static assets for offline PWA support.
-const ValexCacheName = 'ValexChessPwa_v143';
+const ValexCacheName = 'ValexChessPwa_v203';
 const ValexCoreAssets = [
     '/',
     '/Index.html',
+    '/Play.html',
+    '/Navbar.html',
+    '/Footer.html',
+    '/Privacy.html',
+    '/Legal/PrivacyPolicy.md',
+    '/Legal/TermsAndConditions.md',
+    '/Legal/ThirdPartyNotices.md',
+    '/Terms.html',
+    '/Legal.html',
     '/Manifest.json',
     '/Assets/Logo/ValexLogo.svg',
     '/CSS/Style.css',
     '/CSS/Index.css',
+    '/CSS/Site.css',
+    '/JS/StorageKeys.js',
+    '/JS/SiteChrome.js',
+    '/JS/LegalBanners.js',
+    '/JS/HomeBoardAnim.js',
     '/JS/ChessGame.js',
     '/JS/ChessBot.js',
     '/JS/Multiplayer.js',
@@ -97,9 +111,9 @@ self.addEventListener('activate', (Event) => {
     );
 });
 
-// Serves same-origin requests network-first with offline cache fallback.
+// Serves same-origin static assets network-first with offline fallback, never caching AI or user-input requests.
 self.addEventListener('fetch', (Event) => {
-    // Skips non-GET or cross-origin requests such as PeerJS and relay traffic.
+    // Skips non-GET requests (such as POST /api/Coach) and cross-origin traffic.
     if (!Event.request || Event.request.method !== 'GET') {
         return;
     }
@@ -107,10 +121,15 @@ self.addEventListener('fetch', (Event) => {
     if (RequestUrl.origin !== self.location.origin) {
         return;
     }
+    // Never caches API endpoints (/api/Coach, /api/puzzles) or URLs with query strings carrying user input.
+    if (RequestUrl.pathname.startsWith('/api/') || RequestUrl.search.length > 0) {
+        return;
+    }
     Event.respondWith(
         fetch(Event.request)
             .then((NetworkResponse) => {
-                if (NetworkResponse && NetworkResponse.ok) {
+                const CacheHeader = NetworkResponse ? String(NetworkResponse.headers.get('Cache-Control') || '') : '';
+                if (NetworkResponse && NetworkResponse.ok && !CacheHeader.includes('no-store')) {
                     const Copy = NetworkResponse.clone();
                     caches.open(ValexCacheName).then((Cache) => Cache.put(Event.request, Copy));
                 }

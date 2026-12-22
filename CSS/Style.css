@@ -270,6 +270,7 @@
     --GamifyToastTop: 25px;
     --GamifyToastZIndex: 197;
     --CelebrationOverlayZIndex: 215;
+    --ConsentGateZIndex: 235;
     --CelebrationFlameSize: 105px;
     --CelebrationDigitHeight: 65px;
     --CelebrationDigitSize: 55px;
@@ -382,6 +383,7 @@
 [data-glass="true"] .ModalCard,
 [data-glass="true"] .StreakCelebrationCard,
 [data-glass="true"] .ChestModalCard,
+[data-glass="true"] .ConsentModalCard,
 [data-glass="true"] .GamifyToast,
 [data-glass="true"] .MobileMenuButton,
 [data-glass="true"] .BoardReviewBar,

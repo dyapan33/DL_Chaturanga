@@ -1,7 +1,7 @@
 // Defines storage keys, gamification XP/Rank constants, and the Zero-to-Hero Skill Tree.
-const LessonsStorageKey = 'ValexChessLessons_v1';
-const LessonGamifyStorageKey = 'ValexChessAcademy_v1';
-const AiLessonsStorageKey = 'ValexChessAiLessons_v1';
+const LessonsStorageKey = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.Lessons : 'ValexChessLessons_v1';
+const LessonGamifyStorageKey = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.Academy : 'ValexChessAcademy_v1';
+const AiLessonsStorageKey = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.AiLessons : 'ValexChessAiLessons_v1';
 const MaxAiCustomLessons = 15;
 const MaxMentalTricks = 5;
 const AiLessonSeedFens = [

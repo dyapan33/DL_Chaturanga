@@ -1,9 +1,9 @@
 // Defines constants for multi-transport public random matchmaking.
-const PublicLobbyChannel = 'ValexChessPublicLobby_v1';
+const PublicLobbyChannel = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.PublicLobby : 'ValexChessPublicLobby_v1';
 const PublicLobbyRelayHttp = 'https://ntfy.sh/ValexChessPublicLobby_v1';
 const PublicLobbyRelayWs = 'wss://ntfy.sh/ValexChessPublicLobby_v1/ws';
 const PublicLobbyRelaySse = 'https://ntfy.sh/ValexChessPublicLobby_v1/sse';
-const PublicLobbyStorageKey = 'ValexChessPublicLobbyMsg_v1';
+const PublicLobbyStorageKey = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.PublicLobbyMsg : 'ValexChessPublicLobbyMsg_v1';
 const LobbyPlayerIdLength = Nine;
 const LobbySeekIntervalMs = 1500;
 const LobbySeekerTtlMs = 5500;
@@ -268,6 +268,9 @@ class PublicLobbyManager {
 
         // Handles direct match assignment when another player paired with us as Host.
         if (Packet.Type === 'LobbyMatch' && Packet.GuestId === this.PlayerId && typeof Packet.RoomCode === 'string') {
+            if (typeof ValexIsPlayerBlocked === 'function' && ValexIsPlayerBlocked(Packet.HostName)) {
+                return;
+            }
             this.IsSearching = false;
             this.TeardownTransports();
             this.EmitEvent({
@@ -291,6 +294,9 @@ class PublicLobbyManager {
 
         // Handles another player's LobbySeek and deterministically pairs when our ID is smaller.
         if (Packet.Type === 'LobbySeek' && typeof Packet.PlayerId === 'string' && Packet.PlayerId !== this.PlayerId) {
+            if (typeof ValexIsPlayerBlocked === 'function' && ValexIsPlayerBlocked(Packet.PlayerName)) {
+                return;
+            }
             this.SeenSeekers[Packet.PlayerId] = Date.now();
             this.EmitQueueCountStatus();
             if (this.PlayerId < Packet.PlayerId) {

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="referrer" content="no-referrer">
+    <title>Privacy Policy — Valex Chess</title>
+    <link rel="icon" type="image/svg+xml" href="Assets/Logo/ValexLogo.svg">
+    <link rel="stylesheet" href="CSS/Style.css">
+    <link rel="stylesheet" href="CSS/Index.css">
+    <link rel="stylesheet" href="CSS/Site.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/markdown-it@14.1.0/dist/markdown-it.min.js"></script>
+</head>
+<body class="SitePageBody">
+    <div id="SiteNavbar"></div>
+
+    <main class="SiteMain">
+        <div class="Panel GamesArchivePanelCard">
+            <div class="SettingsCategoryCard">
+                <article id="LegalDocBody" class="SettingsSection MarkdownBody">Loading Privacy Policy...</article>
+            </div>
+        </div>
+    </main>
+
+    <div id="SiteFooter"></div>
+
+    <script src="JS/SiteChrome.js"></script>
+    <script>
+        // Fetches Legal/PrivacyPolicy.md and renders it cleanly using markdown-it.
+        (function RenderPrivacyMarkdown() {
+            const Target = document.getElementById('LegalDocBody');
+            if (!Target) {
+                return;
+            }
+            fetch('Legal/PrivacyPolicy.md', { cache: 'no-store' })
+                .then((Res) => (Res.ok ? Res.text() : ''))
+                .then((MdText) => {
+                    if (!MdText) {
+                        Target.textContent = 'Could not load Legal/PrivacyPolicy.md.';
+                        return;
+                    }
+                    if (typeof window.markdownit === 'function') {
+                        const Md = window.markdownit({ html: true, linkify: true, breaks: true });
+                        Target.innerHTML = Md.render(MdText);
+                    } else {
+                        Target.textContent = MdText;
+                    }
+                })
+                .catch(() => {
+                    Target.textContent = 'Could not load Legal/PrivacyPolicy.md.';
+                });
+        })();
+    </script>
+</body>
+</html>

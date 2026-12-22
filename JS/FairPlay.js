@@ -1,6 +1,6 @@
 // Defines Fair Play thresholds, multi-tab lock keys, and integrity-sealing constants.
-const FairPlayChannelName = 'ValexFairPlayMatchLock_v1';
-const FairPlayLockStorageKey = 'ValexFairPlayLock_v1';
+const FairPlayChannelName = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.FairPlayMatchLock : 'ValexFairPlayMatchLock_v1';
+const FairPlayLockStorageKey = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.FairPlayLock : 'ValexFairPlayLock_v1';
 const FairPlayLockTtlMs = 9500;
 const FairPlayLockHeartbeatMs = 3500;
 const FairPlayMinBlurMs = 1500;

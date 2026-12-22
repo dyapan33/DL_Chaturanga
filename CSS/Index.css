@@ -493,9 +493,118 @@
     background: var(--SurfaceElevated);
     border: var(--ControlBorderWidth) solid var(--PanelBorder);
     border-radius: var(--CoordOffsetX);
-    padding: var(--Zero) var(--CoordOffsetX);
+    padding: 1px 7px;
     font-size: var(--SmallFontSize);
     color: var(--AccentHover);
+}
+
+.SettingsSection.MarkdownBody {
+    display: block;
+    padding: var(--TopBarPadX) var(--PanelPadding);
+    line-height: 1.65;
+}
+
+.MarkdownBody p {
+    margin: var(--Zero) var(--Zero) var(--RowMarginBottom) var(--Zero);
+}
+
+.MarkdownBody p:last-child,
+.MarkdownBody ul:last-child,
+.MarkdownBody ol:last-child,
+.MarkdownBody details:last-child {
+    margin-bottom: var(--Zero);
+}
+
+.MarkdownBody ul,
+.MarkdownBody ol {
+    margin: var(--Zero) var(--Zero) var(--ColumnGap) var(--Zero);
+    padding-left: var(--TopBarPadX);
+}
+
+.MarkdownBody li {
+    margin-bottom: var(--RowGap);
+}
+
+.MarkdownBody h1 {
+    color: var(--PanelText);
+    font-size: var(--LogoFontSize);
+    margin: var(--Zero) var(--Zero) var(--RowMarginBottom) var(--Zero);
+}
+
+.MarkdownBody h2 {
+    color: var(--PanelText);
+    font-size: var(--SectionTitleSize);
+    margin: var(--LayoutGap) var(--Zero) var(--RowGap) var(--Zero);
+    padding-top: var(--RowGap);
+    border-top: var(--ControlBorderWidth) solid var(--PanelBorder);
+}
+
+.MarkdownBody h3 {
+    color: var(--PanelText);
+    font-size: var(--ControlFontSize);
+    margin: var(--ColumnGap) var(--Zero) var(--RowGap) var(--Zero);
+}
+
+.MarkdownBody hr {
+    border: none;
+    border-top: var(--ControlBorderWidth) solid var(--PanelBorder);
+    margin: var(--ColumnGap) var(--Zero);
+}
+
+.MarkdownBody table {
+    width: var(--FullPercent);
+    border-collapse: collapse;
+    margin: var(--ColumnGap) var(--Zero);
+    font-size: var(--SmallFontSize);
+    display: block;
+    overflow-x: auto;
+}
+
+.MarkdownBody th,
+.MarkdownBody td {
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    padding: var(--ControlPadding) var(--RowMarginBottom);
+    text-align: left;
+    vertical-align: top;
+    line-height: 1.5;
+}
+
+.MarkdownBody th {
+    background: var(--SurfaceElevated);
+    color: var(--PanelText);
+    font-weight: var(--CoordWeight);
+}
+
+.MarkdownBody details {
+    background: var(--PanelBack);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--ControlRadius);
+    padding: var(--ColumnGap) var(--PanelPadding);
+    margin: var(--ColumnGap) var(--Zero);
+}
+
+.MarkdownBody summary {
+    cursor: pointer;
+    color: var(--PanelText);
+    font-weight: var(--CoordWeight);
+    outline: none;
+    padding: var(--CoordOffsetY) var(--Zero);
+}
+
+.MarkdownBody details[open] > summary {
+    margin-bottom: var(--ControlPadding);
+    padding-bottom: var(--RowGap);
+    border-bottom: var(--ControlBorderWidth) solid var(--PanelBorder);
+}
+
+.MarkdownBody summary:focus-visible {
+    outline: var(--ControlBorderWidth) solid var(--Accent);
+    border-radius: var(--CoordOffsetX);
+}
+
+.MarkdownBody a {
+    color: var(--AccentHover);
+    text-decoration: underline;
 }
 
 .GamesArchivePanelCard {
@@ -961,17 +1070,17 @@
 .TrophyWallGrid {
     display: grid;
     grid-template-columns: repeat(2, minmax(var(--Zero), var(--FullFr)));
-    gap: var(--RowGap);
+    gap: var(--ColumnGap);
 }
 
 .TrophyCard {
     background: var(--CanvasBg);
     border: var(--ControlBorderWidth) solid var(--PanelBorder);
-    border-radius: var(--ControlRadius);
-    padding: var(--ControlPadding);
+    border-radius: var(--PanelRadius);
+    padding: var(--PanelPadding);
     display: flex;
-    flex-direction: column;
-    gap: var(--CoordOffsetX);
+    align-items: flex-start;
+    gap: var(--ColumnGap);
     transition: border-color var(--FastTransition) ease, transform var(--FastTransition) var(--SpringCurve);
 }
 
@@ -993,7 +1102,33 @@
 
 .TrophyCard.TrophyUnlocked.Rarity_legendary {
     border-color: var(--RarityLegendary);
-    box-shadow: var(--Zero) var(--Zero) var(--RowGap) var(--VictoryGlowColor);
+    box-shadow: var(--Zero) var(--Zero) var(--ShadowBlur) var(--VictoryGlowColor);
+}
+
+.TrophyArtBox {
+    width: var(--StreakFlameSize);
+    height: var(--StreakFlameSize);
+    border-radius: var(--ControlRadius);
+    background: var(--SurfaceElevated);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: var(--Zero);
+}
+
+.TrophyArtBox img {
+    width: var(--SwatchSize);
+    height: var(--SwatchSize);
+    object-fit: contain;
+}
+
+.TrophyContent {
+    flex: var(--One);
+    min-width: var(--Zero);
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowGap);
 }
 
 .TrophyCardTop {
@@ -1007,15 +1142,26 @@
     display: inline-flex;
     align-items: center;
     gap: var(--RowGap);
-    font-size: var(--ControlFontSize);
+    font-size: var(--SectionTitleSize);
     font-weight: var(--CoordWeight);
     color: var(--PanelText);
+    min-width: var(--Zero);
 }
 
-.TrophyTitleWrap svg {
+.TrophyXpBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--CoordOffsetY);
+    font-size: var(--SmallFontSize);
+    font-weight: var(--CoordWeight);
+    color: var(--AccentHover);
+    white-space: nowrap;
+    flex-shrink: var(--Zero);
+}
+
+.TrophyXpBadge img {
     width: var(--IconSize);
     height: var(--IconSize);
-    flex-shrink: var(--Zero);
 }
 
 .TrophyMetaRow {
@@ -1025,6 +1171,125 @@
     gap: var(--RowGap);
     font-size: var(--SmallFontSize);
     color: var(--MutedText);
+}
+
+.TrophyRarityTag {
+    text-transform: capitalize;
+    font-weight: var(--MediumWeight);
+    white-space: nowrap;
+}
+
+.TrophyRarityTag.Rarity_common {
+    color: var(--RarityCommon);
+}
+
+.TrophyRarityTag.Rarity_rare {
+    color: var(--RarityRare);
+}
+
+.TrophyRarityTag.Rarity_epic {
+    color: var(--RarityEpic);
+}
+
+.TrophyRarityTag.Rarity_legendary {
+    color: var(--RarityLegendary);
+}
+
+.SettingsLegalFooter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--RowGap);
+    padding-top: var(--ColumnGap);
+    margin-top: var(--RowGap);
+    border-top: var(--ControlBorderWidth) solid var(--PanelBorder);
+}
+
+.ConsentBanner {
+    position: fixed;
+    inset: var(--Zero);
+    z-index: var(--ConsentGateZIndex);
+    background: var(--ModalBackdropBg);
+    backdrop-filter: blur(var(--GlassBlur));
+    -webkit-backdrop-filter: blur(var(--GlassBlur));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--PanelPadding);
+    animation: ModalBackdropFade var(--MediumTransition) ease forwards;
+}
+
+.ConsentModalCard {
+    width: var(--FullPercent);
+    max-width: var(--PreGameMaxWidth);
+    background: var(--PanelBack);
+    border: var(--ControlBorderWidth) solid var(--Accent);
+    border-radius: var(--PanelRadius);
+    padding: var(--TopBarPadX) var(--PanelPadding);
+    box-shadow: var(--Zero) var(--ShadowOffsetY) var(--BoardGlowSpread) var(--ShadowDark);
+    display: flex;
+    flex-direction: column;
+    gap: var(--ColumnGap);
+    animation: ModalCardPop var(--MediumTransition) var(--SpringCurve) forwards;
+}
+
+.ConsentBannerTitle {
+    font-size: var(--SectionTitleSize);
+    font-weight: var(--CoordWeight);
+    color: var(--PanelText);
+}
+
+.ConsentBannerText {
+    font-size: var(--ControlFontSize);
+    color: var(--MutedText);
+    line-height: 1.5;
+}
+
+.ConsentBannerActions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowGap);
+}
+
+.ConsentBannerActions .PrimaryButton,
+.ConsentBannerActions .SecondaryButton,
+.ConsentBannerActions .DangerButton {
+    width: var(--FullPercent);
+    text-decoration: none;
+}
+
+.PrivacyWarningNote,
+.FairPlayDisclosureBox {
+    font-size: var(--SmallFontSize);
+    color: var(--MutedText);
+    background: var(--SurfaceElevated);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-left: var(--OutlineWidth) solid var(--OverColor);
+    border-radius: var(--ControlRadius);
+    padding: var(--RowGap) var(--ControlPadding);
+    line-height: 1.45;
+}
+
+.FairPlayDisclosureBox {
+    border-left-color: var(--Accent);
+}
+
+.AiGuidanceNote {
+    margin-top: var(--RowGap);
+    padding-top: var(--CoordOffsetX);
+    border-top: var(--ControlBorderWidth) solid var(--PanelBorder);
+    font-size: var(--CoordFontSize);
+    color: var(--MutedText);
+    font-style: italic;
+}
+
+.ReportPlayerBox {
+    margin-top: var(--RowGap);
+    padding-top: var(--RowGap);
+    border-top: var(--ControlBorderWidth) solid var(--PanelBorder);
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowGap);
 }
 
 .SignatureThemeGrid {
@@ -3308,6 +3573,13 @@
     }
 
     /* Shell, Floating Menu Button & Slide-Over Navigation Drawer */
+    .AcademyBandArt {
+        width: var(--FullPercent);
+        height: auto;
+        object-fit: contain;
+        display: block;
+    }
+
     .AppShell {
         flex-direction: column;
         width: var(--FullPercent);
