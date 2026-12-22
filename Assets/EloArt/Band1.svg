@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 85" fill="none" preserveAspectRatio="xMidYMid slice">
+    <defs>
+        <linearGradient id="B1Sky" x1="0" y1="0" x2="480" y2="85" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#0F172A"/>
+            <stop offset="55%" stop-color="#0C4A6E"/>
+            <stop offset="100%" stop-color="#0EA5E9"/>
+        </linearGradient>
+        <radialGradient id="B1Glow" cx="385" cy="40" r="115" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#7DD3FC" stop-opacity="0.45"/>
+            <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0"/>
+        </radialGradient>
+    </defs>
+    <rect width="480" height="85" fill="url(#B1Sky)"/>
+    <rect width="480" height="85" fill="url(#B1Glow)"/>
+    <g stroke="#7DD3FC" stroke-opacity="0.22" stroke-width="1">
+        <path d="M0 62H480M0 74H480M120 62L75 85M210 62L185 85M300 62L310 85M390 62L435 85"/>
+    </g>
+    <g opacity="0.28" fill="#E0F2FE">
+        <circle cx="378" cy="30" r="10"/>
+        <path d="M362 68C364 52 369 42 378 42C387 42 392 52 394 68H362Z"/>
+        <rect x="357" y="70" width="42" height="6" rx="3"/>
+    </g>
+    <g opacity="0.18" fill="#BAE6FD">
+        <circle cx="428" cy="40" r="7"/>
+        <path d="M417 68C418 57 422 50 428 50C434 50 438 57 439 68H417Z"/>
+    </g>
+    <text x="24" y="34" fill="#BAE6FD" font-family="Inter, sans-serif" font-size="11" font-weight="700" letter-spacing="2">BAND 1 · FOUNDATIONS</text>
+    <text x="24" y="61" fill="#F8FAFC" font-family="Inter, sans-serif" font-size="22" font-weight="800">100 – 600 Elo</text>
+</svg>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 85" fill="none" preserveAspectRatio="xMidYMid slice">
+    <defs>
+        <linearGradient id="B3Sky" x1="0" y1="0" x2="480" y2="85" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#1E1B4B"/>
+            <stop offset="55%" stop-color="#4C1D95"/>
+            <stop offset="100%" stop-color="#8B5CF6"/>
+        </linearGradient>
+        <radialGradient id="B3Glow" cx="385" cy="40" r="120" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#DDD6FE" stop-opacity="0.4"/>
+            <stop offset="100%" stop-color="#8B5CF6" stop-opacity="0"/>
+        </radialGradient>
+    </defs>
+    <rect width="480" height="85" fill="url(#B3Sky)"/>
+    <rect width="480" height="85" fill="url(#B3Glow)"/>
+    <path d="M300 85L395 0M350 85L445 0" stroke="#DDD6FE" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M360 22H369V30H377V22H386V30H394V22H403V37L397 42V70H366V42L360 37V22Z" fill="#F5F3FF" fill-opacity="0.27"/>
+    <rect x="357" y="72" width="49" height="6" rx="3" fill="#DDD6FE" fill-opacity="0.32"/>
+    <text x="24" y="34" fill="#DDD6FE" font-family="Inter, sans-serif" font-size="11" font-weight="700" letter-spacing="2">BAND 3 · POSITIONAL MASTERY</text>
+    <text x="24" y="61" fill="#F8FAFC" font-family="Inter, sans-serif" font-size="22" font-weight="800">1200 – 1800 Elo</text>
+</svg>

@@ -1,5 +1,5 @@
 // Defines cache name and core static assets for offline PWA support.
-const ValexCacheName = 'ValexChessPwa_v111';
+const ValexCacheName = 'ValexChessPwa_v139';
 const ValexCoreAssets = [
     '/',
     '/Index.html',
@@ -25,6 +25,8 @@ const ValexCoreAssets = [
     '/JS/Lessons.js',
     '/JS/AiCoach.js',
     '/JS/GameReview.js',
+    '/JS/Settings.js',
+    '/JS/Gamification.js',
     '/JS/Board.js',
     '/JS/BotSelector.js',
     '/JS/MoveList.js',
@@ -49,7 +51,28 @@ const ValexCoreAssets = [
     '/Assets/StatArt/BestRush.svg',
     '/Assets/Icons/Streak.svg',
     '/Assets/Icons/StreakNone.svg',
-    '/Assets/Icons/StreakFrozen.svg'
+    '/Assets/Icons/StreakFrozen.svg',
+    '/Assets/Icons/XpFlask.svg',
+    '/Assets/Icons/XpChestClosed.svg',
+    '/Assets/Icons/XpChestOpen.svg',
+    '/Assets/Trophies/ChampionTrophy.svg',
+    '/Assets/Trophies/TrophyCommon.svg',
+    '/Assets/Trophies/TrophyRare.svg',
+    '/Assets/Trophies/TrophyEpic.svg',
+    '/Assets/Trophies/TrophyLegendary.svg',
+    '/Assets/AcademyRankEmblems/Novice.svg',
+    '/Assets/AcademyRankEmblems/Apprentice.svg',
+    '/Assets/AcademyRankEmblems/ClubPlayer.svg',
+    '/Assets/AcademyRankEmblems/Tactician.svg',
+    '/Assets/AcademyRankEmblems/Strategist.svg',
+    '/Assets/AcademyRankEmblems/CandidateMaster.svg',
+    '/Assets/AcademyRankEmblems/Master.svg',
+    '/Assets/AcademyRankEmblems/Grandmaster.svg',
+    '/Assets/AcademyRankEmblems/ValexLegend.svg',
+    '/Assets/EloArt/Band1.svg',
+    '/Assets/EloArt/Band2.svg',
+    '/Assets/EloArt/Band3.svg',
+    '/Assets/EloArt/Band4.svg'
 ];
 
 // Precaches core application files when the service worker installs.

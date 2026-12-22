@@ -225,6 +225,274 @@
     --StreakDigitFontSize: 27px;
     --StreakSwipeDuration: 650ms;
     --StreakSwipeDelay: 250ms;
+    --SwatchSize: 29px;
+    --ColorInputWidth: 45px;
+    --ColorInputHeight: 31px;
+    --BaseFontSize: 13px;
+    --ControlFontSize: var(--BaseFontSize);
+    --SmallFontSize: calc(var(--BaseFontSize) * 0.85);
+    --BadgeFontSize: var(--BaseFontSize);
+    --SectionTitleSize: calc(var(--BaseFontSize) * 1.15);
+    --CodeFontSize: calc(var(--BaseFontSize) * 1.55);
+    --LogoFontSize: calc(var(--BaseFontSize) * 1.9);
+    --CoordFontSize: calc(var(--BaseFontSize) * 0.77);
+    --IconSize: calc(var(--BaseFontSize) * 1.15);
+    --BrandIconSize: calc(var(--BaseFontSize) * 1.6);
+    --SideIconSize: calc(var(--BaseFontSize) * 1.9);
+    --CapturedIconSize: calc(var(--BaseFontSize) * 1.3);
+    --BaseRadius: 13px;
+    --PanelRadius: calc(var(--BaseRadius) * 1.6);
+    --ControlRadius: var(--BaseRadius);
+    --ButtonRadius: var(--BaseRadius);
+    --BoardRadius: calc(var(--BaseRadius) * 1.15);
+    --GlassBlur: 17px;
+    --GlassSurface: rgba(23, 27, 31, 0.55);
+    --GlassElevated: rgba(35, 41, 47, 0.45);
+    --GlassCanvas: rgba(15, 19, 23, 0.35);
+    --GlassNested: rgba(255, 255, 255, 0.05);
+    --GlassBorder: rgba(255, 255, 255, 0.15);
+    --GlassDivider: rgba(255, 255, 255, 0.25);
+    --GlassHighlight: rgba(255, 255, 255, 0.09);
+    --GlassScrim: rgba(11, 15, 19, 0.35);
+    --GlassSaturation: 1.45;
+    --CustomBgZIndex: -1;
+    --SliderThumbSize: 17px;
+    --SliderTrackHeight: 5px;
+    --BgPreviewHeight: 95px;
+    --SidebarFlyoutWidth: 225px;
+    --SidebarFlyoutGap: 9px;
+    --SidebarFlyoutZIndex: 135;
+    --ButtonMinHeight: calc(var(--BaseFontSize) * 3.1);
+    --RarityCommon: rgb(145, 163, 185);
+    --RarityRare: rgb(45, 155, 250);
+    --RarityEpic: rgb(165, 95, 245);
+    --RarityLegendary: rgb(245, 179, 35);
+    --GamifyToastTop: 25px;
+    --GamifyToastZIndex: 197;
+    --CelebrationOverlayZIndex: 215;
+    --CelebrationFlameSize: 105px;
+    --CelebrationDigitHeight: 65px;
+    --CelebrationDigitSize: 55px;
+    --ChestArtSize: 125px;
+    --CelebrationMaxWidth: 410px;
+    --XpBarHeight: 9px;
+    --PieceUploadPreviewSize: 41px;
+}
+
+[data-theme="light"] {
+    --CanvasBg: rgb(245, 247, 251);
+    --PanelBack: rgb(255, 255, 255);
+    --SurfaceElevated: rgb(237, 241, 247);
+    --PanelBorder: rgb(213, 221, 233);
+    --PanelText: rgb(19, 25, 35);
+    --MutedText: rgb(87, 99, 117);
+    --AccentHover: rgb(3, 125, 209);
+    --SecondaryAccent: rgb(235, 239, 247);
+    --SecondaryHover: rgb(221, 229, 241);
+    --ActiveMoveBack: rgba(5, 155, 250, 0.17);
+    --ShadowDark: rgba(15, 23, 39, 0.09);
+    --ModalBackdropBg: rgba(15, 23, 39, 0.35);
+    --AmbientBlueGlow: rgba(5, 155, 250, 0.07);
+    --CheckColor: rgb(205, 39, 55);
+    --OverColor: rgb(179, 115, 11);
+    --VictoryColor: rgb(175, 111, 9);
+    --ClassBrilliantColor: rgb(15, 145, 139);
+    --ClassGreatColor: rgb(29, 105, 205);
+    --ClassBestColor: rgb(47, 139, 39);
+    --ClassGoodColor: rgb(65, 129, 55);
+    --ClassBookColor: rgb(135, 101, 55);
+    --ClassInaccuracyColor: rgb(175, 125, 15);
+    --ClassMistakeColor: rgb(195, 95, 19);
+    --ClassMissColor: rgb(195, 55, 49);
+    --ClassBlunderColor: rgb(185, 35, 45);
+    --GlassSurface: rgba(255, 255, 255, 0.65);
+    --GlassElevated: rgba(245, 249, 255, 0.55);
+    --GlassCanvas: rgba(241, 245, 251, 0.45);
+    --GlassNested: rgba(255, 255, 255, 0.45);
+    --GlassBorder: rgba(255, 255, 255, 0.75);
+    --GlassDivider: rgba(19, 25, 35, 0.19);
+    --GlassHighlight: rgba(255, 255, 255, 0.55);
+    --GlassScrim: rgba(245, 247, 251, 0.25);
+    --SelectArrowIcon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30' fill='none' stroke='rgb(19,25,35)' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='7 11 15 19 23 11'/%3E%3C/svg%3E");
+}
+
+[data-theme="light"] .SecondaryButton:not(.ActiveSidebarNav),
+[data-theme="light"] .HistoryButton,
+[data-theme="light"] .ModeTabButton:hover,
+[data-theme="light"] .ActiveMoveToken,
+[data-theme="light"] .ActiveClockBadge,
+[data-theme="light"] .GameHistoryItem.ActiveGameHistoryItem,
+[data-theme="light"] .MoveToken.ActiveMoveToken {
+    color: var(--PanelText) !important;
+}
+
+[data-theme="light"] .ActiveSidebarNav,
+[data-theme="light"] .ActiveSidebarNav:hover,
+[data-theme="light"] .ModeTabButton.ActiveModeTab,
+[data-theme="light"] .ModeTabButton.ActiveModeTab:hover,
+[data-theme="light"] .SettingsTabBtn.ActiveSettingsTab,
+[data-theme="light"] .SettingsTabBtn.ActiveSettingsTab:hover {
+    color: var(--PureWhite) !important;
+}
+
+[data-theme="light"] .Panel,
+[data-theme="light"] .AppSidebar {
+    box-shadow: var(--Zero) var(--ShadowOffsetY) var(--ShadowBlur) var(--ShadowDark);
+}
+
+[data-theme="light"] .SettingsSwatchBtn.ActiveSwatch {
+    border-color: var(--PanelText);
+}
+
+[data-theme="light"] .StatsForm_win,
+[data-theme="light"] .StatsForm_draw {
+    color: var(--PureWhite);
+}
+
+.CustomBgLayer {
+    position: fixed;
+    inset: var(--Zero);
+    z-index: var(--CustomBgZIndex);
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.CustomBgLayer::after {
+    content: '';
+    position: absolute;
+    inset: var(--Zero);
+    background: var(--GlassScrim);
+    pointer-events: none;
+}
+
+.CustomBgMedia {
+    width: var(--FullPercent);
+    height: var(--FullPercent);
+    object-fit: cover;
+    display: block;
+}
+
+[data-glass="true"] body {
+    background-color: transparent;
+    background-image: none;
+}
+
+[data-glass="true"] .AppSidebar,
+[data-glass="true"] .Panel,
+[data-glass="true"] .ModalCard,
+[data-glass="true"] .StreakCelebrationCard,
+[data-glass="true"] .ChestModalCard,
+[data-glass="true"] .GamifyToast,
+[data-glass="true"] .MobileMenuButton,
+[data-glass="true"] .BoardReviewBar,
+[data-glass="true"] .CoachBubble,
+[data-glass="true"] .SidebarDropdownMenu {
+    background: var(--GlassSurface);
+    border-color: var(--GlassBorder);
+    backdrop-filter: blur(var(--GlassBlur)) saturate(var(--GlassSaturation));
+    -webkit-backdrop-filter: blur(var(--GlassBlur)) saturate(var(--GlassSaturation));
+    box-shadow: var(--Zero) var(--ShadowOffsetY) var(--ShadowBlur) var(--ShadowDark), inset var(--Zero) var(--ControlBorderWidth) var(--Zero) var(--GlassHighlight);
+}
+
+[data-glass="true"] .SidebarDivider {
+    background: var(--GlassDivider);
+}
+
+[data-glass="true"] .StatsOpeningRow,
+[data-glass="true"] .ClockBarRow,
+[data-glass="true"] .MaterialBarRow {
+    border-top-color: var(--GlassDivider);
+}
+
+[data-glass="true"] .SettingsSection,
+[data-glass="true"] .SettingsCategoryCard,
+[data-glass="true"] .SettingsDrawerRow,
+[data-glass="true"] .ProfileIdentityBanner,
+[data-glass="true"] .TrophyCard,
+[data-glass="true"] .SignatureThemeCard,
+[data-glass="true"] .StatsKpiCard,
+[data-glass="true"] .StatsSectionBox,
+[data-glass="true"] .GameArchiveCard,
+[data-glass="true"] .LessonCourseCard,
+[data-glass="true"] .AcademyHeroCard,
+[data-glass="true"] .LessonCoachCard,
+[data-glass="true"] .TournamentCodeCard,
+[data-glass="true"] .TournamentRoundBox,
+[data-glass="true"] .TournamentSpectateBar,
+[data-glass="true"] .AnalysisLineCard,
+[data-glass="true"] .ExplorerMoveRow,
+[data-glass="true"] .MoveList,
+[data-glass="true"] .GameHistoryItem:not(.ActiveGameHistoryItem),
+[data-glass="true"] .ModeTabs,
+[data-glass="true"] .SettingsTabsBar {
+    background: var(--GlassNested);
+    border-color: var(--GlassBorder);
+}
+
+[data-glass="true"] .SettingsDrawerRow:hover,
+[data-glass="true"] .GameArchiveCard:hover,
+[data-glass="true"] .AnalysisLineCard:hover,
+[data-glass="true"] .ExplorerMoveRow:hover {
+    background: var(--GlassElevated);
+    border-color: var(--AccentHover);
+}
+
+[data-glass="true"] select,
+[data-glass="true"] .TextInput,
+[data-glass="true"] .SelectInput,
+[data-glass="true"] .GamesArchiveModeSelect,
+[data-glass="true"] .Badge,
+[data-glass="true"] .TournamentPlayerChip,
+[data-glass="true"] .SecondaryButton:not(.ActiveSidebarNav):not(.ActiveSidebarDropdown),
+[data-glass="true"] .HistoryButton,
+[data-glass="true"] .SidebarIconButton:not(.ActiveSidebarIcon),
+[data-glass="true"] .LessonRow:not(.LessonRowCompleted),
+[data-glass="true"] .TournamentMatchCard:not(.TournamentMatchActive),
+[data-glass="true"] .SettingsPieceCard,
+[data-glass="true"] .SettingsColorPill,
+[data-glass="true"] .SettingsBoardPresetBtn,
+[data-glass="true"] .SettingsPigmentRow,
+[data-glass="true"] .ClockBadge:not(.ActiveClockBadge):not(.LowTimeClockBadge) {
+    background: var(--GlassElevated);
+    border-color: var(--GlassBorder);
+}
+
+[data-glass="true"] select option {
+    background: var(--PanelBack);
+    color: var(--PanelText);
+}
+
+[data-glass="true"] .SecondaryButton:not(.ActiveSidebarNav):not(.ActiveSidebarDropdown):hover,
+[data-glass="true"] .HistoryButton:hover,
+[data-glass="true"] .SidebarIconButton:not(.ActiveSidebarIcon):hover,
+[data-glass="true"] select:hover,
+[data-glass="true"] .TextInput:focus {
+    background: var(--GlassSurface);
+    border-color: var(--AccentHover);
+}
+
+[data-glass="true"] .ActiveSidebarNav,
+[data-glass="true"] .ActiveSidebarIcon,
+[data-glass="true"] .ActiveSidebarDropdown,
+[data-glass="true"] .ActiveClockBadge,
+[data-glass="true"] .ActiveGameHistoryItem,
+[data-glass="true"] .TournamentMatchActive {
+    background: var(--ActiveMoveBack);
+    border-color: var(--Accent);
+    backdrop-filter: blur(var(--GlassBlur)) saturate(var(--GlassSaturation));
+    -webkit-backdrop-filter: blur(var(--GlassBlur)) saturate(var(--GlassSaturation));
+    box-shadow: var(--Zero) var(--Zero) var(--ShadowBlur) var(--AccentGlowColor);
+}
+
+[data-glass="true"] .LowTimeClockBadge {
+    background: var(--GlassElevated);
+    border-color: var(--CheckColor);
+    box-shadow: var(--Zero) var(--Zero) var(--ShadowBlur) var(--DangerGlowColor);
+}
+
+[data-glass="true"] .LessonRowCompleted {
+    background: var(--GlassElevated);
+    border-color: var(--ClassBestColor);
 }
 
 * {
@@ -680,12 +948,14 @@ select:focus {
 .SecondaryButton,
 .DangerButton {
     flex: var(--Zero) var(--Zero) auto;
-    padding: var(--ButtonPad);
+    min-height: var(--ButtonMinHeight);
+    padding: var(--SmallButtonPad) var(--ButtonPad);
     border: var(--ControlBorderWidth) solid var(--PanelBorder);
     border-radius: var(--ButtonRadius);
     color: var(--PureWhite);
     font-size: var(--ControlFontSize);
     font-weight: var(--MediumWeight);
+    line-height: 1.15;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -693,6 +963,14 @@ select:focus {
     gap: var(--RowGap);
     white-space: nowrap;
     transition: transform var(--FastTransition) var(--SpringCurve), background-color var(--FastTransition) var(--SmoothCurve), border-color var(--FastTransition) var(--SmoothCurve), box-shadow var(--FastTransition) var(--SmoothCurve), opacity var(--FastTransition) ease;
+}
+
+.PrimaryButton svg,
+.SecondaryButton svg,
+.DangerButton svg {
+    width: var(--IconSize);
+    height: var(--IconSize);
+    flex-shrink: var(--Zero);
 }
 
 .Controls .PrimaryButton,

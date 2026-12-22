@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+    <defs>
+        <linearGradient id="TactBg" x1="10" y1="6" x2="38" y2="42" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#0EA5E9"/>
+            <stop offset="100%" stop-color="#1D4ED8"/>
+        </linearGradient>
+    </defs>
+    <path d="M24 4L40 10V23C40 33.5 33 41 24 44C15 41 8 33.5 8 23V10L24 4Z" fill="url(#TactBg)" stroke="#7DD3FC" stroke-width="2"/>
+    <path d="M26 12L17 25H23.5L21.5 36L31 22H24.5L26 12Z" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1" stroke-linejoin="round"/>
+</svg>

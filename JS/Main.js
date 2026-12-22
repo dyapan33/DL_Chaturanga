@@ -138,6 +138,20 @@ class Controller {
         this.ReviewEngine.Initialize();
         this.StatsView = new StatsDashboardView();
         this.StatsView.Initialize('StatsPanel', () => this.HandleResetElo());
+        this.Settings = new SettingsManager();
+        this.Settings.Initialize();
+        this.Gamify = typeof ValexGamification === 'function' ? new ValexGamification() : null;
+        if (this.Gamify) {
+            this.Gamify.Initialize();
+        }
+        this.GamifyToastEl = document.getElementById('GamifyToast');
+        this.GamifyToastTimerId = null;
+        this.ChestOverlayBox = document.getElementById('ChestOverlay');
+        this.PendingChestReward = null;
+        this.SettingsTab = 'appearance';
+        this.SettingsPigmentGroup = 'All';
+        this.SettingsPigmentSearch = '';
+        this.SyncCustomPiecesToApp();
         this.Explorer = new OpeningExplorerEngine();
         this.Explorer.Initialize();
         this.Tournament = new TournamentManager();
@@ -388,11 +402,9 @@ class Controller {
             this.SidebarBackdrop.addEventListener('click', () => this.CloseMobileSidebar());
         }
         if (this.SidebarPuzzlesToggleButton && this.SidebarPuzzlesMenu) {
-            this.SidebarPuzzlesToggleButton.addEventListener('click', () => {
-                const IsOpening = this.SidebarPuzzlesMenu.classList.contains('Hidden');
-                this.SidebarPuzzlesMenu.classList.toggle('Hidden', !IsOpening);
-                this.SidebarPuzzlesToggleButton.classList.toggle('Open', IsOpening);
-                this.SidebarPuzzlesToggleButton.setAttribute('aria-expanded', IsOpening ? 'true' : 'false');
+            this.SidebarPuzzlesToggleButton.addEventListener('click', (Ev) => {
+                Ev.stopPropagation();
+                this.ToggleSidebarFlyout(this.SidebarPuzzlesToggleButton, this.SidebarPuzzlesMenu);
             });
         }
         if (this.SidebarDailyPuzzleButton) {
@@ -441,13 +453,23 @@ class Controller {
             });
         }
         if (this.SidebarToolsToggleButton && this.SidebarToolsMenu) {
-            this.SidebarToolsToggleButton.addEventListener('click', () => {
-                const IsOpening = this.SidebarToolsMenu.classList.contains('Hidden');
-                this.SidebarToolsMenu.classList.toggle('Hidden', !IsOpening);
-                this.SidebarToolsToggleButton.classList.toggle('Open', IsOpening);
-                this.SidebarToolsToggleButton.setAttribute('aria-expanded', IsOpening ? 'true' : 'false');
+            this.SidebarToolsToggleButton.addEventListener('click', (Ev) => {
+                Ev.stopPropagation();
+                this.ToggleSidebarFlyout(this.SidebarToolsToggleButton, this.SidebarToolsMenu);
             });
         }
+        document.addEventListener('click', (Ev) => {
+            if (!Ev.target) {
+                return;
+            }
+            const InPuzzles = (this.SidebarPuzzlesMenu && this.SidebarPuzzlesMenu.contains(Ev.target))
+                || (this.SidebarPuzzlesToggleButton && this.SidebarPuzzlesToggleButton.contains(Ev.target));
+            const InTools = (this.SidebarToolsMenu && this.SidebarToolsMenu.contains(Ev.target))
+                || (this.SidebarToolsToggleButton && this.SidebarToolsToggleButton.contains(Ev.target));
+            if (!InPuzzles && !InTools) {
+                this.CloseSidebarFlyouts();
+            }
+        });
         if (this.SidebarAnalysisButton) {
             this.SidebarAnalysisButton.addEventListener('click', () => {
                 if (this.IsInActiveGame()) {
@@ -2055,6 +2077,7 @@ class Controller {
             UpdatedAt: Date.now(),
             Mode: ModeName,
             AiTitle: (ExistingRecord && ExistingRecord.AiTitle) ? ExistingRecord.AiTitle : '',
+            AiTitleFinal: Boolean(ExistingRecord && ExistingRecord.AiTitleFinal),
             OpponentLabel: OpponentLabel,
             OpeningName: this.Openings.DetectOpening(State.SanHistory || []),
             PlayerColor: State.PlayerColor || 'w',
@@ -2081,13 +2104,35 @@ class Controller {
                 CheckmatedKingSquare: Frame.CheckmatedKingSquare || null
             }))
         };
-        const PrevPlayStreak = this.StatsView ? this.StatsView.ComputeDailyStreakInfo(this.Store.LoadGames()) : null;
+        const PrevGames = this.Store.LoadGames();
+        const PrevGameStreak = this.StatsView ? this.StatsView.ComputeStats(PrevGames, null).GameStreak : Zero;
         this.Store.SaveGame(Record);
-        const NextPlayStreak = this.StatsView ? this.StatsView.ComputeDailyStreakInfo(this.Store.LoadGames()) : null;
-        if (PrevPlayStreak && NextPlayStreak && NextPlayStreak.Days > PrevPlayStreak.Days) {
-            this.ShowStreakCelebration(PrevPlayStreak.Days, NextPlayStreak.Days, 'd', PrevPlayStreak.Status === 'frozen', 'Play Streak');
+        if (this.StatsView) {
+            const DailyUpdate = this.StatsView.TouchDailyStreak();
+            if (DailyUpdate.Changed) {
+                this.ShowStreakCelebration(DailyUpdate.PrevDays, DailyUpdate.NewDays, 'd', DailyUpdate.WasFrozen, 'Daily Streak');
+            } else if (Record.GameOver && !Record.IsSandbox) {
+                const NextGameStreak = this.StatsView.ComputeStats(this.Store.LoadGames(), null).GameStreak;
+                if (NextGameStreak > PrevGameStreak) {
+                    this.ShowStreakCelebration(PrevGameStreak, NextGameStreak, 'W', false, 'Game Streak');
+                }
+            }
         }
-        if (Record.GameOver && !Record.AiTitle && !this.NamingGameIds[Record.Id]) {
+        if (this.Gamify && Record.GameOver && !Record.IsSandbox) {
+            const CurStats = this.StatsView ? this.StatsView.ComputeStats(this.Store.LoadGames(), null) : { MergedElo: 100 };
+            const GamifyRes = this.Gamify.RecordGameFinished(Record, CurStats.MergedElo, this.CollectGamifyMetrics());
+            this.PresentGamifyResult(GamifyRes, 'Match Complete');
+            const Outcome = this.StatsView ? this.StatsView.ClassifyRecordOutcome(Record) : '';
+            if (Outcome === 'win' && GamifyRes.XpDelta > Zero) {
+                const IsMate = String(Record.Result || '').toLowerCase().includes('checkmate');
+                const ChestName = IsMate ? 'Checkmate Chest' : 'Victory Chest';
+                const ChestBonusXp = IsMate ? 75 : 50;
+                this.ShowXpChestOverlay(ChestName, ChestBonusXp, IsMate ? 'Delivered a winning checkmate!' : 'Earned for winning your match!');
+            }
+        }
+        const PlyCount = Array.isArray(Record.History) ? Record.History.length : Zero;
+        const NeedsTitle = (Record.GameOver && !Record.AiTitleFinal) || (PlyCount >= Four && !Record.AiTitle);
+        if (NeedsTitle && !this.NamingGameIds[Record.Id]) {
             this.RequestAiGameTitle(Record);
         }
         this.RenderSavedGamesSidebar();
@@ -2234,6 +2279,7 @@ class Controller {
         if (this.SidebarBackdrop) {
             this.SidebarBackdrop.classList.remove('SidebarOpen');
         }
+        this.CloseSidebarFlyouts();
     }
 
     // Checks whether a live match is currently in progress and sidebar switching is locked.
@@ -2392,19 +2438,123 @@ class Controller {
         this.RenderGamesArchive();
     }
 
-    // Opens the clean blank Settings screen placeholder.
+    // Syncs uploaded custom chess piece icons into BoardView, PromotionChoices, and SandboxPieces.
+    SyncCustomPiecesToApp() {
+        // Updates PieceAssetPaths and choice arrays from SettingsManager, then refreshes the board.
+        if (!this.Settings) {
+            return;
+        }
+        for (let Index = Zero; Index < CustomPieceCatalog.length; Index += One) {
+            const Entry = CustomPieceCatalog[Index];
+            PieceAssetPaths[Entry.Code] = this.Settings.GetPieceImageSrc(Entry.Code);
+        }
+        for (let Index = Zero; Index < PromotionChoicesWhite.length; Index += One) {
+            PromotionChoicesWhite[Index].ImagePath = this.Settings.GetPieceImageSrc(PromotionChoicesWhite[Index].Code.toUpperCase());
+        }
+        for (let Index = Zero; Index < PromotionChoicesBlack.length; Index += One) {
+            PromotionChoicesBlack[Index].ImagePath = this.Settings.GetPieceImageSrc(PromotionChoicesBlack[Index].Code.toLowerCase());
+        }
+        for (let Index = Zero; Index < SandboxPiecesWhite.length; Index += One) {
+            SandboxPiecesWhite[Index].ImagePath = this.Settings.GetPieceImageSrc(SandboxPiecesWhite[Index].Code);
+        }
+        for (let Index = Zero; Index < SandboxPiecesBlack.length; Index += One) {
+            SandboxPiecesBlack[Index].ImagePath = this.Settings.GetPieceImageSrc(SandboxPiecesBlack[Index].Code);
+        }
+        if (this.Board && this.State) {
+            this.Board.Render(this.State.LegalMoves || [], this.State.LastMove || null);
+        }
+    }
+
+    // Opens the full customizability Settings screen (Light/Dark, Primary Pigment, Board, Pieces, Advanced).
+    // Closes both Puzzles and Tools sideways flyout menus cleanly.
+    CloseSidebarFlyouts() {
+        // Resets visibility, Open state, and ARIA attributes for both sidebar flyouts.
+        const Pairs = [
+            { Btn: this.SidebarPuzzlesToggleButton, Menu: this.SidebarPuzzlesMenu },
+            { Btn: this.SidebarToolsToggleButton, Menu: this.SidebarToolsMenu }
+        ];
+        for (let Index = Zero; Index < Pairs.length; Index += One) {
+            const Pair = Pairs[Index];
+            if (Pair.Menu) {
+                Pair.Menu.classList.add('Hidden');
+            }
+            if (Pair.Btn) {
+                Pair.Btn.classList.remove('Open');
+                Pair.Btn.setAttribute('aria-expanded', 'false');
+            }
+        }
+    }
+
+    // Opens a sidebar dropdown menu sideways to the right of the sidebar on desktop (or inline on mobile).
+    ToggleSidebarFlyout(ToggleBtn, MenuEl) {
+        // Closes any other flyout first, then positions MenuEl right beside ToggleBtn within viewport bounds.
+        if (!ToggleBtn || !MenuEl) {
+            return;
+        }
+        const IsOpening = MenuEl.classList.contains('Hidden');
+        this.CloseSidebarFlyouts();
+        if (!IsOpening) {
+            return;
+        }
+        MenuEl.classList.remove('Hidden');
+        ToggleBtn.classList.add('Open');
+        ToggleBtn.setAttribute('aria-expanded', 'true');
+        const DesktopBreakpointPx = 950;
+        const FlyoutGapPx = Nine;
+        const EdgeMarginPx = Ten;
+        if (window.innerWidth > DesktopBreakpointPx) {
+            if (MenuEl.parentElement !== document.body) {
+                document.body.appendChild(MenuEl);
+            }
+            const Rect = ToggleBtn.getBoundingClientRect();
+            const MenuRect = MenuEl.getBoundingClientRect();
+            const MaxTop = Math.max(EdgeMarginPx, window.innerHeight - MenuRect.height - EdgeMarginPx);
+            const ClampedTop = Math.max(EdgeMarginPx, Math.min(MaxTop, Math.round(Rect.top)));
+            MenuEl.style.left = `${Math.round(Rect.right + FlyoutGapPx)}px`;
+            MenuEl.style.top = `${ClampedTop}px`;
+        } else {
+            if (ToggleBtn.parentElement && MenuEl.parentElement !== ToggleBtn.parentElement) {
+                ToggleBtn.parentElement.appendChild(MenuEl);
+            }
+            MenuEl.style.left = '';
+            MenuEl.style.top = '';
+        }
+    }
+
     OpenSettingsScreen() {
-        // Clears active setup panels and renders the empty Settings container.
+        // Clears active setup panels and renders the Settings hub in wide layout.
         this.CloseMobileSidebar();
+        this.CloseSidebarFlyouts();
         this.ShowPreGameSetup();
         if (this.BotSelectorBox) {
             this.BotSelectorBox.classList.add('Hidden');
         }
+        if (this.WorkspaceLayout) {
+            this.WorkspaceLayout.classList.add('AcademyWideLayout');
+        }
         if (this.SettingsBox) {
             this.SettingsBox.classList.remove('Hidden');
-            this.SettingsBox.innerHTML = '';
-            const Panel = document.createElement('div');
-            Panel.className = 'Panel SettingsEmptyPlaceholder';
+        }
+        this.SettingsPage = 'root';
+        this.SettingsSlideDir = '';
+        this.UpdateSidebarNavActive('settings');
+        this.RenderSettingsPanel();
+    }
+
+    // Renders either the Settings hub (with the Preferences in Pigments drawer) or the Preferences in Pigments sub-page.
+    RenderSettingsPanel() {
+        // Builds the Settings root drawer list or the dedicated Preferences in Pigments studio page.
+        if (!this.SettingsBox || !this.Settings) {
+            return;
+        }
+        this.UpdateSidebarNavActive('settings');
+        this.SettingsBox.innerHTML = '';
+        const Panel = document.createElement('div');
+        Panel.className = 'Panel GamesArchivePanelCard';
+
+        if (this.SettingsPage === 'root') {
+            const HeaderRow = document.createElement('div');
+            HeaderRow.className = 'LessonCourseHeader GamesArchiveHeader';
             const Title = document.createElement('h3');
             const Icon = document.createElement('i');
             Icon.setAttribute('data-lucide', 'settings');
@@ -2412,40 +2562,1039 @@ class Controller {
             Label.textContent = 'Settings';
             Title.appendChild(Icon);
             Title.appendChild(Label);
-            Panel.appendChild(Title);
+            HeaderRow.appendChild(Title);
+            Panel.appendChild(HeaderRow);
+
+            // Displays "You [BADGE][BADGE]" + Rank/Level/XP bar + 1-click badge pinning right at the top of Settings.
+            if (this.Gamify && typeof StatsDashboardView !== 'undefined') {
+                this.Gamify.EvaluateAchievements(this.CollectGamifyMetrics());
+                Panel.appendChild(StatsDashboardView.BuildProfileIdentityBanner(this.Gamify, () => {
+                    this.RenderSettingsPanel();
+                }, true));
+            }
+
+            const DrawerList = document.createElement('div');
+            DrawerList.className = this.SettingsSlideDir === 'back' ? 'SettingsDrawerList SettingsPageBack' : 'SettingsDrawerList';
+            this.SettingsSlideDir = '';
+
+            const MakeDrawerRow = (IconName, RowTitleTxt, RowSubTxt, TargetPage) => {
+                const RowBtn = document.createElement('button');
+                RowBtn.type = 'button';
+                RowBtn.className = 'SettingsDrawerRow';
+                const LeftWrap = document.createElement('div');
+                LeftWrap.className = 'SettingsDrawerLeft';
+                const IconBox = document.createElement('span');
+                IconBox.className = 'SettingsDrawerIconBox';
+                const RIcon = document.createElement('i');
+                RIcon.setAttribute('data-lucide', IconName);
+                IconBox.appendChild(RIcon);
+                const TextWrap = document.createElement('div');
+                TextWrap.className = 'SettingsCategoryTitleWrap';
+                const RTitle = document.createElement('div');
+                RTitle.className = 'SettingsCategoryTitle';
+                RTitle.textContent = RowTitleTxt;
+                const RSub = document.createElement('div');
+                RSub.className = 'SettingsSectionSubtitle';
+                RSub.textContent = RowSubTxt;
+                TextWrap.appendChild(RTitle);
+                TextWrap.appendChild(RSub);
+                LeftWrap.appendChild(IconBox);
+                LeftWrap.appendChild(TextWrap);
+                const Chev = document.createElement('i');
+                Chev.setAttribute('data-lucide', 'chevron-right');
+                Chev.className = 'SettingsDrawerChevron';
+                RowBtn.appendChild(LeftWrap);
+                RowBtn.appendChild(Chev);
+                RowBtn.addEventListener('click', () => {
+                    this.SettingsPage = TargetPage;
+                    this.SettingsSlideDir = 'forward';
+                    this.RenderSettingsPanel();
+                });
+                return RowBtn;
+            };
+
+            DrawerList.appendChild(MakeDrawerRow(
+                'palette',
+                'Preferences in Pigments',
+                'Themes, accents, typography, glassmorphism, custom boards, pieces, and every CSS colour variable.',
+                'pigments'
+            ));
+            DrawerList.appendChild(MakeDrawerRow(
+                'database',
+                'Data & Backup',
+                'Export or import all your saved games, stats, streaks, puzzles, lessons, and customisations.',
+                'backup'
+            ));
+            Panel.appendChild(DrawerList);
             this.SettingsBox.appendChild(Panel);
             this.RefreshIcons();
+            return;
         }
-        this.UpdateSidebarNavActive('settings');
+
+        if (this.SettingsPage === 'backup') {
+            const TopBar = document.createElement('div');
+            TopBar.className = 'SettingsSubpageTop';
+            const BackBtn = document.createElement('button');
+            BackBtn.type = 'button';
+            BackBtn.className = 'SecondaryButton';
+            const BackIcon = document.createElement('i');
+            BackIcon.setAttribute('data-lucide', 'arrow-left');
+            const BackTxt = document.createElement('span');
+            BackTxt.textContent = 'Settings';
+            BackBtn.appendChild(BackIcon);
+            BackBtn.appendChild(BackTxt);
+            BackBtn.addEventListener('click', () => {
+                this.SettingsPage = 'root';
+                this.SettingsSlideDir = 'back';
+                this.RenderSettingsPanel();
+            });
+            TopBar.appendChild(BackBtn);
+            Panel.appendChild(TopBar);
+
+            const BackupCard = document.createElement('div');
+            BackupCard.className = this.SettingsSlideDir === 'forward' ? 'SettingsCategoryCard SettingsPageForward' : 'SettingsCategoryCard';
+            this.SettingsSlideDir = '';
+            const BTitleWrap = document.createElement('div');
+            BTitleWrap.className = 'SettingsCategoryTitleWrap';
+            const BTitle = document.createElement('div');
+            BTitle.className = 'SettingsCategoryTitle';
+            const BIcon = document.createElement('i');
+            BIcon.setAttribute('data-lucide', 'database');
+            const BName = document.createElement('span');
+            BName.textContent = 'Data & Backup';
+            BTitle.appendChild(BIcon);
+            BTitle.appendChild(BName);
+            const BSub = document.createElement('div');
+            BSub.className = 'SettingsSectionSubtitle';
+            BSub.textContent = 'Save a complete portable backup of everything stored on this device or restore from an existing backup file.';
+            BTitleWrap.appendChild(BTitle);
+            BTitleWrap.appendChild(BSub);
+            BackupCard.appendChild(BTitleWrap);
+
+            const GamesCount = this.Store ? this.Store.LoadGames().length : Zero;
+            const PuzzleStats = this.Puzzles ? this.Puzzles.LoadStats() : { SolvedCount: Zero };
+            const LessonState = this.Lessons ? this.Lessons.LoadProgress() : { CompletedIds: [] };
+            const SummarySec = document.createElement('div');
+            SummarySec.className = 'SettingsSection';
+            const SumTitle = document.createElement('strong');
+            SumTitle.textContent = 'Included In Full Backup';
+            const SumList = document.createElement('div');
+            SumList.className = 'SettingsBgStatus';
+            SumList.textContent = `${GamesCount} Saved Games · ${PuzzleStats.SolvedCount || Zero} Puzzles Solved · ${(LessonState.CompletedIds || []).length} Lessons Completed · Stats, Streaks, Insights & Preferences in Pigments`;
+            const StatusNote = document.createElement('div');
+            StatusNote.className = 'SettingsBgStatus';
+            StatusNote.textContent = '';
+
+            const BtnRow = document.createElement('div');
+            BtnRow.className = 'SettingsBgActions';
+            const ExportAllBtn = document.createElement('button');
+            ExportAllBtn.type = 'button';
+            ExportAllBtn.className = 'PrimaryButton';
+            const ExpIcon = document.createElement('i');
+            ExpIcon.setAttribute('data-lucide', 'download');
+            const ExpTxt = document.createElement('span');
+            ExpTxt.textContent = 'Export All Data';
+            ExportAllBtn.appendChild(ExpIcon);
+            ExportAllBtn.appendChild(ExpTxt);
+            ExportAllBtn.addEventListener('click', async () => {
+                const Backup = await this.Settings.ExportFullBackup();
+                const JsonText = JSON.stringify(Backup, null, Four);
+                const FileBlob = new Blob([JsonText], { type: 'application/json' });
+                const Url = URL.createObjectURL(FileBlob);
+                const Link = document.createElement('a');
+                Link.href = Url;
+                Link.download = 'valex-chess-backup.json';
+                document.body.appendChild(Link);
+                Link.click();
+                Link.remove();
+                URL.revokeObjectURL(Url);
+                StatusNote.textContent = 'Full backup exported as valex-chess-backup.json.';
+            });
+
+            const ImportAllLbl = document.createElement('label');
+            ImportAllLbl.className = 'SecondaryButton';
+            const ImpIcon = document.createElement('i');
+            ImpIcon.setAttribute('data-lucide', 'upload');
+            const ImpTxt = document.createElement('span');
+            ImpTxt.textContent = 'Import All Data';
+            const ImpInp = document.createElement('input');
+            ImpInp.type = 'file';
+            ImpInp.accept = '.json,application/json';
+            ImpInp.className = 'SettingsFileInput';
+            ImpInp.addEventListener('change', () => {
+                const File = ImpInp.files && ImpInp.files[Zero];
+                if (!File) {
+                    return;
+                }
+                const Reader = new FileReader();
+                Reader.onload = async () => {
+                    try {
+                        const Parsed = JSON.parse(String(Reader.result || ''));
+                        const Ok = await this.Settings.ImportFullBackup(Parsed);
+                        if (Ok) {
+                            this.SyncCustomPiecesToApp();
+                            this.RenderSavedGamesSidebar();
+                            StatusNote.textContent = 'All data imported successfully! Games, stats, lessons, puzzles, and themes restored.';
+                            this.RenderSettingsPanel();
+                        } else {
+                            StatusNote.textContent = 'Could not import file — please select a valid valex-chess-backup.json file.';
+                        }
+                    } catch (Error) {
+                        StatusNote.textContent = 'Invalid JSON backup file.';
+                    }
+                };
+                Reader.readAsText(File);
+            });
+            ImportAllLbl.appendChild(ImpIcon);
+            ImportAllLbl.appendChild(ImpTxt);
+            ImportAllLbl.appendChild(ImpInp);
+
+            BtnRow.appendChild(ExportAllBtn);
+            BtnRow.appendChild(ImportAllLbl);
+            SummarySec.appendChild(SumTitle);
+            SummarySec.appendChild(SumList);
+            SummarySec.appendChild(BtnRow);
+            SummarySec.appendChild(StatusNote);
+            BackupCard.appendChild(SummarySec);
+            Panel.appendChild(BackupCard);
+            this.SettingsBox.appendChild(Panel);
+            this.RefreshIcons();
+            return;
+        }
+
+        const TopBar = document.createElement('div');
+        TopBar.className = 'SettingsSubpageTop';
+        const BackBtn = document.createElement('button');
+        BackBtn.type = 'button';
+        BackBtn.className = 'SecondaryButton';
+        const BackIcon = document.createElement('i');
+        BackIcon.setAttribute('data-lucide', 'arrow-left');
+        const BackTxt = document.createElement('span');
+        BackTxt.textContent = 'Settings';
+        BackBtn.appendChild(BackIcon);
+        BackBtn.appendChild(BackTxt);
+        BackBtn.addEventListener('click', () => {
+            this.SettingsPage = 'root';
+            this.SettingsSlideDir = 'back';
+            this.RenderSettingsPanel();
+        });
+
+        const ActionsWrap = document.createElement('div');
+        ActionsWrap.className = 'SettingsHeaderActions';
+        const ExportBtn = document.createElement('button');
+        ExportBtn.type = 'button';
+        ExportBtn.className = 'SecondaryButton';
+        const ExportIcon = document.createElement('i');
+        ExportIcon.setAttribute('data-lucide', 'download');
+        const ExportTxt = document.createElement('span');
+        ExportTxt.textContent = 'Export Theme';
+        ExportBtn.appendChild(ExportIcon);
+        ExportBtn.appendChild(ExportTxt);
+        ExportBtn.addEventListener('click', async () => {
+            const Bundle = await this.Settings.ExportThemeBundle();
+            const JsonText = JSON.stringify(Bundle, null, Four);
+            const FileBlob = new Blob([JsonText], { type: 'application/json' });
+            const Url = URL.createObjectURL(FileBlob);
+            const Link = document.createElement('a');
+            Link.href = Url;
+            Link.download = 'valex-chess-theme.json';
+            document.body.appendChild(Link);
+            Link.click();
+            Link.remove();
+            URL.revokeObjectURL(Url);
+        });
+
+        const ImportLbl = document.createElement('label');
+        ImportLbl.className = 'SecondaryButton';
+        const ImportIcon = document.createElement('i');
+        ImportIcon.setAttribute('data-lucide', 'upload');
+        const ImportTxt = document.createElement('span');
+        ImportTxt.textContent = 'Import Theme';
+        const ImportInp = document.createElement('input');
+        ImportInp.type = 'file';
+        ImportInp.accept = '.json,application/json';
+        ImportInp.className = 'SettingsFileInput';
+        ImportInp.addEventListener('change', () => {
+            const File = ImportInp.files && ImportInp.files[Zero];
+            if (!File) {
+                return;
+            }
+            const Reader = new FileReader();
+            Reader.onload = async () => {
+                try {
+                    const Parsed = JSON.parse(String(Reader.result || ''));
+                    const Ok = await this.Settings.ImportThemeBundle(Parsed);
+                    if (Ok) {
+                        this.SyncCustomPiecesToApp();
+                        this.RenderSettingsTabContent();
+                    }
+                } catch (Error) {
+                    // Ignores malformed theme files cleanly.
+                }
+            };
+            Reader.readAsText(File);
+        });
+        ImportLbl.appendChild(ImportIcon);
+        ImportLbl.appendChild(ImportTxt);
+        ImportLbl.appendChild(ImportInp);
+
+        const ResetAllBtn = document.createElement('button');
+        ResetAllBtn.type = 'button';
+        ResetAllBtn.className = 'DangerButton';
+        ResetAllBtn.textContent = 'Reset All';
+        ResetAllBtn.addEventListener('click', () => {
+            this.Settings.ResetAllThemeSettings();
+            this.Settings.ResetAllCustomPieces();
+            this.SyncCustomPiecesToApp();
+            this.RenderSettingsTabContent();
+        });
+        ActionsWrap.appendChild(ExportBtn);
+        ActionsWrap.appendChild(ImportLbl);
+        ActionsWrap.appendChild(ResetAllBtn);
+        TopBar.appendChild(BackBtn);
+        TopBar.appendChild(ActionsWrap);
+        Panel.appendChild(TopBar);
+
+        // Builds the Preferences in Pigments sub-page header and smooth sliding 3-tab control.
+        const PigmentsCategory = document.createElement('div');
+        PigmentsCategory.className = this.SettingsSlideDir === 'forward' ? 'SettingsCategoryCard SettingsPageForward' : 'SettingsCategoryCard';
+        this.SettingsSlideDir = '';
+        const CatHeader = document.createElement('div');
+        CatHeader.className = 'SettingsCategoryHeader';
+        const CatTitleWrap = document.createElement('div');
+        CatTitleWrap.className = 'SettingsCategoryTitleWrap';
+        const CatTitle = document.createElement('div');
+        CatTitle.className = 'SettingsCategoryTitle';
+        const CatIcon = document.createElement('i');
+        CatIcon.setAttribute('data-lucide', 'palette');
+        const CatName = document.createElement('span');
+        CatName.textContent = 'Preferences in Pigments';
+        CatTitle.appendChild(CatIcon);
+        CatTitle.appendChild(CatName);
+        const CatSub = document.createElement('div');
+        CatSub.className = 'SettingsSectionSubtitle';
+        CatSub.textContent = 'Themes, accents, typography, glassmorphism, custom boards, pieces, and every CSS colour variable.';
+        CatTitleWrap.appendChild(CatTitle);
+        CatTitleWrap.appendChild(CatSub);
+        CatHeader.appendChild(CatTitleWrap);
+        PigmentsCategory.appendChild(CatHeader);
+
+        // Builds the smooth sliding 3-tab segmented control inside Preferences in Pigments.
+        const TabsBar = document.createElement('div');
+        TabsBar.id = 'SettingsTabsBar';
+        TabsBar.className = 'SettingsTabsBar';
+        if (this.SettingsTab === 'board') {
+            TabsBar.classList.add('SlideSecond');
+        } else if (this.SettingsTab === 'pigments') {
+            TabsBar.classList.add('SlideThird');
+        }
+        const TabDefs = [
+            { Key: 'appearance', Icon: 'palette', Label: 'Appearance', SlideClass: '' },
+            { Key: 'board', Icon: 'grid-2x2', Label: 'Board & Pieces', SlideClass: 'SlideSecond' },
+            { Key: 'pigments', Icon: 'sliders-horizontal', Label: 'Advanced Pigments', SlideClass: 'SlideThird' }
+        ];
+        for (let Index = Zero; Index < TabDefs.length; Index += One) {
+            const Def = TabDefs[Index];
+            const TabBtn = document.createElement('button');
+            TabBtn.type = 'button';
+            TabBtn.dataset.tabKey = Def.Key;
+            TabBtn.className = this.SettingsTab === Def.Key ? 'SettingsTabBtn ActiveSettingsTab' : 'SettingsTabBtn';
+            const TIcon = document.createElement('i');
+            TIcon.setAttribute('data-lucide', Def.Icon);
+            const TText = document.createElement('span');
+            TText.textContent = Def.Label;
+            TabBtn.appendChild(TIcon);
+            TabBtn.appendChild(TText);
+            TabBtn.addEventListener('click', () => {
+                if (this.SettingsTab === Def.Key) {
+                    return;
+                }
+                this.SettingsTab = Def.Key;
+                TabsBar.classList.remove('SlideSecond', 'SlideThird');
+                if (Def.SlideClass) {
+                    TabsBar.classList.add(Def.SlideClass);
+                }
+                const AllBtns = TabsBar.querySelectorAll('.SettingsTabBtn');
+                for (let BIndex = Zero; BIndex < AllBtns.length; BIndex += One) {
+                    AllBtns[BIndex].classList.toggle('ActiveSettingsTab', AllBtns[BIndex].dataset.tabKey === Def.Key);
+                }
+                this.RenderSettingsTabContent();
+            });
+            TabsBar.appendChild(TabBtn);
+        }
+        PigmentsCategory.appendChild(TabsBar);
+
+        const StackHost = document.createElement('div');
+        StackHost.id = 'SettingsTabContentHost';
+        StackHost.className = 'SettingsStack';
+        PigmentsCategory.appendChild(StackHost);
+        Panel.appendChild(PigmentsCategory);
+        this.SettingsBox.appendChild(Panel);
+        this.RenderSettingsTabContent();
     }
 
-    // Quietly asks the AI to generate a memorable short title for a finished game and saves it.
+    // Renders the active Settings tab body inside #SettingsTabContentHost so the top slider animates smoothly.
+    RenderSettingsTabContent() {
+        // Populates Appearance, Board & Pieces, or Advanced Pigments inside the persistent Settings panel.
+        const Stack = document.getElementById('SettingsTabContentHost');
+        if (!Stack || !this.Settings) {
+            return;
+        }
+        Stack.innerHTML = '';
+
+        // Tab 1: Appearance (sliding Dark/Light toggle, Primary Pigment, Font/Icon & Radius sliders, Background Glassmorphism).
+        if (this.SettingsTab === 'appearance') {
+            const ModeSec = document.createElement('div');
+            ModeSec.className = 'SettingsSection';
+            const ModeTitle = document.createElement('strong');
+            ModeTitle.textContent = 'Theme Mode';
+            const ModeSub = document.createElement('div');
+            ModeSub.className = 'SettingsSectionSubtitle';
+            ModeSub.textContent = 'Switch between Dark Mode and Light Mode.';
+            const ModeSlider = document.createElement('div');
+            ModeSlider.className = this.Settings.State.ThemeMode === 'light' ? 'ModeTabs SettingsModeSlider SlideRight' : 'ModeTabs SettingsModeSlider';
+            const DarkBtn = document.createElement('button');
+            DarkBtn.type = 'button';
+            DarkBtn.className = this.Settings.State.ThemeMode === 'dark' ? 'ModeTabButton ActiveModeTab' : 'ModeTabButton';
+            const DarkIcon = document.createElement('i');
+            DarkIcon.setAttribute('data-lucide', 'moon');
+            const DarkTxt = document.createElement('span');
+            DarkTxt.textContent = 'Dark';
+            DarkBtn.appendChild(DarkIcon);
+            DarkBtn.appendChild(DarkTxt);
+            const LightBtn = document.createElement('button');
+            LightBtn.type = 'button';
+            LightBtn.className = this.Settings.State.ThemeMode === 'light' ? 'ModeTabButton ActiveModeTab' : 'ModeTabButton';
+            const LightIcon = document.createElement('i');
+            LightIcon.setAttribute('data-lucide', 'sun');
+            const LightTxt = document.createElement('span');
+            LightTxt.textContent = 'Light';
+            LightBtn.appendChild(LightIcon);
+            LightBtn.appendChild(LightTxt);
+            DarkBtn.addEventListener('click', () => {
+                this.Settings.SetThemeMode('dark');
+                ModeSlider.classList.remove('SlideRight');
+                DarkBtn.classList.add('ActiveModeTab');
+                LightBtn.classList.remove('ActiveModeTab');
+            });
+            LightBtn.addEventListener('click', () => {
+                this.Settings.SetThemeMode('light');
+                ModeSlider.classList.add('SlideRight');
+                LightBtn.classList.add('ActiveModeTab');
+                DarkBtn.classList.remove('ActiveModeTab');
+            });
+            ModeSlider.appendChild(DarkBtn);
+            ModeSlider.appendChild(LightBtn);
+            ModeSec.appendChild(ModeTitle);
+            ModeSec.appendChild(ModeSub);
+            ModeSec.appendChild(ModeSlider);
+            Stack.appendChild(ModeSec);
+
+            const PrimarySec = document.createElement('div');
+            PrimarySec.className = 'SettingsSection';
+            const PrimaryTitle = document.createElement('strong');
+            PrimaryTitle.textContent = 'Primary Pigment';
+            const PrimarySub = document.createElement('div');
+            PrimarySub.className = 'SettingsSectionSubtitle';
+            PrimarySub.textContent = 'Pick any accent colour to restyle buttons, highlights, and glows.';
+            const SwatchRow = document.createElement('div');
+            SwatchRow.className = 'SettingsSwatchRow';
+            for (let Index = Zero; Index < PrimaryPigmentPresets.length; Index += One) {
+                const Preset = PrimaryPigmentPresets[Index];
+                const Swatch = document.createElement('button');
+                Swatch.type = 'button';
+                const IsActive = String(this.Settings.State.PrimaryHex || '').toUpperCase() === Preset.Hex.toUpperCase();
+                Swatch.className = IsActive ? 'SettingsSwatchBtn ActiveSwatch' : 'SettingsSwatchBtn';
+                Swatch.style.backgroundColor = Preset.Hex;
+                Swatch.title = Preset.Name;
+                Swatch.setAttribute('aria-label', Preset.Name);
+                Swatch.addEventListener('click', () => {
+                    this.Settings.SetPrimaryPigment(Preset.Hex);
+                    this.TriggerCustomisationReward();
+                    this.RenderSettingsTabContent();
+                });
+                SwatchRow.appendChild(Swatch);
+            }
+            const CustomPill = document.createElement('label');
+            CustomPill.className = 'SettingsColorPill';
+            const PrimaryPicker = document.createElement('input');
+            PrimaryPicker.type = 'color';
+            PrimaryPicker.className = 'SettingsColorDot';
+            PrimaryPicker.value = SettingsManager.CssColorToHex(this.Settings.State.PrimaryHex);
+            const PrimaryHexTxt = document.createElement('span');
+            PrimaryHexTxt.textContent = `Custom (${PrimaryPicker.value})`;
+            PrimaryPicker.addEventListener('input', () => {
+                PrimaryHexTxt.textContent = `Custom (${PrimaryPicker.value.toUpperCase()})`;
+                this.Settings.SetPrimaryPigment(PrimaryPicker.value);
+            });
+            CustomPill.appendChild(PrimaryPicker);
+            CustomPill.appendChild(PrimaryHexTxt);
+            SwatchRow.appendChild(CustomPill);
+            PrimarySec.appendChild(PrimaryTitle);
+            PrimarySec.appendChild(PrimarySub);
+            PrimarySec.appendChild(SwatchRow);
+            Stack.appendChild(PrimarySec);
+
+            // Curated unlockable Signature Themes shelf (all custom pickers stay free!).
+            if (this.Gamify && typeof GamifySignatureThemes !== 'undefined') {
+                const SigSec = document.createElement('div');
+                SigSec.className = 'SettingsSection';
+                const SigTitle = document.createElement('strong');
+                SigTitle.textContent = 'Signature Themes';
+                const SigSub = document.createElement('div');
+                SigSub.className = 'SettingsSectionSubtitle';
+                SigSub.textContent = 'Curated 1-click themes unlocked as you level up and earn trophies.';
+                const SigGrid = document.createElement('div');
+                SigGrid.className = 'SignatureThemeGrid';
+                for (let Index = Zero; Index < GamifySignatureThemes.length; Index += One) {
+                    const ThemeDef = GamifySignatureThemes[Index];
+                    const IsUnlocked = this.Gamify.IsSignatureThemeUnlocked(ThemeDef);
+                    const TCard = document.createElement('button');
+                    TCard.type = 'button';
+                    TCard.className = 'SignatureThemeCard';
+                    TCard.disabled = !IsUnlocked;
+                    const TTop = document.createElement('div');
+                    TTop.className = 'SignatureThemeTop';
+                    const TName = document.createElement('strong');
+                    TName.textContent = ThemeDef.Name;
+                    const Dots = document.createElement('div');
+                    Dots.className = 'SignatureThemeSwatches';
+                    const DotColors = [ThemeDef.PrimaryHex, ThemeDef.BoardLightHex, ThemeDef.BoardDarkHex];
+                    for (let DIndex = Zero; DIndex < DotColors.length; DIndex += One) {
+                        const Dot = document.createElement('span');
+                        Dot.className = 'SignatureThemeDot';
+                        Dot.style.backgroundColor = DotColors[DIndex];
+                        Dots.appendChild(Dot);
+                    }
+                    TTop.appendChild(TName);
+                    TTop.appendChild(Dots);
+                    const TDesc = document.createElement('div');
+                    TDesc.className = 'SettingsBgStatus';
+                    TDesc.textContent = IsUnlocked ? ThemeDef.Subtitle : `Locked · ${ThemeDef.UnlockText}`;
+                    TCard.appendChild(TTop);
+                    TCard.appendChild(TDesc);
+                    TCard.addEventListener('click', () => {
+                        if (this.Gamify.ApplySignatureTheme(ThemeDef.Id, this.Settings)) {
+                            this.TriggerCustomisationReward();
+                            this.RenderSettingsTabContent();
+                        }
+                    });
+                    SigGrid.appendChild(TCard);
+                }
+                SigSec.appendChild(SigTitle);
+                SigSec.appendChild(SigSub);
+                SigSec.appendChild(SigGrid);
+                Stack.appendChild(SigSec);
+            }
+
+            const LayoutSec = document.createElement('div');
+            LayoutSec.className = 'SettingsSection';
+            const LayoutTitle = document.createElement('strong');
+            LayoutTitle.textContent = 'Typography & Shape';
+            const LayoutSub = document.createElement('div');
+            LayoutSub.className = 'SettingsSectionSubtitle';
+            LayoutSub.textContent = 'Scale font size (icons adapt automatically) and adjust corner roundness.';
+            const SliderGrid = document.createElement('div');
+            SliderGrid.className = 'SettingsSliderGrid';
+
+            const UpdateRangeFill = (RangeEl) => {
+                const PercentScale = 100;
+                const MinVal = Number(RangeEl.min) || Zero;
+                const MaxVal = Number(RangeEl.max) || PercentScale;
+                const CurVal = Number(RangeEl.value) || Zero;
+                const Span = MaxVal - MinVal;
+                const Pct = Span > Zero ? ((CurVal - MinVal) / Span) * PercentScale : Zero;
+                RangeEl.style.setProperty('--SliderPct', `${Pct}%`);
+            };
+
+            const FontRow = document.createElement('div');
+            FontRow.className = 'SettingsRangeRow';
+            const FontHead = document.createElement('div');
+            FontHead.className = 'SettingsRangeHeader';
+            const FontLbl = document.createElement('span');
+            FontLbl.textContent = 'Font & Icon Size';
+            const FontVal = document.createElement('span');
+            FontVal.className = 'SettingsRangeValue';
+            const CurFont = Number(this.Settings.State.FontSizePx) || DefaultFontSizePx;
+            FontVal.textContent = `${CurFont}px`;
+            const FontInp = document.createElement('input');
+            FontInp.type = 'range';
+            FontInp.className = 'SettingsRangeInput';
+            FontInp.min = String(MinFontSizePx);
+            FontInp.max = String(MaxFontSizePx);
+            FontInp.step = String(One);
+            FontInp.value = String(CurFont);
+            UpdateRangeFill(FontInp);
+            FontInp.addEventListener('input', () => {
+                FontVal.textContent = `${FontInp.value}px`;
+                UpdateRangeFill(FontInp);
+                this.Settings.SetFontSize(Number(FontInp.value));
+            });
+            FontHead.appendChild(FontLbl);
+            FontHead.appendChild(FontVal);
+            FontRow.appendChild(FontHead);
+            FontRow.appendChild(FontInp);
+
+            const RadiusRow = document.createElement('div');
+            RadiusRow.className = 'SettingsRangeRow';
+            const RadiusHead = document.createElement('div');
+            RadiusHead.className = 'SettingsRangeHeader';
+            const RadiusLbl = document.createElement('span');
+            RadiusLbl.textContent = 'Border Radius';
+            const RadiusVal = document.createElement('span');
+            RadiusVal.className = 'SettingsRangeValue';
+            const CurRadius = Number(this.Settings.State.BorderRadiusPx ?? DefaultBorderRadiusPx);
+            RadiusVal.textContent = `${CurRadius}px`;
+            const RadiusInp = document.createElement('input');
+            RadiusInp.type = 'range';
+            RadiusInp.className = 'SettingsRangeInput';
+            RadiusInp.min = String(MinBorderRadiusPx);
+            RadiusInp.max = String(MaxBorderRadiusPx);
+            RadiusInp.step = String(One);
+            RadiusInp.value = String(CurRadius);
+            UpdateRangeFill(RadiusInp);
+            RadiusInp.addEventListener('input', () => {
+                RadiusVal.textContent = `${RadiusInp.value}px`;
+                UpdateRangeFill(RadiusInp);
+                this.Settings.SetBorderRadius(Number(RadiusInp.value));
+            });
+            RadiusHead.appendChild(RadiusLbl);
+            RadiusHead.appendChild(RadiusVal);
+            RadiusRow.appendChild(RadiusHead);
+            RadiusRow.appendChild(RadiusInp);
+
+            SliderGrid.appendChild(FontRow);
+            SliderGrid.appendChild(RadiusRow);
+            LayoutSec.appendChild(LayoutTitle);
+            LayoutSec.appendChild(LayoutSub);
+            LayoutSec.appendChild(SliderGrid);
+            Stack.appendChild(LayoutSec);
+
+            const BgSec = document.createElement('div');
+            BgSec.className = 'SettingsSection';
+            const BgTitle = document.createElement('strong');
+            BgTitle.textContent = 'Background & Glassmorphism';
+            const BgSub = document.createElement('div');
+            BgSub.className = 'SettingsSectionSubtitle';
+            BgSub.textContent = 'Upload an image or looping video to automatically enable frosted glass surfaces.';
+            const BgActions = document.createElement('div');
+            BgActions.className = 'SettingsBgActions';
+            const BgUploadLbl = document.createElement('label');
+            BgUploadLbl.className = 'PrimaryButton';
+            const BgUpIcon = document.createElement('i');
+            BgUpIcon.setAttribute('data-lucide', 'image');
+            const BgUpTxt = document.createElement('span');
+            BgUpTxt.textContent = this.Settings.State.HasCustomBg ? 'Change Image / Video' : 'Upload Image / Video';
+            const BgFileInp = document.createElement('input');
+            BgFileInp.type = 'file';
+            BgFileInp.accept = 'image/*,video/*';
+            BgFileInp.className = 'SettingsFileInput';
+            BgFileInp.addEventListener('change', async () => {
+                const File = BgFileInp.files && BgFileInp.files[Zero];
+                if (!File) {
+                    return;
+                }
+                await this.Settings.SetCustomBackgroundFile(File);
+                this.RenderSettingsTabContent();
+            });
+            BgUploadLbl.appendChild(BgUpIcon);
+            BgUploadLbl.appendChild(BgUpTxt);
+            BgUploadLbl.appendChild(BgFileInp);
+            BgActions.appendChild(BgUploadLbl);
+            if (this.Settings.State.HasCustomBg) {
+                const ClearBgBtn = document.createElement('button');
+                ClearBgBtn.type = 'button';
+                ClearBgBtn.className = 'DangerButton';
+                ClearBgBtn.textContent = 'Remove Background';
+                ClearBgBtn.addEventListener('click', async () => {
+                    await this.Settings.ClearCustomBackground();
+                    this.RenderSettingsTabContent();
+                });
+                const BgStatus = document.createElement('span');
+                BgStatus.className = 'SettingsBgStatus';
+                BgStatus.textContent = `Active (${this.Settings.State.CustomBgType || 'media'}): ${this.Settings.State.CustomBgName || 'Custom Background'}`;
+                BgActions.appendChild(ClearBgBtn);
+                BgActions.appendChild(BgStatus);
+            }
+            BgSec.appendChild(BgTitle);
+            BgSec.appendChild(BgSub);
+            BgSec.appendChild(BgActions);
+            if (this.Settings.State.HasCustomBg) {
+                const BlurRow = document.createElement('div');
+                BlurRow.className = 'SettingsRangeRow';
+                const BlurHead = document.createElement('div');
+                BlurHead.className = 'SettingsRangeHeader';
+                const BlurLbl = document.createElement('span');
+                BlurLbl.textContent = 'Glass Frosted Blur';
+                const BlurVal = document.createElement('span');
+                BlurVal.className = 'SettingsRangeValue';
+                const CurBlur = Number(this.Settings.State.GlassBlurPx) || DefaultGlassBlurPx;
+                BlurVal.textContent = `${CurBlur}px`;
+                const BlurInp = document.createElement('input');
+                BlurInp.type = 'range';
+                BlurInp.className = 'SettingsRangeInput';
+                BlurInp.min = String(MinGlassBlurPx);
+                BlurInp.max = String(MaxGlassBlurPx);
+                BlurInp.step = String(One);
+                BlurInp.value = String(CurBlur);
+                UpdateRangeFill(BlurInp);
+                BlurInp.addEventListener('input', () => {
+                    BlurVal.textContent = `${BlurInp.value}px`;
+                    UpdateRangeFill(BlurInp);
+                    this.Settings.SetGlassBlur(Number(BlurInp.value));
+                });
+                BlurHead.appendChild(BlurLbl);
+                BlurHead.appendChild(BlurVal);
+                BlurRow.appendChild(BlurHead);
+                BlurRow.appendChild(BlurInp);
+                BgSec.appendChild(BlurRow);
+            }
+            Stack.appendChild(BgSec);
+        }
+
+        // Tab 2: Board & Pieces (live 4x4 mini chessboard preview + board themes + clickable 12-piece grid).
+        if (this.SettingsTab === 'board') {
+            const BoardSec = document.createElement('div');
+            BoardSec.className = 'SettingsSection';
+            const BoardTitle = document.createElement('strong');
+            BoardTitle.textContent = 'Board Colours & Live Preview';
+            const BoardRow = document.createElement('div');
+            BoardRow.className = 'SettingsMiniBoardRow';
+            const MiniBoard = document.createElement('div');
+            MiniBoard.className = 'SettingsMiniBoard';
+            const SamplePieces = ['r', 'n', 'b', 'q', 'p', '', '', 'p', 'P', '', '', 'P', 'R', 'N', 'B', 'K'];
+            for (let Index = Zero; Index < SamplePieces.length; Index += One) {
+                const RowNum = Math.floor(Index / Four);
+                const ColNum = Index % Four;
+                const Sq = document.createElement('div');
+                Sq.className = ((RowNum + ColNum) % Two === Zero) ? 'SettingsMiniSquare Light' : 'SettingsMiniSquare Dark';
+                if (SamplePieces[Index]) {
+                    const PImg = document.createElement('img');
+                    PImg.src = this.Settings.GetPieceImageSrc(SamplePieces[Index]);
+                    PImg.alt = SamplePieces[Index];
+                    Sq.appendChild(PImg);
+                }
+                MiniBoard.appendChild(Sq);
+            }
+            const PresetsWrap = document.createElement('div');
+            PresetsWrap.className = 'SettingsBoardPresets';
+            const PresetGrid = document.createElement('div');
+            PresetGrid.className = 'SettingsBoardPresetGrid';
+            for (let Index = Zero; Index < BoardColorPresets.length; Index += One) {
+                const BPreset = BoardColorPresets[Index];
+                const PBtn = document.createElement('button');
+                PBtn.type = 'button';
+                PBtn.className = 'SettingsBoardPresetBtn';
+                const Sw = document.createElement('span');
+                Sw.className = 'MiniCheckerSwatch';
+                Sw.style.backgroundImage = `conic-gradient(${BPreset.Dark} 90deg, ${BPreset.Light} 90deg 180deg, ${BPreset.Dark} 180deg 270deg, ${BPreset.Light} 270deg)`;
+                const PName = document.createElement('span');
+                PName.textContent = BPreset.Name;
+                PBtn.appendChild(Sw);
+                PBtn.appendChild(PName);
+                PBtn.addEventListener('click', () => {
+                    this.Settings.SetBoardColors(BPreset.Light, BPreset.Dark);
+                    this.RenderSettingsTabContent();
+                });
+                PresetGrid.appendChild(PBtn);
+            }
+            const PickersRow = document.createElement('div');
+            PickersRow.className = 'SettingsSwatchRow';
+            const LightPill = document.createElement('label');
+            LightPill.className = 'SettingsColorPill';
+            const LightInp = document.createElement('input');
+            LightInp.type = 'color';
+            LightInp.className = 'SettingsColorDot';
+            LightInp.value = SettingsManager.CssColorToHex(this.Settings.State.BoardLightHex);
+            LightInp.addEventListener('input', () => this.Settings.SetBoardColors(LightInp.value, null));
+            const LightLbl = document.createElement('span');
+            LightLbl.textContent = 'Light Squares';
+            LightPill.appendChild(LightInp);
+            LightPill.appendChild(LightLbl);
+
+            const DarkPill = document.createElement('label');
+            DarkPill.className = 'SettingsColorPill';
+            const DarkInp = document.createElement('input');
+            DarkInp.type = 'color';
+            DarkInp.className = 'SettingsColorDot';
+            DarkInp.value = SettingsManager.CssColorToHex(this.Settings.State.BoardDarkHex);
+            DarkInp.addEventListener('input', () => this.Settings.SetBoardColors(null, DarkInp.value));
+            const DarkLbl = document.createElement('span');
+            DarkLbl.textContent = 'Dark Squares';
+            DarkPill.appendChild(DarkInp);
+            DarkPill.appendChild(DarkLbl);
+            PickersRow.appendChild(LightPill);
+            PickersRow.appendChild(DarkPill);
+            PresetsWrap.appendChild(PresetGrid);
+            PresetsWrap.appendChild(PickersRow);
+            BoardRow.appendChild(MiniBoard);
+            BoardRow.appendChild(PresetsWrap);
+            BoardSec.appendChild(BoardTitle);
+            BoardSec.appendChild(BoardRow);
+            Stack.appendChild(BoardSec);
+
+            const PieceSec = document.createElement('div');
+            PieceSec.className = 'SettingsSection';
+            const PieceHead = document.createElement('div');
+            PieceHead.className = 'LessonCourseHeader';
+            const PieceTitle = document.createElement('strong');
+            PieceTitle.textContent = 'Custom Chess Pieces';
+            const ResetPiecesBtn = document.createElement('button');
+            ResetPiecesBtn.type = 'button';
+            ResetPiecesBtn.className = 'SecondaryButton';
+            ResetPiecesBtn.textContent = 'Reset All';
+            ResetPiecesBtn.addEventListener('click', () => {
+                this.Settings.ResetAllCustomPieces();
+                this.SyncCustomPiecesToApp();
+                this.RenderSettingsTabContent();
+            });
+            PieceHead.appendChild(PieceTitle);
+            PieceHead.appendChild(ResetPiecesBtn);
+            const PieceSub = document.createElement('div');
+            PieceSub.className = 'SettingsSectionSubtitle';
+            PieceSub.textContent = 'Click any piece below to upload a custom SVG or PNG icon.';
+            const PiecesGrid = document.createElement('div');
+            PiecesGrid.className = 'SettingsPiecesGrid';
+            for (let Index = Zero; Index < CustomPieceCatalog.length; Index += One) {
+                const Piece = CustomPieceCatalog[Index];
+                const PCard = document.createElement('label');
+                PCard.className = 'SettingsPieceCard';
+                PCard.title = `Upload custom ${Piece.Name}`;
+                const Preview = document.createElement('img');
+                Preview.className = 'SettingsPiecePreview';
+                Preview.src = this.Settings.GetPieceImageSrc(Piece.Code);
+                Preview.alt = Piece.Name;
+                const PName = document.createElement('span');
+                PName.className = 'LessonCourseMeta';
+                PName.textContent = Piece.Name.replace('White ', 'W ').replace('Black ', 'B ');
+                const FileInp = document.createElement('input');
+                FileInp.type = 'file';
+                FileInp.accept = 'image/*';
+                FileInp.className = 'SettingsFileInput';
+                FileInp.addEventListener('change', () => {
+                    const File = FileInp.files && FileInp.files[Zero];
+                    if (!File) {
+                        return;
+                    }
+                    const Reader = new FileReader();
+                    Reader.onload = () => {
+                        if (typeof Reader.result === 'string') {
+                            this.Settings.SetCustomPiece(Piece.Code, Reader.result);
+                            this.SyncCustomPiecesToApp();
+                            this.RenderSettingsTabContent();
+                        }
+                    };
+                    Reader.readAsDataURL(File);
+                });
+                PCard.appendChild(Preview);
+                PCard.appendChild(PName);
+                PCard.appendChild(FileInp);
+                if (this.Settings.CustomPieces && this.Settings.CustomPieces[Piece.Code]) {
+                    const ResetDot = document.createElement('button');
+                    ResetDot.type = 'button';
+                    ResetDot.className = 'SettingsPieceResetDot';
+                    ResetDot.textContent = '×';
+                    ResetDot.title = `Reset ${Piece.Name}`;
+                    ResetDot.addEventListener('click', (Ev) => {
+                        Ev.preventDefault();
+                        Ev.stopPropagation();
+                        this.Settings.ResetCustomPiece(Piece.Code);
+                        this.SyncCustomPiecesToApp();
+                        this.RenderSettingsTabContent();
+                    });
+                    PCard.appendChild(ResetDot);
+                }
+                PiecesGrid.appendChild(PCard);
+            }
+            PieceSec.appendChild(PieceHead);
+            PieceSec.appendChild(PieceSub);
+            PieceSec.appendChild(PiecesGrid);
+            Stack.appendChild(PieceSec);
+        }
+
+        // Tab 3: Advanced Pigments (group filter pills + live search over all 53 Style.css colour vars).
+        if (this.SettingsTab === 'pigments') {
+            const AdvSec = document.createElement('div');
+            AdvSec.className = 'SettingsSection';
+            const AdvTitle = document.createElement('strong');
+            AdvTitle.textContent = `Advanced Pigments (${StyleColorVariables.length} Variables)`;
+            const AdvSub = document.createElement('div');
+            AdvSub.className = 'SettingsSectionSubtitle';
+            AdvSub.textContent = 'Fine-tune every single colour variable in Style.css with instant live preview.';
+            const FilterBar = document.createElement('div');
+            FilterBar.className = 'GamesArchiveToolbar';
+            const Groups = ['All', 'Core UI', 'Board', 'Accents', 'Glows', 'Review'];
+            const GroupPills = document.createElement('div');
+            GroupPills.className = 'GamesFilterPills';
+            for (let Index = Zero; Index < Groups.length; Index += One) {
+                const GName = Groups[Index];
+                const GBtn = document.createElement('button');
+                GBtn.type = 'button';
+                GBtn.className = this.SettingsPigmentGroup === GName ? 'PrimaryButton' : 'SecondaryButton';
+                GBtn.textContent = GName;
+                GBtn.addEventListener('click', () => {
+                    this.SettingsPigmentGroup = GName;
+                    this.RenderSettingsTabContent();
+                });
+                GroupPills.appendChild(GBtn);
+            }
+            const PSearchWrap = document.createElement('div');
+            PSearchWrap.className = 'GamesSearchWrap';
+            const PSearchIcon = document.createElement('i');
+            PSearchIcon.setAttribute('data-lucide', 'search');
+            PSearchIcon.className = 'GamesSearchIcon';
+            const PSearch = document.createElement('input');
+            PSearch.type = 'search';
+            PSearch.className = 'TextInput GamesArchiveSearch';
+            PSearch.placeholder = 'Filter variables...';
+            PSearch.value = this.SettingsPigmentSearch;
+            PSearch.addEventListener('input', () => {
+                this.SettingsPigmentSearch = PSearch.value;
+                this.RenderAdvancedPigmentsGrid();
+            });
+            PSearchWrap.appendChild(PSearchIcon);
+            PSearchWrap.appendChild(PSearch);
+            FilterBar.appendChild(PSearchWrap);
+            FilterBar.appendChild(GroupPills);
+            const GridHost = document.createElement('div');
+            GridHost.id = 'SettingsPigmentsGridHost';
+            AdvSec.appendChild(AdvTitle);
+            AdvSec.appendChild(AdvSub);
+            AdvSec.appendChild(FilterBar);
+            AdvSec.appendChild(GridHost);
+            Stack.appendChild(AdvSec);
+        }
+
+        if (this.SettingsTab === 'pigments') {
+            this.RenderAdvancedPigmentsGrid();
+        }
+        this.RefreshIcons();
+    }
+
+    // Renders only the filtered Advanced Pigments grid so typing in the filter input keeps focus.
+    RenderAdvancedPigmentsGrid() {
+        // Filters StyleColorVariables by group and search text and binds live circular colour pickers.
+        const Host = document.getElementById('SettingsPigmentsGridHost');
+        if (!Host || !this.Settings) {
+            return;
+        }
+        Host.innerHTML = '';
+        const Query = String(this.SettingsPigmentSearch || '').trim().toLowerCase();
+        const Matches = StyleColorVariables.filter((Entry) => {
+            if (this.SettingsPigmentGroup !== 'All' && Entry.Group !== this.SettingsPigmentGroup) {
+                return false;
+            }
+            if (!Query) {
+                return true;
+            }
+            return Entry.Label.toLowerCase().includes(Query) || Entry.Var.toLowerCase().includes(Query);
+        });
+        const Computed = typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement) : null;
+        const AdvGrid = document.createElement('div');
+        AdvGrid.className = 'SettingsAdvancedGrid';
+        for (let Index = Zero; Index < Matches.length; Index += One) {
+            const Entry = Matches[Index];
+            const Row = document.createElement('div');
+            Row.className = 'SettingsAdvancedRow';
+            const Meta = document.createElement('div');
+            Meta.className = 'SettingsVarMeta';
+            const TitleSpan = document.createElement('span');
+            TitleSpan.textContent = Entry.Label;
+            const VarSpan = document.createElement('span');
+            VarSpan.className = 'SettingsVarName';
+            VarSpan.textContent = `${Entry.Var} · ${Entry.Group}`;
+            Meta.appendChild(TitleSpan);
+            Meta.appendChild(VarSpan);
+            const Ctrl = document.createElement('div');
+            Ctrl.className = 'SettingsColorControl';
+            const LiveVal = Computed ? Computed.getPropertyValue(Entry.Var) : '';
+            const Picker = document.createElement('input');
+            Picker.type = 'color';
+            Picker.className = 'SettingsColorDot';
+            Picker.value = SettingsManager.CssColorToHex(LiveVal);
+            Picker.addEventListener('input', () => {
+                this.Settings.SetAdvancedPigment(Entry.Var, Picker.value, Entry.Alpha);
+            });
+            Ctrl.appendChild(Picker);
+            if (this.Settings.State.CustomPigments && this.Settings.State.CustomPigments[Entry.Var]) {
+                const ResetOneBtn = document.createElement('button');
+                ResetOneBtn.type = 'button';
+                ResetOneBtn.className = 'HistoryButton';
+                ResetOneBtn.textContent = '×';
+                ResetOneBtn.title = `Reset ${Entry.Var}`;
+                ResetOneBtn.addEventListener('click', () => {
+                    this.Settings.ResetAdvancedPigment(Entry.Var);
+                    this.RenderAdvancedPigmentsGrid();
+                });
+                Ctrl.appendChild(ResetOneBtn);
+            }
+            Row.appendChild(Meta);
+            Row.appendChild(Ctrl);
+            AdvGrid.appendChild(Row);
+        }
+        Host.appendChild(AdvGrid);
+    }
+
+    // Quietly asks the AI to generate a memorable short title for a saved game and persists it.
     RequestAiGameTitle(Record) {
-        // Deduplicates per game ID and persists Record.AiTitle when the reply arrives.
+        // Deduplicates per game ID, persists Record.AiTitle when ready, and refreshes archive cards live.
         if (!Record || !Record.Id || !this.AiCoach) {
             return;
         }
         this.NamingGameIds[Record.Id] = true;
         const TargetId = Record.Id;
+        const IsFinal = Boolean(Record.GameOver);
         this.AiCoach.NameCompletedGame({
             Opponent: Record.OpponentLabel || 'Opponent',
             PlayerSide: Record.PlayerColor === 'b' ? 'Black' : 'White',
             Opening: Record.OpeningName || 'Standard',
-            Result: Record.Result || '',
+            Result: Record.Result || (IsFinal ? 'Finished' : 'In Progress'),
             Moves: Math.ceil((Record.History || []).length / Two),
             Variant: Record.Variant || 'standard'
         }).then((TitleText) => {
             if (!TitleText) {
+                delete this.NamingGameIds[TargetId];
                 return;
             }
             const Latest = this.Store.GetGameById(TargetId);
             if (!Latest) {
+                delete this.NamingGameIds[TargetId];
                 return;
             }
             Latest.AiTitle = TitleText;
+            if (IsFinal) {
+                Latest.AiTitleFinal = true;
+            }
             this.Store.SaveGame(Latest);
             this.RenderSavedGamesSidebar();
+            if (this.GamesArchiveBox && !this.GamesArchiveBox.classList.contains('Hidden')) {
+                this.RenderGamesArchiveResults();
+            }
+            if (!IsFinal) {
+                delete this.NamingGameIds[TargetId];
+            }
+        }).catch(() => {
+            delete this.NamingGameIds[TargetId];
         });
+    }
+
+    // Automatically backfills AI titles for any existing unnamed saved games when viewing Your Games.
+    BackfillMissingGameTitles() {
+        // Queues up to 5 unnamed games per visit so existing history gets memorable titles smoothly.
+        if (!this.Store || !this.AiCoach) {
+            return;
+        }
+        const Games = this.Store.LoadGames();
+        let Queued = Zero;
+        for (let Index = Zero; Index < Games.length && Queued < Five; Index += One) {
+            const Item = Games[Index];
+            const Plies = Array.isArray(Item.History) ? Item.History.length : Zero;
+            const Eligible = Item.GameOver || Plies >= Two;
+            if (Eligible && !Item.AiTitle && !this.NamingGameIds[Item.Id]) {
+                this.RequestAiGameTitle(Item);
+                Queued += One;
+            }
+        }
     }
 
     // Schedules a silent semantic search over saved games without altering input focus.
@@ -2548,6 +3697,7 @@ class Controller {
             return;
         }
         this.GamesArchiveBox.innerHTML = '';
+        this.BackfillMissingGameTitles();
         const Panel = document.createElement('div');
         Panel.className = 'Panel GamesArchivePanelCard';
         const HeaderRow = document.createElement('div');
@@ -3637,6 +4787,23 @@ class Controller {
         this.PuzzleSolved = true;
         this.Busy = false;
         this.Puzzles.RecordRushScore(this.PuzzleRushScore);
+        if (this.Gamify) {
+            const RushXp = (Number(this.PuzzleRushScore) || Zero) * GamifyXpRushPerSolve;
+            let BattleBonus = Zero;
+            if (this.InPuzzleBattleMode && this.PuzzleRushScore > this.BattleOpponentScore) {
+                this.Gamify.State.BattleWins = (this.Gamify.State.BattleWins || Zero) + One;
+                BattleBonus = GamifyXpBattleWin;
+                this.ShowXpChestOverlay('Battle Chest', 65, 'Earned for winning Puzzle Battle!');
+            }
+            const XpRes = this.Gamify.AwardXp(RushXp + BattleBonus);
+            const EvalRes = this.Gamify.EvaluateAchievements(this.CollectGamifyMetrics());
+            this.PresentGamifyResult({
+                XpDelta: XpRes.Delta,
+                LeveledUp: XpRes.LeveledUp,
+                NewLevel: XpRes.NewLevel,
+                NewlyUnlocked: EvalRes.NewlyUnlocked
+            }, this.InPuzzleBattleMode ? 'Puzzle Battle' : 'Puzzle Rush');
+        }
         if (this.InPuzzleBattleMode) {
             const Won = this.PuzzleRushScore > this.BattleOpponentScore;
             const Tied = this.PuzzleRushScore === this.BattleOpponentScore;
@@ -3762,6 +4929,23 @@ class Controller {
             if (this.InPuzzleRushMode) {
                 this.PuzzleRushScore += One;
                 this.Puzzles.RecordRushScore(this.PuzzleRushScore);
+        if (this.Gamify) {
+            const RushXp = (Number(this.PuzzleRushScore) || Zero) * GamifyXpRushPerSolve;
+            let BattleBonus = Zero;
+            if (this.InPuzzleBattleMode && this.PuzzleRushScore > this.BattleOpponentScore) {
+                this.Gamify.State.BattleWins = (this.Gamify.State.BattleWins || Zero) + One;
+                BattleBonus = GamifyXpBattleWin;
+                this.ShowXpChestOverlay('Battle Chest', 65, 'Earned for winning Puzzle Battle!');
+            }
+            const XpRes = this.Gamify.AwardXp(RushXp + BattleBonus);
+            const EvalRes = this.Gamify.EvaluateAchievements(this.CollectGamifyMetrics());
+            this.PresentGamifyResult({
+                XpDelta: XpRes.Delta,
+                LeveledUp: XpRes.LeveledUp,
+                NewLevel: XpRes.NewLevel,
+                NewlyUnlocked: EvalRes.NewlyUnlocked
+            }, this.InPuzzleBattleMode ? 'Puzzle Battle' : 'Puzzle Rush');
+        }
                 this.Status.SetMessage(`Solved! Score: ${this.PuzzleRushScore} — next puzzle...`);
                 this.Status.Render(this.State);
                 this.Feedback.PlayVictory();
@@ -3781,6 +4965,23 @@ class Controller {
             }
             this.PuzzleSolved = true;
             this.Puzzles.RecordSolved(this.PuzzleHadMistake, this.ActivePuzzle.Rating);
+            if (this.Gamify) {
+                const PuzzleXp = this.InTailoredPuzzleMode ? GamifyXpTailoredPuzzle : (this.ActivePuzzle && this.ActivePuzzle.IsDaily ? GamifyXpDailyPuzzle : GamifyXpRandomPuzzle);
+                const XpRes = this.Gamify.AwardXp(PuzzleXp);
+                const EvalRes = this.Gamify.EvaluateAchievements(this.CollectGamifyMetrics());
+                this.PresentGamifyResult({
+                    XpDelta: XpRes.Delta,
+                    LeveledUp: XpRes.LeveledUp,
+                    NewLevel: XpRes.NewLevel,
+                    NewlyUnlocked: EvalRes.NewlyUnlocked
+                }, 'Puzzle Solved');
+            }
+            if (this.StatsView) {
+                const DailyUpdate = this.StatsView.TouchDailyStreak();
+                if (DailyUpdate.Changed) {
+                    this.ShowStreakCelebration(DailyUpdate.PrevDays, DailyUpdate.NewDays, 'd', DailyUpdate.WasFrozen, 'Daily Streak');
+                }
+            }
             this.Status.SetMessage('Puzzle solved!');
             this.Status.Render(this.State);
             this.Board.SetMood('MoodVictory');
@@ -3882,9 +5083,29 @@ class Controller {
             StatsRow.appendChild(ScoreBadge);
             StatsRow.appendChild(StrikeBadge);
         } else {
+            const DailyInfo = this.StatsView ? this.StatsView.GetDailyStreakInfo(this.Store.LoadGames()) : { Days: Zero, Status: 'none' };
+            const StreakBadge = document.createElement('span');
+            StreakBadge.className = DailyInfo.Status === 'frozen'
+                ? 'Badge InlineStreakBadge StreakFrozenBadge'
+                : (DailyInfo.Status === 'active'
+                    ? 'Badge BadgeYourTurn InlineStreakBadge'
+                    : 'Badge InlineStreakBadge StreakNoneBadge');
+            const StreakIcon = document.createElement('img');
+            StreakIcon.className = 'InlineStreakIcon';
+            StreakIcon.src = DailyInfo.Status === 'frozen'
+                ? 'Assets/Icons/StreakFrozen.svg'
+                : (DailyInfo.Status === 'active' ? 'Assets/Icons/Streak.svg' : 'Assets/Icons/StreakNone.svg');
+            StreakIcon.alt = '';
+            const StreakText = document.createElement('span');
+            StreakText.textContent = DailyInfo.Status === 'frozen'
+                ? `Frozen: ${DailyInfo.Days}d`
+                : `Daily: ${DailyInfo.Days}d`;
+            StreakBadge.appendChild(StreakIcon);
+            StreakBadge.appendChild(StreakText);
             const SolvedBadge = document.createElement('span');
-            SolvedBadge.className = 'Badge BadgeYourTurn';
+            SolvedBadge.className = 'Badge';
             SolvedBadge.textContent = `Solved: ${this.Puzzles.Stats.Solved}`;
+            StatsRow.appendChild(StreakBadge);
             StatsRow.appendChild(SolvedBadge);
         }
         Panel.appendChild(StatsRow);
@@ -4298,6 +5519,11 @@ class Controller {
                 }
                 if (this.StatsView) {
                     this.StatsView.RecordReviewInsights(Report);
+                }
+                if (this.Gamify) {
+                    const RevGameId = (this.ReviewingGame && this.ReviewingGame.Id) ? this.ReviewingGame.Id : this.ActiveGameId;
+                    const GamifyRes = this.Gamify.RecordGameReview(RevGameId, Report.PlayerAccuracy, this.CollectGamifyMetrics());
+                    this.PresentGamifyResult(GamifyRes, 'Game Review');
                 }
                 if (this.EvalBarBox) {
                     this.EvalBarBox.classList.remove('Hidden');
@@ -4861,9 +6087,115 @@ class Controller {
         return Label ? ` [${Label}]` : '';
     }
 
+    // Collects a live snapshot of player metrics for unified XP & Achievement evaluation.
+    CollectGamifyMetrics() {
+        // Aggregates games, streaks, puzzles, insights, and lesson progress into one metrics object.
+        const AllGames = this.Store ? this.Store.LoadGames() : [];
+        const StatsData = this.StatsView ? this.StatsView.ComputeStats(AllGames, null) : { Wins: Zero, GamesPlayed: Zero, GameStreak: Zero, StreakDays: Zero };
+        const Insights = this.StatsView ? this.StatsView.LoadInsights() : { ReviewsCount: Zero };
+        const SavedPuzzleStats = this.Puzzles && this.Puzzles.Stats ? this.Puzzles.Stats : null;
+        const LessonProg = this.Lessons ? this.Lessons.LoadProgress() : { CompletedIds: [] };
+        let Checkmates = Zero;
+        for (let Index = Zero; Index < AllGames.length; Index += One) {
+            const Rec = AllGames[Index];
+            if (Rec && Rec.GameOver && !Rec.IsSandbox) {
+                const Out = this.StatsView ? this.StatsView.ClassifyRecordOutcome(Rec) : '';
+                if (Out === 'win' && String(Rec.Result || '').toLowerCase().includes('checkmate')) {
+                    Checkmates += One;
+                }
+            }
+        }
+        return {
+            Wins: StatsData.Wins || Zero,
+            GamesPlayed: StatsData.GamesPlayed || Zero,
+            Checkmates: Checkmates,
+            GameStreak: StatsData.GameStreak || Zero,
+            DailyStreak: StatsData.StreakDays || Zero,
+            PuzzlesSolved: SavedPuzzleStats ? (SavedPuzzleStats.Solved || Zero) : Zero,
+            BestRush: SavedPuzzleStats ? (SavedPuzzleStats.BestRushScore || Zero) : Zero,
+            ReviewsCount: Insights.ReviewsCount || Zero,
+            LessonsCompleted: (LessonProg.CompletedIds || []).length
+        };
+    }
+
+    // Records a Pigment Alchemist customisation trigger and pops a toast if unlocked.
+    TriggerCustomisationReward() {
+        // Evaluates Pigment Alchemist achievement after theme/pigment edits.
+        if (!this.Gamify) {
+            return;
+        }
+        const Res = this.Gamify.RecordCustomisation(this.CollectGamifyMetrics());
+        this.PresentGamifyResult(Res, 'Theme Customised');
+    }
+
+    // Displays a sleek live toast notification for Level Ups, Achievements, or XP awards.
+    ShowGamifyToast(TitleText, SubText, IconName) {
+        // Renders #GamifyToast at top-right and auto-hides after 3.5 seconds.
+        if (!this.GamifyToastEl) {
+            return;
+        }
+        if (this.GamifyToastTimerId) {
+            clearTimeout(this.GamifyToastTimerId);
+            this.GamifyToastTimerId = null;
+        }
+        this.GamifyToastEl.innerHTML = '';
+        if (IconName === 'xp_flask') {
+            const FlaskImg = document.createElement('img');
+            FlaskImg.className = 'GamifyToastIcon';
+            FlaskImg.src = 'Assets/Icons/XpFlask.svg';
+            FlaskImg.alt = '';
+            this.GamifyToastEl.appendChild(FlaskImg);
+        } else {
+            const Icon = document.createElement('i');
+            Icon.setAttribute('data-lucide', IconName || 'sparkles');
+            Icon.className = 'GamifyToastIcon';
+            this.GamifyToastEl.appendChild(Icon);
+        }
+        const Body = document.createElement('div');
+        Body.className = 'GamifyToastBody';
+        const Title = document.createElement('div');
+        Title.className = 'GamifyToastTitle';
+        Title.textContent = TitleText;
+        const Sub = document.createElement('div');
+        Sub.className = 'GamifyToastSub';
+        Sub.textContent = SubText;
+        Body.appendChild(Title);
+        Body.appendChild(Sub);
+        this.GamifyToastEl.appendChild(Body);
+        this.GamifyToastEl.classList.remove('Hidden');
+        this.RefreshIcons();
+        const ToastDurationMs = 3500;
+        this.GamifyToastTimerId = setTimeout(() => {
+            if (this.GamifyToastEl) {
+                this.GamifyToastEl.classList.add('Hidden');
+            }
+        }, ToastDurationMs);
+    }
+
+    // Presents the highest-priority toast from a Gamification result (Trophy > Level Up > +XP).
+    PresentGamifyResult(Res, ContextLabel) {
+        // Shows Achievement Unlocked, Level Up, or +XP feedback cleanly.
+        if (!Res) {
+            return;
+        }
+        if (Array.isArray(Res.NewlyUnlocked) && Res.NewlyUnlocked.length > Zero) {
+            const First = Res.NewlyUnlocked[Zero];
+            this.ShowGamifyToast(`Trophy Unlocked: ${First.Name}`, `+${First.Xp} XP · Badge "${First.Badge}" earned`, First.Icon);
+            return;
+        }
+        if (Res.LeveledUp && Res.NewLevel) {
+            const Info = this.Gamify ? this.Gamify.GetLevelInfo() : { Rank: '' };
+            this.ShowGamifyToast(`Level ${Res.NewLevel} Reached!`, `${Info.Rank} · +${Res.XpDelta} XP`, 'award');
+            return;
+        }
+        if (Res.XpDelta > Zero) {
+            this.ShowGamifyToast(`+${Res.XpDelta} Valex XP`, ContextLabel || 'Progress saved', 'xp_flask');
+        }
+    }
+
     // Opens the Personal Stats & Elo Dashboard view from the sidebar.
     OpenStatsDashboard() {
-        // Closes mobile drawer, clears active views, and renders fresh stats from localStorage.
+        // Closes mobile drawer, clears active views, and renders fresh stats + trophies from localStorage.
         this.CloseMobileSidebar();
         this.ClearGameReviewState();
         this.ShowPreGameSetup();
@@ -4878,7 +6210,11 @@ class Controller {
                 Solved: SavedPuzzleStats ? SavedPuzzleStats.Solved : Zero,
                 BestRush: SavedPuzzleStats ? SavedPuzzleStats.BestRushScore : Zero
             };
-            this.StatsView.Render(AllGames, PuzzleStats);
+            const GamifyMetrics = this.CollectGamifyMetrics();
+            if (this.Gamify) {
+                this.Gamify.EvaluateAchievements(GamifyMetrics);
+            }
+            this.StatsView.Render(AllGames, PuzzleStats, this.Gamify, GamifyMetrics);
         }
         this.UpdateSidebarNavActive('stats');
         this.RefreshIcons();
@@ -5719,7 +7055,7 @@ class Controller {
             const TrophyImg = document.createElement('img');
             TrophyImg.className = 'TournamentTrophyArt';
             TrophyImg.alt = 'Tournament Trophy';
-            TrophyImg.src = 'Assets/Trophies/ChampionTrophy.png';
+            TrophyImg.src = 'Assets/Trophies/ChampionTrophy.svg';
             TrophyImg.addEventListener('error', () => {
                 TrophyImg.style.display = 'none';
             });
@@ -6362,9 +7698,23 @@ class Controller {
             this.Board.ApplyState(this.State, false);
         }
         this.LastLessonReward = this.Lessons.MarkLessonCompleted(this.ActiveLessonEntry.Lesson.Id, this.LessonHintsUsed);
-        if (this.LastLessonReward && this.LastLessonReward.StreakUpdate && this.LastLessonReward.StreakUpdate.Changed) {
-            const Su = this.LastLessonReward.StreakUpdate;
-            this.ShowStreakCelebration(Su.PrevDays, Su.NewDays, 'd', Su.WasFrozen, 'Learning Streak');
+        if (this.Gamify) {
+            const LessonXp = (this.LastLessonReward && this.LastLessonReward.XpGain) ? this.LastLessonReward.XpGain : 100;
+            const XpRes = this.Gamify.AwardXp(LessonXp);
+            const EvalRes = this.Gamify.EvaluateAchievements(this.CollectGamifyMetrics());
+            this.PresentGamifyResult({
+                XpDelta: XpRes.Delta,
+                LeveledUp: XpRes.LeveledUp,
+                NewLevel: XpRes.NewLevel,
+                NewlyUnlocked: EvalRes.NewlyUnlocked
+            }, 'Lesson Complete');
+            this.ShowXpChestOverlay('Academy Chest', 45, `Completed "${this.ActiveLessonEntry.Lesson.Title}"!`);
+        }
+        if (this.StatsView) {
+            const DailyUpdate = this.StatsView.TouchDailyStreak();
+            if (DailyUpdate.Changed) {
+                this.ShowStreakCelebration(DailyUpdate.PrevDays, DailyUpdate.NewDays, 'd', DailyUpdate.WasFrozen, 'Daily Streak');
+            }
         }
         if (CoachMessage) {
             this.LessonStepFeedback = CoachMessage;
@@ -6513,31 +7863,40 @@ class Controller {
             const RankImg = document.createElement('img');
             RankImg.className = 'AcademyRankEmblem';
             RankImg.alt = RankInfo.RankName;
-            RankImg.src = `Assets/AcademyRankEmblems/${RankSlug}.png`;
+            RankImg.src = `Assets/AcademyRankEmblems/${RankSlug}.svg`;
             RankImg.addEventListener('error', () => {
                 RankImg.style.display = 'none';
             });
             const RankStrong = document.createElement('strong');
-            RankStrong.textContent = `${RankInfo.RankName} · ${RankInfo.Xp} XP`;
+            RankStrong.className = 'InlineStreakBadge';
+            const AcadXpImg = document.createElement('img');
+            AcadXpImg.className = 'InlineStreakIcon';
+            AcadXpImg.src = 'Assets/Icons/XpFlask.svg';
+            AcadXpImg.alt = '';
+            const AcadRankTxt = document.createElement('span');
+            const UnifiedXp = this.Gamify ? this.Gamify.GetLevelInfo().TotalXp : RankInfo.Xp;
+            AcadRankTxt.textContent = `${RankInfo.RankName} · ${UnifiedXp} XP`;
+            RankStrong.appendChild(AcadXpImg);
+            RankStrong.appendChild(AcadRankTxt);
             RankLeft.appendChild(RankImg);
             RankLeft.appendChild(RankStrong);
-            const LearningStreak = this.Lessons.GetLearningStreakInfo();
+            const DailyStreak = this.StatsView ? this.StatsView.GetDailyStreakInfo(this.Store.LoadGames()) : { Days: Zero, Status: 'none' };
             const StreakBadge = document.createElement('span');
-            StreakBadge.className = LearningStreak.Status === 'frozen'
+            StreakBadge.className = DailyStreak.Status === 'frozen'
                 ? 'Badge InlineStreakBadge StreakFrozenBadge'
-                : (LearningStreak.Status === 'active'
+                : (DailyStreak.Status === 'active'
                     ? 'Badge BadgeYourTurn InlineStreakBadge'
                     : 'Badge InlineStreakBadge StreakNoneBadge');
             const StreakIcon = document.createElement('img');
             StreakIcon.className = 'InlineStreakIcon';
-            StreakIcon.src = LearningStreak.Status === 'frozen'
+            StreakIcon.src = DailyStreak.Status === 'frozen'
                 ? 'Assets/Icons/StreakFrozen.svg'
-                : (LearningStreak.Status === 'active' ? 'Assets/Icons/Streak.svg' : 'Assets/Icons/StreakNone.svg');
+                : (DailyStreak.Status === 'active' ? 'Assets/Icons/Streak.svg' : 'Assets/Icons/StreakNone.svg');
             StreakIcon.alt = '';
             const StreakText = document.createElement('span');
-            StreakText.textContent = LearningStreak.Status === 'frozen'
-                ? `Frozen: ${LearningStreak.Days}d`
-                : `Streak: ${LearningStreak.Days}d`;
+            StreakText.textContent = DailyStreak.Status === 'frozen'
+                ? `Frozen: ${DailyStreak.Days}d`
+                : `Daily: ${DailyStreak.Days}d`;
             StreakBadge.appendChild(StreakIcon);
             StreakBadge.appendChild(StreakText);
             RankRow.appendChild(RankLeft);
@@ -6724,7 +8083,7 @@ class Controller {
                 const BandImg = document.createElement('img');
                 BandImg.className = 'AcademyBandArt';
                 BandImg.alt = Course.Title;
-                BandImg.src = `Assets/EloArt/Band${CIdx + One}.png`;
+                BandImg.src = `Assets/EloArt/Band${CIdx + One}.svg`;
                 BandImg.addEventListener('error', () => {
                     BandImg.style.display = 'none';
                 });
@@ -7179,9 +8538,11 @@ class Controller {
         this.MovieBeatIndex = Zero;
         const MovieResult = this.Lessons.RecordMovieWatched();
         const XpGain = MovieResult ? MovieResult.XpGain : Zero;
-        if (MovieResult && MovieResult.StreakUpdate && MovieResult.StreakUpdate.Changed) {
-            const Su = MovieResult.StreakUpdate;
-            this.ShowStreakCelebration(Su.PrevDays, Su.NewDays, 'd', Su.WasFrozen, 'Learning Streak');
+        if (this.StatsView) {
+            const DailyUpdate = this.StatsView.TouchDailyStreak();
+            if (DailyUpdate.Changed) {
+                this.ShowStreakCelebration(DailyUpdate.PrevDays, DailyUpdate.NewDays, 'd', DailyUpdate.WasFrozen, 'Daily Streak');
+            }
         }
         this.LessonStepFeedback = XpGain > Zero ? `Daily Quest complete! +${XpGain} XP` : '';
         const Entry = this.ActiveLessonEntry;
@@ -7469,26 +8830,35 @@ class Controller {
         }, ReplayStepDelayMs);
     }
 
-    // Displays an animated swipe-up streak celebration toast when a streak increases or unfreezes.
+    // Displays a full-screen animated swipe-up streak celebration whenever a streak increases or unfreezes.
     ShowStreakCelebration(PrevValue, NextValue, SuffixText, WasFrozen, KindLabel) {
-        // Renders the animated flame and odometer swipe-up number transition inside StreakToast.
+        // Renders the full-screen flame, rolling odometer counter, streak message, and Continue button.
         if (!this.StreakToastBox) {
             return;
         }
-        if (this.StreakToastTimerId) {
-            clearTimeout(this.StreakToastTimerId);
-            this.StreakToastTimerId = null;
-        }
         const Suffix = String(SuffixText || '');
-        const TitleText = WasFrozen ? `${KindLabel} Unfrozen!` : `${KindLabel} Up!`;
+        const TitleText = WasFrozen ? `${KindLabel} Unfrozen!` : `${KindLabel} Increased!`;
         const SubText = WasFrozen
-            ? 'Welcome back — your streak is back on fire!'
-            : 'Keep the momentum going!';
+            ? `Welcome back — your ${KindLabel.toLowerCase()} is unfrozen at ${NextValue}${Suffix}!`
+            : `Your ${KindLabel.toLowerCase()} climbed from ${PrevValue}${Suffix} to ${NextValue}${Suffix}!`;
         this.StreakToastBox.innerHTML = '';
         this.StreakToastBox.classList.remove('Hidden');
 
+        const CloseStreak = () => {
+            if (this.StreakToastBox) {
+                this.StreakToastBox.classList.add('Hidden');
+                this.StreakToastBox.innerHTML = '';
+            }
+            if (this.PendingChestReward) {
+                const NextChest = this.PendingChestReward;
+                this.PendingChestReward = null;
+                this.ShowXpChestOverlay(NextChest.Title, NextChest.Xp, NextChest.Reason);
+            }
+        };
+
         const Card = document.createElement('div');
         Card.className = WasFrozen ? 'StreakCelebrationCard StreakUnfrozen' : 'StreakCelebrationCard';
+        Card.addEventListener('click', (Ev) => Ev.stopPropagation());
         const Flame = document.createElement('img');
         Flame.className = 'StreakToastFlame';
         Flame.src = 'Assets/Icons/Streak.svg';
@@ -7515,19 +8885,139 @@ class Controller {
         Body.appendChild(Title);
         Body.appendChild(Sub);
 
+        const ContinueBtn = document.createElement('button');
+        ContinueBtn.type = 'button';
+        ContinueBtn.className = 'PrimaryButton';
+        ContinueBtn.textContent = 'Continue';
+        ContinueBtn.addEventListener('click', CloseStreak);
+
         Card.appendChild(Flame);
         Card.appendChild(Slot);
         Card.appendChild(Body);
-        Card.addEventListener('click', () => {
-            this.StreakToastBox.classList.add('Hidden');
-        });
+        Card.appendChild(ContinueBtn);
+        this.StreakToastBox.onclick = CloseStreak;
         this.StreakToastBox.appendChild(Card);
-        this.StreakToastTimerId = setTimeout(() => {
-            this.StreakToastTimerId = null;
-            if (this.StreakToastBox) {
-                this.StreakToastBox.classList.add('Hidden');
+    }
+
+    // Displays a full-screen interactive XP Treasure Chest overlay that bursts open to award bonus Valex XP.
+    ShowXpChestOverlay(ChestTitle, BonusXp, ReasonText) {
+        // Queues behind an open streak celebration if needed, otherwise renders an interactive closed-to-open chest modal.
+        if (!this.ChestOverlayBox) {
+            return;
+        }
+        if (this.StreakToastBox && !this.StreakToastBox.classList.contains('Hidden')) {
+            this.PendingChestReward = { Title: ChestTitle, Xp: BonusXp, Reason: ReasonText };
+            return;
+        }
+        const SafeTitle = String(ChestTitle || 'Victory Chest');
+        const SafeXp = Math.max(25, Math.round(Number(BonusXp) || 50));
+        const SafeReason = String(ReasonText || 'Earned for your victory!');
+        let Opened = false;
+
+        this.ChestOverlayBox.innerHTML = '';
+        this.ChestOverlayBox.classList.remove('Hidden');
+
+        const CloseChest = () => {
+            if (this.ChestOverlayBox) {
+                this.ChestOverlayBox.classList.add('Hidden');
+                this.ChestOverlayBox.innerHTML = '';
             }
-        }, StreakToastDurationMs);
+        };
+
+        const Card = document.createElement('div');
+        Card.className = 'ChestModalCard';
+        Card.addEventListener('click', (Ev) => Ev.stopPropagation());
+
+        const ChestBtn = document.createElement('button');
+        ChestBtn.type = 'button';
+        ChestBtn.className = 'ChestArtBtn';
+        ChestBtn.setAttribute('aria-label', 'Open XP Chest');
+        const ChestImg = document.createElement('img');
+        ChestImg.className = 'ChestArtImg ChestArtClosed';
+        ChestImg.src = 'Assets/Icons/XpChestClosed.svg';
+        ChestImg.alt = SafeTitle;
+        ChestBtn.appendChild(ChestImg);
+
+        const Title = document.createElement('div');
+        Title.className = 'StreakToastTitle';
+        Title.textContent = SafeTitle;
+        const Sub = document.createElement('div');
+        Sub.className = 'StreakToastSub';
+        Sub.textContent = SafeReason;
+
+        const RewardSlot = document.createElement('div');
+        RewardSlot.className = 'ChestXpWrap Hidden';
+
+        const ActionBtn = document.createElement('button');
+        ActionBtn.type = 'button';
+        ActionBtn.className = 'PrimaryButton';
+        ActionBtn.textContent = 'Tap to Open';
+
+        const OpenChest = () => {
+            if (Opened) {
+                CloseChest();
+                return;
+            }
+            Opened = true;
+            ChestImg.src = 'Assets/Icons/XpChestOpen.svg';
+            ChestImg.classList.remove('ChestArtClosed');
+            ChestImg.classList.add('ChestArtOpened');
+            if (this.Feedback && typeof this.Feedback.PlayVictory === 'function') {
+                this.Feedback.PlayVictory();
+            }
+            const AwardRes = this.Gamify ? this.Gamify.AwardXp(SafeXp) : { Delta: SafeXp, LeveledUp: false, NewLevel: One };
+            const Info = this.Gamify ? this.Gamify.GetLevelInfo() : { TotalXp: SafeXp, Level: One, Rank: 'Novice', CurrentLevelXp: SafeXp, NextLevelXp: 150, ProgressPct: 35 };
+
+            RewardSlot.innerHTML = '';
+            const GainRow = document.createElement('div');
+            GainRow.className = 'ChestRewardRow';
+            const FlaskImg = document.createElement('img');
+            FlaskImg.src = 'Assets/Icons/XpFlask.svg';
+            FlaskImg.alt = '';
+            const GainTxt = document.createElement('span');
+            GainTxt.textContent = `+${SafeXp} Valex XP`;
+            GainRow.appendChild(FlaskImg);
+            GainRow.appendChild(GainTxt);
+
+            const Meta = document.createElement('div');
+            Meta.className = 'XpMetaRow';
+            const LeftM = document.createElement('span');
+            LeftM.textContent = AwardRes.LeveledUp ? `LEVEL UP! Lv ${Info.Level} · ${Info.Rank}` : `Lv ${Info.Level} · ${Info.Rank}`;
+            const RightM = document.createElement('span');
+            RightM.textContent = `${Info.CurrentLevelXp} / ${Info.NextLevelXp} XP`;
+            Meta.appendChild(LeftM);
+            Meta.appendChild(RightM);
+
+            const Bar = document.createElement('div');
+            Bar.className = 'XpProgressBar';
+            const Fill = document.createElement('div');
+            Fill.className = 'XpProgressFill';
+            Fill.style.width = `${Info.ProgressPct}%`;
+            Bar.appendChild(Fill);
+
+            RewardSlot.appendChild(GainRow);
+            RewardSlot.appendChild(Meta);
+            RewardSlot.appendChild(Bar);
+            RewardSlot.classList.remove('Hidden');
+            Sub.textContent = AwardRes.LeveledUp ? `You reached Level ${Info.Level}!` : 'Bonus XP added to your account!';
+            ActionBtn.textContent = 'Claim & Continue';
+        };
+
+        ChestBtn.addEventListener('click', OpenChest);
+        ActionBtn.addEventListener('click', OpenChest);
+        Card.appendChild(ChestBtn);
+        Card.appendChild(Title);
+        Card.appendChild(Sub);
+        Card.appendChild(RewardSlot);
+        Card.appendChild(ActionBtn);
+        this.ChestOverlayBox.onclick = () => {
+            if (Opened) {
+                CloseChest();
+            } else {
+                OpenChest();
+            }
+        };
+        this.ChestOverlayBox.appendChild(Card);
     }
 
     // Automatically updates Academy lessons and mental tricks from a completed Game Review.
@@ -7791,6 +9281,13 @@ window.addEventListener('DOMContentLoaded', () => {
     const App = new Controller();
     App.Initialize();
     App.Start();
+    window.ValexApp = App;
+    window.TestStreakCelebration = (PrevVal, NextVal, WasFrozen, Kind) => {
+        App.ShowStreakCelebration(PrevVal ?? Three, NextVal ?? (Three + One), Kind === 'Game Streak' ? 'W' : 'd', Boolean(WasFrozen), Kind || 'Daily Streak');
+    };
+    window.TestXpChest = (Title, Xp) => {
+        App.ShowXpChestOverlay(Title || 'Victory Chest', Xp || 75, 'Test Victory Chest reward!');
+    };
 
     // Registers the PWA service worker when running over HTTP or HTTPS.
     const IsHttp = window.location && (window.location.protocol === 'https:' || window.location.protocol === 'http:');

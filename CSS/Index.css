@@ -194,6 +194,7 @@
 
 .SidebarDropdownChevron {
     position: absolute;
+    z-index: var(--One);
     right: var(--ControlPadding);
     transition: transform var(--FastTransition) var(--SmoothCurve);
 }
@@ -202,15 +203,55 @@
     transform: rotate(var(--HalfTurnAngle));
 }
 
+@keyframes FlyoutSlideRight {
+    0% {
+        opacity: var(--Zero);
+        transform: translateX(calc(var(--SlideDistanceY) * var(--NegativeOne)));
+    }
+
+    100% {
+        opacity: var(--One);
+        transform: translateX(var(--Zero));
+    }
+}
+
+@keyframes SettingsSlideForward {
+    0% {
+        opacity: var(--Zero);
+        transform: translateX(var(--LayoutGap));
+    }
+
+    100% {
+        opacity: var(--One);
+        transform: translateX(var(--Zero));
+    }
+}
+
+@keyframes SettingsSlideBack {
+    0% {
+        opacity: var(--Zero);
+        transform: translateX(calc(var(--LayoutGap) * var(--NegativeOne)));
+    }
+
+    100% {
+        opacity: var(--One);
+        transform: translateX(var(--Zero));
+    }
+}
+
 .SidebarDropdownMenu {
+    position: fixed;
+    width: var(--SidebarFlyoutWidth);
+    z-index: var(--SidebarFlyoutZIndex);
     display: flex;
     flex-direction: column;
     gap: var(--RowGap);
-    padding: var(--RowGap);
-    background: var(--CanvasBg);
+    padding: var(--ControlPadding);
+    background: var(--PanelBack);
     border: var(--ControlBorderWidth) solid var(--PanelBorder);
     border-radius: var(--ControlRadius);
-    animation: PanelEnter var(--FastTransition) var(--SmoothCurve);
+    box-shadow: var(--Zero) var(--ShadowOffsetY) var(--ShadowBlur) var(--ShadowDark);
+    animation: FlyoutSlideRight var(--FastTransition) var(--SmoothCurve);
 }
 
 .SidebarGamesHeader {
@@ -495,10 +536,12 @@
 
 .GamesSearchIcon {
     position: absolute;
+    z-index: var(--One);
     left: var(--ControlPadding);
     width: var(--IconSize);
     height: var(--IconSize);
-    color: var(--MutedText);
+    color: var(--PanelText);
+    opacity: var(--LowOpacity);
     pointer-events: none;
 }
 
@@ -550,8 +593,813 @@
     gap: var(--CoordOffsetX);
 }
 
-.SettingsEmptyPlaceholder {
-    min-height: var(--MoveListMaxHeight);
+.SettingsHeaderActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--RowGap);
+}
+
+.SettingsTabsBar {
+    position: relative;
+    display: flex;
+    padding: var(--CoordOffsetY);
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--ControlRadius);
+    margin-bottom: var(--ColumnGap);
+    overflow: hidden;
+}
+
+.SettingsTabsBar::before {
+    content: '';
+    position: absolute;
+    top: var(--CoordOffsetY);
+    bottom: var(--CoordOffsetY);
+    left: var(--CoordOffsetY);
+    width: calc((var(--FullPercent) - var(--CoordOffsetY) - var(--CoordOffsetY)) / var(--Three));
+    background: var(--Accent);
+    border-radius: calc(var(--ControlRadius) - var(--CoordOffsetY));
+    transition: transform var(--MediumTransition) var(--SpringCurve);
+    transform: translateX(var(--Zero));
+    z-index: var(--Zero);
+}
+
+.SettingsTabsBar.SlideSecond::before {
+    transform: translateX(var(--FullPercent));
+}
+
+.SettingsTabsBar.SlideThird::before {
+    transform: translateX(calc(var(--FullPercent) + var(--FullPercent)));
+}
+
+.SettingsTabBtn {
+    position: relative;
+    z-index: var(--One);
+    flex: var(--One);
+    padding: var(--SmallButtonPad) var(--ControlPadding);
+    border-radius: calc(var(--ControlRadius) - var(--CoordOffsetY));
+    border: none;
+    background: transparent;
+    color: var(--MutedText);
+    font-size: var(--ControlFontSize);
+    font-weight: var(--MediumWeight);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--RowGap);
+    transition: color var(--FastTransition) ease;
+}
+
+.SettingsTabBtn:hover {
+    color: var(--PanelText);
+}
+
+.SettingsTabBtn.ActiveSettingsTab {
+    color: var(--PureWhite);
+}
+
+.SettingsTabBtn svg,
+.SettingsModeSlider .ModeTabButton svg {
+    width: var(--IconSize);
+    height: var(--IconSize);
+    flex-shrink: var(--Zero);
+}
+
+.SettingsModeSlider {
+    margin-bottom: var(--Zero);
+    max-width: var(--SideColumnWidth);
+}
+
+.SettingsStack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ColumnGap);
+}
+
+.SettingsSection {
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--ControlRadius);
+    padding: var(--PanelPadding);
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowMarginBottom);
+}
+
+.SettingsSectionSubtitle {
+    font-size: var(--SmallFontSize);
+    color: var(--MutedText);
+    margin-top: calc(var(--RowGap) * var(--NegativeOne));
+}
+
+.SettingsSliderGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(var(--Zero), var(--FullFr)));
+    gap: var(--ColumnGap);
+}
+
+.SettingsRangeRow {
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowGap);
+}
+
+.SettingsRangeHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--RowGap);
+    font-size: var(--ControlFontSize);
+    color: var(--PanelText);
+}
+
+.SettingsRangeValue {
+    font-size: var(--SmallFontSize);
+    font-weight: var(--CoordWeight);
+    color: var(--AccentHover);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.SettingsCategoryCard {
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--PanelRadius);
+    padding: var(--PanelPadding);
+    display: flex;
+    flex-direction: column;
+    gap: var(--ColumnGap);
+}
+
+.SettingsCategoryHeader {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--RowGap);
+}
+
+.SettingsCategoryTitleWrap {
+    display: flex;
+    flex-direction: column;
+    gap: var(--CoordOffsetX);
+}
+
+.SettingsCategoryTitleWrap .SettingsSectionSubtitle {
+    margin-top: var(--Zero);
+}
+
+.SettingsDrawerList {
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowGap);
+}
+
+.SettingsDrawerRow {
+    width: var(--FullPercent);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ControlPadding);
+    padding: var(--PanelPadding);
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--PanelRadius);
+    color: var(--PanelText);
+    cursor: pointer;
+    text-align: left;
+    transition: border-color var(--FastTransition) ease, background-color var(--FastTransition) ease, transform var(--FastTransition) var(--SpringCurve);
+}
+
+.SettingsDrawerRow:hover {
+    border-color: var(--AccentHover);
+    transform: translateY(var(--SmallLiftY));
+}
+
+.SettingsDrawerLeft {
+    display: flex;
+    align-items: center;
+    gap: var(--ColumnGap);
+    min-width: var(--Zero);
+}
+
+.SettingsDrawerIconBox {
+    width: var(--PieceUploadPreviewSize);
+    height: var(--PieceUploadPreviewSize);
+    border-radius: var(--ControlRadius);
+    background: var(--ActiveMoveBack);
+    border: var(--ControlBorderWidth) solid var(--Accent);
+    color: var(--AccentHover);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: var(--Zero);
+}
+
+.SettingsDrawerIconBox svg,
+.SettingsDrawerChevron {
+    width: var(--IconSize);
+    height: var(--IconSize);
+    flex-shrink: var(--Zero);
+}
+
+.SettingsDrawerChevron {
+    color: var(--MutedText);
+    transition: transform var(--FastTransition) var(--SpringCurve), color var(--FastTransition) ease;
+}
+
+.SettingsDrawerRow:hover .SettingsDrawerChevron {
+    color: var(--AccentHover);
+    transform: translateX(var(--CoordOffsetY));
+}
+
+.SettingsSubpageTop {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--RowGap);
+    margin-bottom: var(--ColumnGap);
+}
+
+.SettingsPageForward {
+    animation: SettingsSlideForward var(--MediumTransition) var(--SmoothCurve);
+}
+
+.SettingsPageBack {
+    animation: SettingsSlideBack var(--MediumTransition) var(--SmoothCurve);
+}
+
+.ProfileIdentityBanner {
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--PanelRadius);
+    padding: var(--PanelPadding);
+    margin-bottom: var(--ColumnGap);
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowGap);
+}
+
+.ProfileIdentityTop {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--RowGap);
+}
+
+.NameWithBadgesRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--RowGap);
+}
+
+.PlayerDisplayName {
+    font-size: var(--SectionTitleSize);
+    font-weight: var(--CoordWeight);
+    color: var(--PanelText);
+}
+
+.PlayerTitleTag {
+    font-size: var(--SmallFontSize);
+    color: var(--AccentHover);
+    font-weight: var(--MediumWeight);
+}
+
+.PlayerBadgeChip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--CoordOffsetX);
+    padding: var(--CoordOffsetY) var(--BadgePadX);
+    border-radius: var(--BadgeRadius);
+    font-size: var(--SmallFontSize);
+    font-weight: var(--CoordWeight);
+    background: var(--SurfaceElevated);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    color: var(--PanelText);
+    white-space: nowrap;
+}
+
+.PlayerBadgeChip svg {
+    width: var(--SmallFontSize);
+    height: var(--SmallFontSize);
+    flex-shrink: var(--Zero);
+}
+
+.PlayerBadgeChip.Rarity_common {
+    border-color: var(--RarityCommon);
+}
+
+.PlayerBadgeChip.Rarity_rare {
+    border-color: var(--RarityRare);
+    color: var(--RarityRare);
+}
+
+.PlayerBadgeChip.Rarity_epic {
+    border-color: var(--RarityEpic);
+    color: var(--RarityEpic);
+}
+
+.PlayerBadgeChip.Rarity_legendary {
+    border-color: var(--RarityLegendary);
+    color: var(--RarityLegendary);
+}
+
+.XpMetaRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--RowGap);
+    font-size: var(--SmallFontSize);
+    color: var(--MutedText);
+}
+
+.XpProgressBar {
+    width: var(--FullPercent);
+    height: var(--XpBarHeight);
+    border-radius: var(--BadgeRadius);
+    background: var(--SurfaceElevated);
+    overflow: hidden;
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+}
+
+.XpProgressFill {
+    height: var(--FullPercent);
+    border-radius: var(--BadgeRadius);
+    background: var(--Accent);
+    transition: width var(--SlowTransition) var(--SmoothCurve);
+}
+
+.BadgePickerRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--CoordOffsetX);
+    padding-top: var(--CoordOffsetX);
+}
+
+.BadgePickerBtn {
+    cursor: pointer;
+    opacity: var(--LowOpacity);
+    transition: transform var(--FastTransition) var(--SpringCurve), opacity var(--FastTransition) ease;
+}
+
+.BadgePickerBtn:hover {
+    opacity: var(--One);
+    transform: translateY(var(--SmallLiftY));
+}
+
+.BadgePickerBtn.PinnedBadge {
+    opacity: var(--One);
+    background: var(--ActiveMoveBack);
+    box-shadow: var(--Zero) var(--Zero) var(--RowGap) var(--AccentGlowColor);
+}
+
+.TrophyWallGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(var(--Zero), var(--FullFr)));
+    gap: var(--RowGap);
+}
+
+.TrophyCard {
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--ControlRadius);
+    padding: var(--ControlPadding);
+    display: flex;
+    flex-direction: column;
+    gap: var(--CoordOffsetX);
+    transition: border-color var(--FastTransition) ease, transform var(--FastTransition) var(--SpringCurve);
+}
+
+.TrophyCardLocked {
+    opacity: var(--LowOpacity);
+}
+
+.TrophyCard.TrophyUnlocked.Rarity_common {
+    border-color: var(--RarityCommon);
+}
+
+.TrophyCard.TrophyUnlocked.Rarity_rare {
+    border-color: var(--RarityRare);
+}
+
+.TrophyCard.TrophyUnlocked.Rarity_epic {
+    border-color: var(--RarityEpic);
+}
+
+.TrophyCard.TrophyUnlocked.Rarity_legendary {
+    border-color: var(--RarityLegendary);
+    box-shadow: var(--Zero) var(--Zero) var(--RowGap) var(--VictoryGlowColor);
+}
+
+.TrophyCardTop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--RowGap);
+}
+
+.TrophyTitleWrap {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--RowGap);
+    font-size: var(--ControlFontSize);
+    font-weight: var(--CoordWeight);
+    color: var(--PanelText);
+}
+
+.TrophyTitleWrap svg {
+    width: var(--IconSize);
+    height: var(--IconSize);
+    flex-shrink: var(--Zero);
+}
+
+.TrophyMetaRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--RowGap);
+    font-size: var(--SmallFontSize);
+    color: var(--MutedText);
+}
+
+.SignatureThemeGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(var(--Zero), var(--FullFr)));
+    gap: var(--RowGap);
+}
+
+.SignatureThemeCard {
+    background: var(--PanelBack);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--ControlRadius);
+    padding: var(--ControlPadding);
+    display: flex;
+    flex-direction: column;
+    gap: var(--CoordOffsetX);
+    text-align: left;
+    color: var(--PanelText);
+    cursor: pointer;
+    transition: border-color var(--FastTransition) ease, transform var(--FastTransition) var(--SpringCurve);
+}
+
+.SignatureThemeCard:hover:not(:disabled) {
+    border-color: var(--AccentHover);
+    transform: translateY(var(--SmallLiftY));
+}
+
+.SignatureThemeCard:disabled {
+    opacity: var(--DisabledOpacity);
+    cursor: not-allowed;
+}
+
+.SignatureThemeTop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--RowGap);
+}
+
+.SignatureThemeSwatches {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--CoordOffsetY);
+}
+
+.SignatureThemeDot {
+    width: var(--IconSize);
+    height: var(--IconSize);
+    border-radius: var(--HalfPercent);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+}
+
+.GamifyToast {
+    position: fixed;
+    top: var(--GamifyToastTop);
+    right: var(--GamifyToastTop);
+    z-index: var(--GamifyToastZIndex);
+    display: flex;
+    align-items: center;
+    gap: var(--ControlPadding);
+    padding: var(--ControlPadding) var(--PanelPadding);
+    background: var(--PanelBack);
+    border: var(--ControlBorderWidth) solid var(--Accent);
+    border-radius: var(--PanelRadius);
+    box-shadow: var(--Zero) var(--ShadowOffsetY) var(--ShadowBlur) var(--ShadowDark), var(--Zero) var(--Zero) var(--ShadowBlur) var(--AccentGlowColor);
+    color: var(--PanelText);
+    animation: PanelEnter var(--MediumTransition) var(--SpringCurve);
+}
+
+.GamifyToastIcon {
+    width: var(--BrandIconSize);
+    height: var(--BrandIconSize);
+    color: var(--VictoryColor);
+    flex-shrink: var(--Zero);
+}
+
+.GamifyToastBody {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ActivePressY);
+}
+
+.GamifyToastTitle {
+    font-size: var(--ControlFontSize);
+    font-weight: var(--CoordWeight);
+    color: var(--PanelText);
+}
+
+.GamifyToastSub {
+    font-size: var(--SmallFontSize);
+    color: var(--MutedText);
+}
+
+.SettingsCategoryTitle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--RowGap);
+    font-size: var(--SectionTitleSize);
+    font-weight: var(--CoordWeight);
+    color: var(--PanelText);
+}
+
+.SettingsCategoryTitle svg {
+    width: var(--IconSize);
+    height: var(--IconSize);
+    color: var(--AccentHover);
+}
+
+.SettingsRangeInput {
+    width: var(--FullPercent);
+    height: var(--SliderTrackHeight);
+    appearance: none;
+    -webkit-appearance: none;
+    border-radius: var(--BadgeRadius);
+    background: linear-gradient(to right, var(--Accent) var(--SliderPct, var(--Zero)), var(--PanelBorder) var(--SliderPct, var(--Zero)));
+    outline: none;
+    cursor: pointer;
+    accent-color: var(--Accent);
+}
+
+.SettingsRangeInput::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: var(--SliderThumbSize);
+    height: var(--SliderThumbSize);
+    border-radius: var(--HalfPercent);
+    background: var(--Accent);
+    border: var(--ControlBorderWidth) solid var(--PureWhite);
+    box-shadow: var(--Zero) var(--Zero) var(--RowGap) var(--AccentGlowColor);
+    cursor: pointer;
+    transition: transform var(--FastTransition) var(--SpringCurve), box-shadow var(--FastTransition) ease;
+}
+
+.SettingsRangeInput::-webkit-slider-thumb:hover {
+    transform: scale(var(--ScaleBouncePeak));
+    box-shadow: var(--Zero) var(--Zero) var(--ShadowBlur) var(--AccentGlowColor);
+}
+
+.SettingsRangeInput::-moz-range-thumb {
+    width: var(--SliderThumbSize);
+    height: var(--SliderThumbSize);
+    border-radius: var(--HalfPercent);
+    background: var(--Accent);
+    border: var(--ControlBorderWidth) solid var(--PureWhite);
+    box-shadow: var(--Zero) var(--Zero) var(--RowGap) var(--AccentGlowColor);
+    cursor: pointer;
+}
+
+.SettingsBgActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--RowGap);
+}
+
+.SettingsBgStatus {
+    font-size: var(--SmallFontSize);
+    color: var(--MutedText);
+}
+
+.SettingsSwatchRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ControlPadding);
+}
+
+.SettingsSwatchBtn {
+    width: var(--SwatchSize);
+    height: var(--SwatchSize);
+    border-radius: var(--HalfPercent);
+    border: var(--OutlineWidth) solid transparent;
+    cursor: pointer;
+    padding: var(--Zero);
+    transition: transform var(--FastTransition) var(--SpringCurve), box-shadow var(--FastTransition) ease;
+}
+
+.SettingsSwatchBtn:hover {
+    transform: scale(var(--ScaleBouncePeak));
+}
+
+.SettingsSwatchBtn.ActiveSwatch {
+    border-color: var(--PureWhite);
+    box-shadow: var(--Zero) var(--Zero) var(--ShadowBlur) var(--AccentGlowColor);
+}
+
+.SettingsColorPill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--RowGap);
+    padding: var(--CoordOffsetX) var(--ControlPadding);
+    background: var(--PanelBack);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--BadgeRadius);
+    font-size: var(--SmallFontSize);
+    color: var(--PanelText);
+    cursor: pointer;
+}
+
+.SettingsColorDot {
+    width: var(--BrandIconSize);
+    height: var(--BrandIconSize);
+    border: none;
+    padding: var(--Zero);
+    border-radius: var(--HalfPercent);
+    background: transparent;
+    cursor: pointer;
+    overflow: hidden;
+}
+
+.SettingsColorDot::-webkit-color-swatch-wrapper {
+    padding: var(--Zero);
+}
+
+.SettingsColorDot::-webkit-color-swatch {
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--HalfPercent);
+}
+
+.SettingsMiniBoardRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--PanelPadding);
+}
+
+.SettingsMiniBoard {
+    display: grid;
+    grid-template-columns: repeat(4, var(--PromoImageSize));
+    grid-template-rows: repeat(4, var(--PromoImageSize));
+    border-radius: var(--ControlRadius);
+    overflow: hidden;
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    flex-shrink: var(--Zero);
+}
+
+.SettingsMiniSquare {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.SettingsMiniSquare img {
+    width: var(--PieceImagePercent);
+    height: var(--PieceImagePercent);
+    object-fit: contain;
+}
+
+.SettingsBoardPresets {
+    flex: var(--One);
+    min-width: var(--Zero);
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowGap);
+}
+
+.SettingsBoardPresetGrid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--RowGap);
+}
+
+.SettingsBoardPresetBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--RowGap);
+    padding: var(--RowGap) var(--ControlPadding);
+    background: var(--PanelBack);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--ControlRadius);
+    color: var(--PanelText);
+    font-size: var(--SmallFontSize);
+    cursor: pointer;
+    transition: border-color var(--FastTransition) ease, transform var(--FastTransition) var(--SpringCurve);
+}
+
+.SettingsBoardPresetBtn:hover {
+    border-color: var(--AccentHover);
+    transform: translateY(var(--SmallLiftY));
+}
+
+.MiniCheckerSwatch {
+    width: var(--BrandIconSize);
+    height: var(--BrandIconSize);
+    border-radius: var(--CoordOffsetX);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    flex-shrink: var(--Zero);
+}
+
+.SettingsPiecesGrid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(var(--Zero), var(--FullFr)));
+    gap: var(--RowGap);
+}
+
+.SettingsPieceCard {
+    position: relative;
+    background: var(--PanelBack);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--ControlRadius);
+    padding: var(--ControlPadding) var(--RowGap);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--CoordOffsetX);
+    text-align: center;
+    cursor: pointer;
+    transition: border-color var(--FastTransition) ease, transform var(--FastTransition) var(--SpringCurve);
+}
+
+.SettingsPieceCard:hover {
+    border-color: var(--Accent);
+    transform: translateY(var(--SmallLiftY));
+}
+
+.SettingsPiecePreview {
+    width: var(--PieceUploadPreviewSize);
+    height: var(--PieceUploadPreviewSize);
+    object-fit: contain;
+}
+
+.SettingsPieceResetDot {
+    position: absolute;
+    top: var(--CoordOffsetX);
+    right: var(--CoordOffsetX);
+    width: var(--BrandIconSize);
+    height: var(--BrandIconSize);
+    border-radius: var(--HalfPercent);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    background: var(--SurfaceElevated);
+    color: var(--PanelText);
+    font-size: var(--SmallFontSize);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--Zero);
+}
+
+.SettingsFileInput {
+    display: none;
+}
+
+.SettingsAdvancedGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(var(--Zero), var(--FullFr)));
+    gap: var(--RowGap);
+}
+
+.SettingsAdvancedRow {
+    background: var(--PanelBack);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--ControlRadius);
+    padding: var(--RowGap) var(--ControlPadding);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--RowGap);
+}
+
+.SettingsVarMeta {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ActivePressY);
+    min-width: var(--Zero);
+}
+
+.SettingsVarName {
+    font-size: var(--CoordFontSize);
+    color: var(--MutedText);
+}
+
+.SettingsColorControl {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--RowGap);
 }
 
 .FairPlayPill {
@@ -1729,26 +2577,72 @@
     }
 }
 
-.StreakToast {
-    position: fixed;
-    left: var(--HalfPercent);
-    bottom: var(--StreakToastBottom);
-    transform: translateX(calc(var(--HalfPercent) * var(--NegativeOne)));
-    z-index: var(--StreakToastZIndex);
-    pointer-events: auto;
-    cursor: pointer;
-    animation: StreakToastPop var(--MediumTransition) var(--SpringCurve) forwards;
+@keyframes ChestIdleWobble {
+    0% {
+        transform: translateY(var(--Zero)) rotate(var(--Zero));
+    }
+
+    25% {
+        transform: translateY(var(--LandLiftY)) rotate(-3deg);
+    }
+
+    50% {
+        transform: translateY(var(--Zero)) rotate(3deg);
+    }
+
+    75% {
+        transform: translateY(var(--SmallLiftY)) rotate(-1deg);
+    }
+
+    100% {
+        transform: translateY(var(--Zero)) rotate(var(--Zero));
+    }
 }
 
-.StreakCelebrationCard {
+@keyframes ChestBurstOpen {
+    0% {
+        transform: scale(var(--ScaleStartSmall));
+    }
+
+    50% {
+        transform: scale(var(--ScaleBouncePeak));
+    }
+
+    100% {
+        transform: scale(var(--One));
+    }
+}
+
+.StreakToast,
+.ChestOverlay {
+    position: fixed;
+    inset: var(--Zero);
+    z-index: var(--CelebrationOverlayZIndex);
+    background: var(--ModalBackdropBg);
+    backdrop-filter: blur(var(--GlassBlur));
+    -webkit-backdrop-filter: blur(var(--GlassBlur));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--PanelPadding);
+    animation: ModalBackdropFade var(--MediumTransition) ease forwards;
+}
+
+.StreakCelebrationCard,
+.ChestModalCard {
+    width: var(--FullPercent);
+    max-width: var(--CelebrationMaxWidth);
     background: var(--PanelBack);
     border: var(--OutlineWidth) solid var(--VictoryColor);
     border-radius: var(--PanelRadius);
-    padding: var(--ControlPadding) var(--PanelPadding);
+    padding: var(--TopBarPadX) var(--PanelPadding);
     display: flex;
+    flex-direction: column;
     align-items: center;
+    text-align: center;
     gap: var(--ColumnGap);
     box-shadow: var(--Zero) var(--ShadowOffsetY) var(--BoardGlowSpread) var(--VictoryGlowColor);
+    animation: ModalCardPop var(--SlowTransition) var(--SpringCurve) forwards;
 }
 
 .StreakCelebrationCard.StreakUnfrozen {
@@ -1757,38 +2651,41 @@
 }
 
 .StreakToastFlame {
-    width: var(--StreakFlameSize);
-    height: var(--StreakFlameSize);
+    width: var(--CelebrationFlameSize);
+    height: var(--CelebrationFlameSize);
     flex-shrink: var(--Zero);
+    filter: drop-shadow(var(--Zero) var(--Zero) var(--GlowSpread) var(--VictoryGlowColor));
     animation: StreakFlameBounce var(--StreakSwipeDuration) var(--SpringCurve) forwards;
 }
 
 .StreakToastBody {
     display: flex;
     flex-direction: column;
-    gap: var(--ActivePressY);
+    align-items: center;
+    gap: var(--RowGap);
 }
 
 .StreakToastTitle {
-    font-size: var(--ControlFontSize);
+    font-size: var(--LogoFontSize);
     font-weight: var(--CoordWeight);
     color: var(--PanelText);
 }
 
 .StreakToastSub {
-    font-size: var(--SmallFontSize);
+    font-size: var(--ControlFontSize);
     color: var(--MutedText);
 }
 
 .StreakNumberSlot {
     position: relative;
-    height: var(--StreakDigitHeight);
-    min-width: var(--StreakFlameSize);
+    height: var(--CelebrationDigitHeight);
+    min-width: var(--CelebrationFlameSize);
+    width: var(--FullPercent);
     overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: var(--StreakDigitFontSize);
+    font-size: var(--CelebrationDigitSize);
     font-weight: var(--CoordWeight);
     color: var(--VictoryColor);
     font-variant-numeric: tabular-nums;
@@ -1796,6 +2693,54 @@
 
 .StreakCelebrationCard.StreakUnfrozen .StreakNumberSlot {
     color: var(--AccentHover);
+}
+
+.ChestArtBtn {
+    background: transparent;
+    border: none;
+    padding: var(--Zero);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.ChestArtImg {
+    width: var(--ChestArtSize);
+    height: var(--ChestArtSize);
+    object-fit: contain;
+    filter: drop-shadow(var(--Zero) var(--Zero) var(--GlowSpread) var(--VictoryGlowColor));
+}
+
+.ChestArtClosed {
+    animation: ChestIdleWobble var(--PulseDuration) var(--SmoothCurve) infinite;
+}
+
+.ChestArtOpened {
+    animation: ChestBurstOpen var(--ShakeDuration) var(--SpringCurve) forwards;
+}
+
+.ChestRewardRow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--RowGap);
+    font-size: var(--LogoFontSize);
+    font-weight: var(--CoordWeight);
+    color: var(--ClassBestColor);
+    animation: ModalCardPop var(--MediumTransition) var(--SpringCurve) forwards;
+}
+
+.ChestRewardRow img {
+    width: var(--RankEmblemSize);
+    height: var(--RankEmblemSize);
+}
+
+.ChestXpWrap {
+    width: var(--FullPercent);
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowGap);
 }
 
 .StreakNumberOld,
@@ -2330,8 +3275,31 @@
 
 @media (max-width: 950px) {
     .AcademyRoadmapGrid,
-    .GamesArchiveGrid {
+    .GamesArchiveGrid,
+    .SettingsAdvancedGrid {
         grid-template-columns: var(--FullFr);
+    }
+
+    .SettingsPiecesGrid {
+        grid-template-columns: repeat(3, minmax(var(--Zero), var(--FullFr)));
+    }
+
+    .SettingsSliderGrid,
+    .TrophyWallGrid,
+    .SignatureThemeGrid {
+        grid-template-columns: var(--FullFr);
+    }
+
+    .SidebarDropdownMenu {
+        position: static;
+        width: var(--FullPercent);
+        box-shadow: none;
+    }
+
+    .SettingsTabBtn {
+        font-size: var(--MobileSmallSize);
+        padding: var(--MobileButtonPadY) var(--CoordOffsetX);
+        gap: var(--CoordOffsetY);
     }
 
     .GamesArchivePanelCard {

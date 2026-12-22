@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+    <defs>
+        <linearGradient id="ChampGold" x1="16" y1="8" x2="48" y2="54" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#FEF08A"/>
+            <stop offset="45%" stop-color="#F59E0B"/>
+            <stop offset="100%" stop-color="#B45309"/>
+        </linearGradient>
+        <linearGradient id="ChampBase" x1="20" y1="48" x2="44" y2="58" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#475569"/>
+            <stop offset="100%" stop-color="#1E293B"/>
+        </linearGradient>
+    </defs>
+    <!-- Handles -->
+    <path d="M18 16H11C11 26 15 31 22 31" stroke="#F59E0B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M46 16H53C53 26 49 31 42 31" stroke="#F59E0B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Cup Body -->
+    <path d="M17 11H47V24C47 33.5 40.5 40 32 40C23.5 40 17 33.5 17 24V11Z" fill="url(#ChampGold)" stroke="#FEF08A" stroke-width="1.5" stroke-linejoin="round"/>
+    <!-- Stem & Base -->
+    <rect x="28" y="39" width="8" height="10" rx="2" fill="url(#ChampGold)"/>
+    <path d="M21 51C21 49.3 22.3 48 24 48H40C41.7 48 43 49.3 43 51V55H21V51Z" fill="url(#ChampBase)" stroke="#F59E0B" stroke-width="1.5"/>
+    <rect x="17" y="55" width="30" height="4" rx="2" fill="#F59E0B"/>
+    <!-- Center Star -->
+    <path d="M32 16.5L34.1 21.1L39.1 21.7L35.4 25.1L36.4 30L32 27.5L27.6 30L28.6 25.1L24.9 21.7L29.9 21.1L32 16.5Z" fill="#FFFBEB"/>
+    <!-- Animated Gleam -->
+    <circle cx="49" cy="11" r="2.2" fill="#FEF08A">
+        <animate attributeName="opacity" values="0.2;1;0.2" dur="2.1s" repeatCount="indefinite"/>
+        <animate attributeName="r" values="1.5;2.7;1.5" dur="2.1s" repeatCount="indefinite"/>
+    </circle>
+</svg>

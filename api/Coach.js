@@ -169,12 +169,18 @@ module.exports = async function Handler(Req, Res) {
     const TokenLimit = (ModeName === 'generate_lesson' || ModeName === 'review_to_lesson')
         ? MaxLessonGenTokens
         : MaxCoachTokens;
+    let SystemContent = BuildSystemPrompt(Body.CoachName, Body.CoachTrait);
+    if (ModeName === 'name_game') {
+        SystemContent = 'You are a concise chess game archivist. Return ONLY a short, memorable 3-to-5 word plain-text title with no quotes, no markdown, no chess notation, and no trailing punctuation.';
+    } else if (ModeName === 'search_games') {
+        SystemContent = 'You are a precise chess archive search matcher. Return ONLY a valid raw JSON array of matching game Id strings with no markdown fences or extra text.';
+    }
     const Payload = {
         model: ModelId,
         temperature: CoachTemperature,
         max_tokens: TokenLimit,
         messages: [
-            { role: 'system', content: BuildSystemPrompt(Body.CoachName, Body.CoachTrait) },
+            { role: 'system', content: SystemContent },
             { role: 'user', content: BuildUserPrompt(Body) }
         ]
     };

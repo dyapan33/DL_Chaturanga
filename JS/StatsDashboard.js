@@ -25,6 +25,7 @@ const EnginePerfSlope = 25;
 const EnginePerfOffset = 150;
 const InsightsStorageKey = 'ValexChessInsights_v1';
 const EloResetStorageKey = 'ValexChessEloReset_v1';
+const DailyStreakStorageKey = 'ValexChessDailyStreak_v1';
 
 // Renders the Personal Elo, Streak, Win-Rate, and Opening Stats Dashboard from localStorage.
 class StatsDashboardView {
@@ -183,7 +184,90 @@ class StatsDashboardView {
         return Math.round(Math.max(-FidePerfMaxOffset, Math.min(FidePerfMaxOffset, RawOffset)));
     }
 
-    // Computes estimated local Elo, W/L/D splits, daily streak, recent form, and top openings.
+    // Reads the persisted Daily Streak record from localStorage.
+    LoadDailyStreakState() {
+        // Safely parses { Days, LastDay } or returns a zeroed baseline.
+        const Empty = { Days: Zero, LastDay: Zero };
+        if (typeof localStorage === 'undefined' || typeof localStorage.getItem !== 'function') {
+            return Empty;
+        }
+        try {
+            const Raw = localStorage.getItem(DailyStreakStorageKey);
+            if (!Raw) {
+                return Empty;
+            }
+            const Parsed = JSON.parse(Raw);
+            return {
+                Days: Number(Parsed && Parsed.Days) || Zero,
+                LastDay: Number(Parsed && Parsed.LastDay) || Zero
+            };
+        } catch (Error) {
+            return Empty;
+        }
+    }
+
+    // Returns current Daily Streak days and status ('active', 'frozen' after 1 missed day, 'none' after 2+ missed days).
+    GetDailyStreakInfo(Games) {
+        // Evaluates stored daily activity alongside saved games so existing streaks carry over seamlessly.
+        const Saved = this.LoadDailyStreakState();
+        const TodayNum = Math.floor(Date.now() / StatsMsPerDay);
+        let BestDays = Zero;
+        let BestStatus = 'none';
+        if (Saved.Days > Zero && Saved.LastDay > Zero) {
+            const Gap = TodayNum - Saved.LastDay;
+            if (Gap <= One) {
+                BestDays = Saved.Days;
+                BestStatus = 'active';
+            } else if (Gap === Two) {
+                BestDays = Saved.Days;
+                BestStatus = 'frozen';
+            }
+        }
+        const FromGames = this.ComputeDailyStreakInfo(Games || []);
+        if (FromGames.Days > BestDays) {
+            return FromGames;
+        }
+        return { Days: BestDays, Status: BestStatus };
+    }
+
+    // Records daily activity (game, puzzle, or lesson) and returns streak change metadata for swipe-up celebration.
+    TouchDailyStreak() {
+        // Extends or unfreezes Daily Streak if within 1 missed day, or restarts at 1 after 2+ missed days.
+        const TodayNum = Math.floor(Date.now() / StatsMsPerDay);
+        const Saved = this.LoadDailyStreakState();
+        if (Saved.LastDay === TodayNum && Saved.Days > Zero) {
+            return { Changed: false, WasFrozen: false, PrevDays: Saved.Days, NewDays: Saved.Days };
+        }
+        const Gap = Saved.LastDay > Zero ? (TodayNum - Saved.LastDay) : Zero;
+        const WasFrozen = Saved.LastDay > Zero && Gap === Two;
+        const PrevDays = (Saved.LastDay > Zero && Gap <= Two) ? Saved.Days : Zero;
+        const NewDays = PrevDays + One;
+        if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
+            try {
+                localStorage.setItem(DailyStreakStorageKey, JSON.stringify({ Days: NewDays, LastDay: TodayNum }));
+            } catch (Error) {
+                // Ignores storage quota errors cleanly.
+            }
+        }
+        return { Changed: true, WasFrozen: WasFrozen, PrevDays: PrevDays, NewDays: NewDays };
+    }
+
+    // Computes current consecutive Game Win Streak from the most recent finished games.
+    ComputeGameWinStreak(FinishedChronological) {
+        // Counts trailing consecutive wins from newest to oldest, resetting on any loss or draw.
+        let WinStreak = Zero;
+        for (let Index = FinishedChronological.length - One; Index >= Zero; Index -= One) {
+            const Outcome = this.ClassifyRecordOutcome(FinishedChronological[Index]);
+            if (Outcome === 'win') {
+                WinStreak += One;
+            } else if (Outcome === 'loss' || Outcome === 'draw') {
+                break;
+            }
+        }
+        return WinStreak;
+    }
+
+    // Computes estimated local Elo, W/L/D splits, daily streak, game win streak, recent form, and top openings.
     ComputeStats(Games, PuzzleStats) {
         // Filters finished non-sandbox games in chronological order for rating progression.
         const Finished = (Games || [])
@@ -294,7 +378,8 @@ class StatsDashboardView {
         const TopOpenings = Object.values(OpeningMap)
             .sort((A, B) => B.Games - A.Games || (B.Wins / B.Games) - (A.Wins / A.Games))
             .slice(Zero, StatsTopOpeningsLimit);
-        const StreakInfo = this.ComputeDailyStreakInfo(Games || []);
+        const StreakInfo = this.GetDailyStreakInfo(Games || []);
+        const GameStreak = this.ComputeGameWinStreak(Finished);
         const Total = Wins + Losses + Draws;
         const PuzzleSolved = PuzzleStats ? PuzzleStats.Solved : Zero;
         return {
@@ -316,6 +401,7 @@ class StatsDashboardView {
             TopOpenings: TopOpenings,
             StreakDays: StreakInfo.Days,
             StreakStatus: StreakInfo.Status,
+            GameStreak: GameStreak,
             PuzzleSolved: PuzzleSolved,
             BestRushScore: PuzzleStats ? PuzzleStats.BestRush : Zero
         };
@@ -364,7 +450,7 @@ class StatsDashboardView {
     }
 
     // Renders the complete Personal Stats & Elo Dashboard inside the mount element.
-    Render(Games, PuzzleStats) {
+    Render(Games, PuzzleStats, Gamify, GamifyMetrics) {
         // Clears the container and computes fresh local stats.
         if (!this.Root) {
             return;
@@ -384,6 +470,13 @@ class StatsDashboardView {
         Title.appendChild(TitleText);
         Panel.appendChild(Title);
 
+        // Renders the unified Valex XP, Level, Rank, and "You [BADGE][BADGE]" identity banner when Gamify is available.
+        if (Gamify) {
+            Panel.appendChild(StatsDashboardView.BuildProfileIdentityBanner(Gamify, () => {
+                this.Render(Games, PuzzleStats, Gamify, GamifyMetrics);
+            }, false));
+        }
+
         // Builds the 6 hero metric cards (Valex Elo, Elo FIDE Formula, Games, Streak, Puzzles, Rush).
         const HeroGrid = document.createElement('div');
         HeroGrid.className = 'StatsHeroGrid';
@@ -400,7 +493,10 @@ class StatsDashboardView {
             ? 'StatsArtCard StatsStreakFrozenCard'
             : (Data.StreakStatus === 'active' ? 'StatsArtCard StatsStreakActiveCard' : 'StatsArtCard');
         const StreakNote = Data.StreakStatus === 'frozen' ? 'Frozen — play today!' : '';
-        HeroGrid.appendChild(this.BuildMetricCard('Play Streak', `${Data.StreakDays}d`, StreakNote, StreakClass, StreakArt));
+        HeroGrid.appendChild(this.BuildMetricCard('Daily Streak', `${Data.StreakDays}d`, StreakNote, StreakClass, StreakArt));
+        const GameStreakArt = Data.GameStreak > Zero ? 'Assets/StatArt/PlayStreak.svg' : 'Assets/Icons/StreakNone.svg';
+        const GameStreakClass = Data.GameStreak > Zero ? 'StatsArtCard StatsStreakActiveCard' : 'StatsArtCard';
+        HeroGrid.appendChild(this.BuildMetricCard('Game Streak', `${Data.GameStreak}W`, 'Consecutive wins', GameStreakClass, GameStreakArt));
         HeroGrid.appendChild(this.BuildMetricCard('Puzzles Solved', String(Data.PuzzleSolved), '', 'StatsArtCard', 'Assets/StatArt/PuzzlesSolved.svg'));
         HeroGrid.appendChild(this.BuildMetricCard('Best Rush', String(Data.BestRushScore), '', 'StatsArtCard', 'Assets/StatArt/BestRush.svg'));
         Panel.appendChild(HeroGrid);
@@ -468,6 +564,13 @@ class StatsDashboardView {
             Panel.appendChild(OpenBox);
         }
 
+        // Builds the Achievements & Trophies Wall when Gamify is available.
+        if (Gamify) {
+            Panel.appendChild(this.BuildTrophyWallBox(Gamify, GamifyMetrics, () => {
+                this.Render(Games, PuzzleStats, Gamify, GamifyMetrics);
+            }));
+        }
+
         // Builds the Deep Insights section and Reset Elo action button.
         Panel.appendChild(this.BuildDeepInsightsBox(Games || [], Data.VoidedGamesCount));
         if (typeof this.OnResetElo === 'function') {
@@ -490,6 +593,234 @@ class StatsDashboardView {
         if (window.lucide && window.lucide.createIcons) {
             window.lucide.createIcons();
         }
+    }
+
+    // Builds the reusable "You [BADGE][BADGE]" Profile & XP banner used in Settings and Stats.
+    static BuildProfileIdentityBanner(Gamify, OnRefresh, ShowBadgePicker) {
+        // Renders player name, pinned rarity badges, rank, level, XP bar, and optional 1-click badge pinning row.
+        const Banner = document.createElement('div');
+        Banner.className = 'ProfileIdentityBanner';
+        const Info = Gamify.GetLevelInfo();
+        const Pinned = Gamify.GetPinnedBadgeObjects();
+        const Top = document.createElement('div');
+        Top.className = 'ProfileIdentityTop';
+
+        const NameRow = document.createElement('div');
+        NameRow.className = 'NameWithBadgesRow';
+        const RankSlug = String(Info.Rank || 'Novice').replace(/\s+/g, '');
+        const EmblemImg = document.createElement('img');
+        EmblemImg.className = 'AcademyRankEmblem';
+        EmblemImg.src = `Assets/AcademyRankEmblems/${RankSlug}.svg`;
+        EmblemImg.alt = Info.Rank;
+        EmblemImg.addEventListener('error', () => {
+            EmblemImg.style.display = 'none';
+        });
+        NameRow.appendChild(EmblemImg);
+        const NameEl = document.createElement('span');
+        NameEl.className = 'PlayerDisplayName';
+        NameEl.textContent = 'You';
+        NameRow.appendChild(NameEl);
+        for (let Index = Zero; Index < Pinned.length; Index += One) {
+            const B = Pinned[Index];
+            const Chip = document.createElement('span');
+            Chip.className = `PlayerBadgeChip Rarity_${B.Rarity}`;
+            Chip.title = `${B.Name}: ${B.Desc}`;
+            const BIcon = document.createElement('i');
+            BIcon.setAttribute('data-lucide', B.Icon);
+            const BTxt = document.createElement('span');
+            BTxt.textContent = B.Badge;
+            Chip.appendChild(BIcon);
+            Chip.appendChild(BTxt);
+            NameRow.appendChild(Chip);
+        }
+        if (Gamify.State && Gamify.State.EquippedTitle) {
+            const TitleTag = document.createElement('span');
+            TitleTag.className = 'PlayerTitleTag';
+            TitleTag.textContent = `· ${Gamify.State.EquippedTitle}`;
+            NameRow.appendChild(TitleTag);
+        }
+
+        const RankBadge = document.createElement('span');
+        RankBadge.className = 'Badge';
+        RankBadge.textContent = `Lv ${Info.Level} · ${Info.Rank}`;
+        Top.appendChild(NameRow);
+        Top.appendChild(RankBadge);
+        Banner.appendChild(Top);
+
+        const XpMeta = document.createElement('div');
+        XpMeta.className = 'XpMetaRow';
+        const LeftXp = document.createElement('span');
+        LeftXp.className = 'InlineStreakBadge';
+        const XpImg = document.createElement('img');
+        XpImg.className = 'InlineStreakIcon';
+        XpImg.src = 'Assets/Icons/XpFlask.svg';
+        XpImg.alt = '';
+        const XpTxt = document.createElement('span');
+        XpTxt.textContent = `${Info.TotalXp} Valex XP`;
+        LeftXp.appendChild(XpImg);
+        LeftXp.appendChild(XpTxt);
+        const RightXp = document.createElement('span');
+        RightXp.textContent = `${Info.CurrentLevelXp} / ${Info.NextLevelXp} XP to Lv ${Info.Level + One}`;
+        XpMeta.appendChild(LeftXp);
+        XpMeta.appendChild(RightXp);
+        const Bar = document.createElement('div');
+        Bar.className = 'XpProgressBar';
+        const Fill = document.createElement('div');
+        Fill.className = 'XpProgressFill';
+        Fill.style.width = `${Info.ProgressPct}%`;
+        Bar.appendChild(Fill);
+        Banner.appendChild(XpMeta);
+        Banner.appendChild(Bar);
+
+        if (ShowBadgePicker) {
+            const UnlockedList = Gamify.GetAchievementProgressList({}).filter((Item) => Item.Unlocked);
+            if (UnlockedList.length > Zero) {
+                const PickerRow = document.createElement('div');
+                PickerRow.className = 'BadgePickerRow';
+                const Hint = document.createElement('span');
+                Hint.className = 'SettingsBgStatus';
+                Hint.textContent = `Pin up to ${GamifyMaxPinnedBadges} badges:`;
+                PickerRow.appendChild(Hint);
+                for (let Index = Zero; Index < UnlockedList.length; Index += One) {
+                    const Ach = UnlockedList[Index];
+                    const PBtn = document.createElement('button');
+                    PBtn.type = 'button';
+                    PBtn.className = Ach.Pinned
+                        ? `PlayerBadgeChip BadgePickerBtn PinnedBadge Rarity_${Ach.Rarity}`
+                        : `PlayerBadgeChip BadgePickerBtn Rarity_${Ach.Rarity}`;
+                    const PIcon = document.createElement('i');
+                    PIcon.setAttribute('data-lucide', Ach.Icon);
+                    const PTxt = document.createElement('span');
+                    PTxt.textContent = Ach.Badge;
+                    PBtn.appendChild(PIcon);
+                    PBtn.appendChild(PTxt);
+                    PBtn.addEventListener('click', () => {
+                        Gamify.TogglePinnedBadge(Ach.Id);
+                        if (typeof OnRefresh === 'function') {
+                            OnRefresh();
+                        }
+                    });
+                    PickerRow.appendChild(PBtn);
+                }
+                Banner.appendChild(PickerRow);
+            }
+        }
+        return Banner;
+    }
+
+    // Builds the filterable Achievements & Trophies Wall card inside Stats.
+    BuildTrophyWallBox(Gamify, GamifyMetrics, OnRefresh) {
+        // Lists all 16 achievements with rarity borders, progress bars, and 1-click badge pinning.
+        const Box = document.createElement('div');
+        Box.className = 'StatsSectionBox';
+        const List = Gamify.GetAchievementProgressList(GamifyMetrics || {});
+        const UnlockedCount = List.filter((Item) => Item.Unlocked).length;
+        const Head = document.createElement('div');
+        Head.className = 'LessonCourseHeader';
+        const Title = document.createElement('div');
+        Title.className = 'StatsSectionTitle';
+        Title.textContent = `Achievements & Trophies (${UnlockedCount}/${List.length})`;
+        const FilterPills = document.createElement('div');
+        FilterPills.className = 'GamesFilterPills';
+        this.TrophyFilter = this.TrophyFilter || 'all';
+        const Filters = [
+            { Key: 'all', Label: 'All' },
+            { Key: 'unlocked', Label: 'Unlocked' },
+            { Key: 'locked', Label: 'Locked' }
+        ];
+        for (let Index = Zero; Index < Filters.length; Index += One) {
+            const F = Filters[Index];
+            const FBtn = document.createElement('button');
+            FBtn.type = 'button';
+            FBtn.className = this.TrophyFilter === F.Key ? 'PrimaryButton' : 'SecondaryButton';
+            FBtn.textContent = F.Label;
+            FBtn.addEventListener('click', () => {
+                this.TrophyFilter = F.Key;
+                if (typeof OnRefresh === 'function') {
+                    OnRefresh();
+                }
+            });
+            FilterPills.appendChild(FBtn);
+        }
+        Head.appendChild(Title);
+        Head.appendChild(FilterPills);
+        Box.appendChild(Head);
+
+        const Filtered = List.filter((Item) => {
+            if (this.TrophyFilter === 'unlocked') {
+                return Item.Unlocked;
+            }
+            if (this.TrophyFilter === 'locked') {
+                return !Item.Unlocked;
+            }
+            return true;
+        });
+
+        const Grid = document.createElement('div');
+        Grid.className = 'TrophyWallGrid';
+        for (let Index = Zero; Index < Filtered.length; Index += One) {
+            const Ach = Filtered[Index];
+            const Card = document.createElement('div');
+            Card.className = Ach.Unlocked
+                ? `TrophyCard TrophyUnlocked Rarity_${Ach.Rarity}`
+                : 'TrophyCard TrophyCardLocked';
+            const CardTop = document.createElement('div');
+            CardTop.className = 'TrophyCardTop';
+            const TWrap = document.createElement('div');
+            TWrap.className = 'TrophyTitleWrap';
+            const RarityCap = Ach.Rarity.charAt(Zero).toUpperCase() + Ach.Rarity.slice(One);
+            const TrophyImg = document.createElement('img');
+            TrophyImg.className = 'InlineStreakIcon';
+            TrophyImg.src = `Assets/Trophies/Trophy${RarityCap}.svg`;
+            TrophyImg.alt = '';
+            const TName = document.createElement('span');
+            TName.textContent = Ach.Name;
+            TWrap.appendChild(TrophyImg);
+            TWrap.appendChild(TName);
+            const XpTag = document.createElement('span');
+            XpTag.className = 'SettingsRangeValue';
+            XpTag.textContent = `+${Ach.Xp} XP`;
+            CardTop.appendChild(TWrap);
+            CardTop.appendChild(XpTag);
+
+            const Desc = document.createElement('div');
+            Desc.className = 'SettingsBgStatus';
+            Desc.textContent = Ach.Desc;
+
+            const Bar = document.createElement('div');
+            Bar.className = 'XpProgressBar';
+            const Fill = document.createElement('div');
+            Fill.className = 'XpProgressFill';
+            Fill.style.width = `${Ach.Percent}%`;
+            Bar.appendChild(Fill);
+
+            const Foot = document.createElement('div');
+            Foot.className = 'TrophyMetaRow';
+            const Prog = document.createElement('span');
+            Prog.textContent = Ach.Unlocked ? `Unlocked · ${Ach.Rarity}` : `${Ach.Current} / ${Ach.Target}`;
+            Foot.appendChild(Prog);
+            if (Ach.Unlocked) {
+                const PinBtn = document.createElement('button');
+                PinBtn.type = 'button';
+                PinBtn.className = Ach.Pinned ? 'PrimaryButton' : 'SecondaryButton';
+                PinBtn.textContent = Ach.Pinned ? 'Pinned' : 'Pin Badge';
+                PinBtn.addEventListener('click', () => {
+                    Gamify.TogglePinnedBadge(Ach.Id);
+                    if (typeof OnRefresh === 'function') {
+                        OnRefresh();
+                    }
+                });
+                Foot.appendChild(PinBtn);
+            }
+
+            Card.appendChild(CardTop);
+            Card.appendChild(Desc);
+            Card.appendChild(Bar);
+            Card.appendChild(Foot);
+            Grid.appendChild(Card);
+        }
+        Box.appendChild(Grid);
+        return Box;
     }
 
     // Builds the Deep Insights card summarizing phase accuracy, blundered pieces, and game length.

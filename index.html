@@ -23,6 +23,7 @@
     <script src="https://cdn.jsdelivr.net/npm/markdown-it@14.1.0/dist/markdown-it.min.js"></script>
 </head>
 <body>
+    <div id="ValexCustomBgLayer" class="CustomBgLayer Hidden" aria-hidden="true"></div>
     <div class="AppShell">
         <button id="MobileMenuButton" class="MobileMenuButton" type="button" aria-label="Open menu">
             <i data-lucide="menu"></i>
@@ -83,7 +84,7 @@
                         <i data-lucide="puzzle"></i>
                         <span>Puzzles</span>
                     </span>
-                    <i data-lucide="chevron-down" class="SidebarDropdownChevron"></i>
+                    <i data-lucide="chevron-right" class="SidebarDropdownChevron"></i>
                 </button>
                 <div id="SidebarPuzzlesMenu" class="SidebarPuzzleGroup SidebarDropdownMenu Hidden">
                     <button id="SidebarDailyPuzzleButton" class="SecondaryButton SidebarActionBtn" type="button">
@@ -124,7 +125,7 @@
                         <i data-lucide="compass"></i>
                         <span>Tools</span>
                     </span>
-                    <i data-lucide="chevron-down" class="SidebarDropdownChevron"></i>
+                    <i data-lucide="chevron-right" class="SidebarDropdownChevron"></i>
                 </button>
                 <div id="SidebarToolsMenu" class="SidebarPuzzleGroup SidebarDropdownMenu Hidden">
                     <button id="SidebarAnalysisButton" class="SecondaryButton SidebarActionBtn" type="button">
@@ -216,6 +217,8 @@
         </main>
     </div>
     <div id="StreakToast" class="StreakToast Hidden" aria-live="polite"></div>
+    <div id="ChestOverlay" class="ChestOverlay Hidden" aria-live="polite"></div>
+    <div id="GamifyToast" class="GamifyToast Hidden" aria-live="polite"></div>
 
     <script src="JS/ChessGame.js"></script>
     <script src="JS/ChessBot.js"></script>
@@ -235,6 +238,8 @@
     <script src="JS/Lessons.js"></script>
     <script src="JS/AiCoach.js"></script>
     <script src="JS/GameReview.js"></script>
+    <script src="JS/Settings.js"></script>
+    <script src="JS/Gamification.js"></script>
     <script src="JS/Board.js"></script>
     <script src="JS/BotSelector.js"></script>
     <script src="JS/MoveList.js"></script>

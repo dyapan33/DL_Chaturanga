@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none">
+    <defs>
+        <linearGradient id="ChestWood" x1="16" y1="30" x2="80" y2="78" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#B45309"/>
+            <stop offset="55%" stop-color="#78350F"/>
+            <stop offset="100%" stop-color="#451A03"/>
+        </linearGradient>
+        <linearGradient id="ChestGold" x1="16" y1="24" x2="80" y2="78" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#FEF08A"/>
+            <stop offset="50%" stop-color="#F59E0B"/>
+            <stop offset="100%" stop-color="#B45309"/>
+        </linearGradient>
+    </defs>
+    <!-- Soft ground shadow -->
+    <ellipse cx="48" cy="81" rx="34" ry="6" fill="#000000" fill-opacity="0.35"/>
+    <!-- Lid -->
+    <path d="M16 42C16 28 24 22 48 22C72 22 80 28 80 42V48H16V42Z" fill="url(#ChestWood)" stroke="url(#ChestGold)" stroke-width="3.5"/>
+    <!-- Base -->
+    <rect x="16" y="48" width="64" height="30" rx="5" fill="url(#ChestWood)" stroke="url(#ChestGold)" stroke-width="3.5"/>
+    <!-- Gold straps -->
+    <rect x="27" y="23" width="7" height="55" fill="url(#ChestGold)"/>
+    <rect x="62" y="23" width="7" height="55" fill="url(#ChestGold)"/>
+    <!-- Horizontal gold band -->
+    <rect x="14" y="45" width="68" height="7" rx="3" fill="url(#ChestGold)"/>
+    <!-- Center emerald-gold lock -->
+    <rect x="41" y="41" width="14" height="17" rx="4" fill="url(#ChestGold)" stroke="#FEF9C3" stroke-width="1.5"/>
+    <circle cx="48" cy="49" r="3" fill="#451A03"/>
+    <path d="M48 51V55" stroke="#451A03" stroke-width="2" stroke-linecap="round"/>
+    <!-- Shimmer sparkle -->
+    <path d="M78 16L79.8 20.2L84 22L79.8 23.8L78 28L76.2 23.8L72 22L76.2 20.2L78 16Z" fill="#FEF08A">
+        <animate attributeName="opacity" values="0.2;1;0.2" dur="1.9s" repeatCount="indefinite"/>
+    </path>
+</svg>

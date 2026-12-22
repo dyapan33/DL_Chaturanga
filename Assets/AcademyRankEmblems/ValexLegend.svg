@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+    <defs>
+        <linearGradient id="VlBg" x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#06B6D4"/>
+            <stop offset="50%" stop-color="#1E3A8A"/>
+            <stop offset="100%" stop-color="#F59E0B"/>
+        </linearGradient>
+    </defs>
+    <path d="M24 3L42 12V25C42 35 34 42 24 45C14 42 6 35 6 25V12L24 3Z" fill="url(#VlBg)" stroke="#FEF08A" stroke-width="2.4"/>
+    <path d="M24 10L27 16L33.5 17L28.8 21.5L30 28L24 24.8L18 28L19.2 21.5L14.5 17L21 16L24 10Z" fill="#FFFBEB"/>
+    <rect x="15" y="31" width="18" height="3.2" rx="1.6" fill="#7DD3FC"/>
+    <path d="M42.5 3.5L43.4 5.6L45.5 6.5L43.4 7.4L42.5 9.5L41.6 7.4L39.5 6.5L41.6 5.6L42.5 3.5Z" fill="#FEF08A">
+        <animate attributeName="opacity" values="0.25;1;0.25" dur="2.1s" repeatCount="indefinite"/>
+    </path>
+</svg>

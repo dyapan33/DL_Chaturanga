@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+    <defs>
+        <linearGradient id="RareCup" x1="8" y1="5" x2="24" y2="25" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#7DD3FC"/>
+            <stop offset="50%" stop-color="#0284C7"/>
+            <stop offset="100%" stop-color="#1E3A8A"/>
+        </linearGradient>
+    </defs>
+    <path d="M9 8H5.5C5.5 13.8 7.8 16.5 11.5 16.5" stroke="#38BDF8" stroke-width="2" stroke-linecap="round"/>
+    <path d="M23 8H26.5C26.5 13.8 24.2 16.5 20.5 16.5" stroke="#38BDF8" stroke-width="2" stroke-linecap="round"/>
+    <path d="M9 5H23V12.5C23 16.8 19.9 20 16 20C12.1 20 9 16.8 9 12.5V5Z" fill="url(#RareCup)" stroke="#BAE6FD" stroke-width="1"/>
+    <path d="M16 8.5L18 12L16 15.5L14 12L16 8.5Z" fill="#E0F2FE"/>
+    <rect x="14" y="19.5" width="4" height="5" fill="#0284C7"/>
+    <rect x="10" y="24.5" width="12" height="3" rx="1.5" fill="#0369A1"/>
+</svg>
