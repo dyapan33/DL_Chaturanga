@@ -30,6 +30,15 @@ function BuildUserPrompt(Body) {
     const HistoryBlock = Body.PlayerHistoryDigest
         ? `\nStudent's recent games & habits (last 10 games):\n${String(Body.PlayerHistoryDigest).slice(0, 950)}\n`
         : '';
+    if (Mode === 'search_games') {
+        const Query = String(Body.Query || '').trim().slice(0, MaxQuestionChars);
+        const Catalog = String(Body.GamesCatalog || '').slice(0, 6500);
+        return `Match the user's chess game search query against their saved games list.\n`
+            + `Query: "${Query}"\n`
+            + `Saved Games:\n${Catalog}\n`
+            + 'Return ONLY a valid raw JSON array of matching game Id strings ordered by best match (no markdown fences, no explanation, e.g. ["Game_1","Game_2"] or []). '
+            + 'Understand natural filters like opponent name, opening, win/loss/draw, color (white/black), checkmate/resign/timeout, shortest/longest games, variants, or bot/multiplayer/sandbox mode.';
+    }
     if (Mode === 'evaluate_drill') {
         return `Evaluate whether the student has achieved their Mastery Drill goal.\n`
             + `Lesson: ${Body.LessonTitle || ''}\n`

@@ -136,6 +136,44 @@ class AiCoachClient {
         }
     }
 
+    // Performs silent semantic search over saved game metadata and returns matching IDs or null on fallback.
+    async SearchSavedGames(QueryText, GameSummaries) {
+        // Calls /api/Coach in search_games mode and safely parses a JSON array of matching game IDs.
+        const CleanQuery = String(QueryText || '').trim();
+        if (!CleanQuery || !Array.isArray(GameSummaries) || GameSummaries.length === Zero) {
+            return null;
+        }
+        const CacheKey = `srch|${CleanQuery.toLowerCase()}|${GameSummaries.length}`;
+        if (this.Cache[CacheKey]) {
+            return this.Cache[CacheKey];
+        }
+        const Catalog = GameSummaries.map((G) => `${G.Id} | ${G.Opponent} | ${G.Mode} | ${G.Color} | ${G.Outcome} | ${G.Result} | ${G.Opening} | ${G.Moves}m | ${G.Variant} | ${G.Date}`).join('\n');
+        const RawText = await this.PostCoachRequest({
+            Mode: 'search_games',
+            Query: CleanQuery,
+            GamesCatalog: Catalog
+        });
+        if (!RawText) {
+            return null;
+        }
+        try {
+            const StartIdx = RawText.indexOf('[');
+            const EndIdx = RawText.lastIndexOf(']');
+            if (StartIdx < Zero || EndIdx <= StartIdx) {
+                return null;
+            }
+            const Parsed = JSON.parse(RawText.slice(StartIdx, EndIdx + One));
+            if (!Array.isArray(Parsed)) {
+                return null;
+            }
+            const Ids = Parsed.filter((Item) => typeof Item === 'string');
+            this.StoreCache(CacheKey, Ids);
+            return Ids;
+        } catch (Error) {
+            return null;
+        }
+    }
+
     // Asks DeepSeek v4.1 Flash + Stockfish whether the student has completed the Mastery Drill goal.
     async EvaluateDrillGoal(Params) {
         // Calls /api/Coach in evaluate_drill mode and parses { Achieved, Feedback }.

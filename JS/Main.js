@@ -1,31 +1,31 @@
 // Defines the selectable promotion choices for White and Black pawns.
 const PromotionChoicesWhite = [
-    { Code: 'q', ImagePath: 'Assets/ChessQueenWhite.svg', Name: 'Queen' },
-    { Code: 'r', ImagePath: 'Assets/ChessRookWhite.svg', Name: 'Rook' },
-    { Code: 'b', ImagePath: 'Assets/ChessBishopWhite.svg', Name: 'Bishop' },
-    { Code: 'n', ImagePath: 'Assets/ChessKnightWhite.svg', Name: 'Knight' }
+    { Code: 'q', ImagePath: 'Assets/ChessFigures/ChessQueenWhite.svg', Name: 'Queen' },
+    { Code: 'r', ImagePath: 'Assets/ChessFigures/ChessRookWhite.svg', Name: 'Rook' },
+    { Code: 'b', ImagePath: 'Assets/ChessFigures/ChessBishopWhite.svg', Name: 'Bishop' },
+    { Code: 'n', ImagePath: 'Assets/ChessFigures/ChessKnightWhite.svg', Name: 'Knight' }
 ];
 const PromotionChoicesBlack = [
-    { Code: 'q', ImagePath: 'Assets/ChessQueenBlack.svg', Name: 'Queen' },
-    { Code: 'r', ImagePath: 'Assets/ChessRookBlack.svg', Name: 'Rook' },
-    { Code: 'b', ImagePath: 'Assets/ChessBishopBlack.svg', Name: 'Bishop' },
-    { Code: 'n', ImagePath: 'Assets/ChessKnightBlack.svg', Name: 'Knight' }
+    { Code: 'q', ImagePath: 'Assets/ChessFigures/ChessQueenBlack.svg', Name: 'Queen' },
+    { Code: 'r', ImagePath: 'Assets/ChessFigures/ChessRookBlack.svg', Name: 'Rook' },
+    { Code: 'b', ImagePath: 'Assets/ChessFigures/ChessBishopBlack.svg', Name: 'Bishop' },
+    { Code: 'n', ImagePath: 'Assets/ChessFigures/ChessKnightBlack.svg', Name: 'Knight' }
 ];
 const SandboxPiecesWhite = [
-    { Code: 'K', ImagePath: 'Assets/ChessKingWhite.svg', Name: 'White King' },
-    { Code: 'Q', ImagePath: 'Assets/ChessQueenWhite.svg', Name: 'White Queen' },
-    { Code: 'R', ImagePath: 'Assets/ChessRookWhite.svg', Name: 'White Rook' },
-    { Code: 'B', ImagePath: 'Assets/ChessBishopWhite.svg', Name: 'White Bishop' },
-    { Code: 'N', ImagePath: 'Assets/ChessKnightWhite.svg', Name: 'White Knight' },
-    { Code: 'P', ImagePath: 'Assets/ChessPawnWhite.svg', Name: 'White Pawn' }
+    { Code: 'K', ImagePath: 'Assets/ChessFigures/ChessKingWhite.svg', Name: 'White King' },
+    { Code: 'Q', ImagePath: 'Assets/ChessFigures/ChessQueenWhite.svg', Name: 'White Queen' },
+    { Code: 'R', ImagePath: 'Assets/ChessFigures/ChessRookWhite.svg', Name: 'White Rook' },
+    { Code: 'B', ImagePath: 'Assets/ChessFigures/ChessBishopWhite.svg', Name: 'White Bishop' },
+    { Code: 'N', ImagePath: 'Assets/ChessFigures/ChessKnightWhite.svg', Name: 'White Knight' },
+    { Code: 'P', ImagePath: 'Assets/ChessFigures/ChessPawnWhite.svg', Name: 'White Pawn' }
 ];
 const SandboxPiecesBlack = [
-    { Code: 'k', ImagePath: 'Assets/ChessKingBlack.svg', Name: 'Black King' },
-    { Code: 'q', ImagePath: 'Assets/ChessQueenBlack.svg', Name: 'Black Queen' },
-    { Code: 'r', ImagePath: 'Assets/ChessRookBlack.svg', Name: 'Black Rook' },
-    { Code: 'b', ImagePath: 'Assets/ChessBishopBlack.svg', Name: 'Black Bishop' },
-    { Code: 'n', ImagePath: 'Assets/ChessKnightBlack.svg', Name: 'Black Knight' },
-    { Code: 'p', ImagePath: 'Assets/ChessPawnBlack.svg', Name: 'Black Pawn' }
+    { Code: 'k', ImagePath: 'Assets/ChessFigures/ChessKingBlack.svg', Name: 'Black King' },
+    { Code: 'q', ImagePath: 'Assets/ChessFigures/ChessQueenBlack.svg', Name: 'Black Queen' },
+    { Code: 'r', ImagePath: 'Assets/ChessFigures/ChessRookBlack.svg', Name: 'Black Rook' },
+    { Code: 'b', ImagePath: 'Assets/ChessFigures/ChessBishopBlack.svg', Name: 'Black Bishop' },
+    { Code: 'n', ImagePath: 'Assets/ChessFigures/ChessKnightBlack.svg', Name: 'Black Knight' },
+    { Code: 'p', ImagePath: 'Assets/ChessFigures/ChessPawnBlack.svg', Name: 'Black Pawn' }
 ];
 const MaxUndoRequests = Three;
 const EvalGraphViewW = 300;
@@ -37,6 +37,8 @@ const DrillDecisiveCp = 350;
 const RefutationRewindMs = 1550;
 const ReviewAutoFallbackMs = 3500;
 const ReviewSpeechPauseMs = 750;
+const StreakToastDurationMs = 3500;
+const SmartSearchDebounceMs = 650;
 const BattleMinSolveSec = 9;
 const BattleSolveRangeSec = 11;
 const AnalysisPvPlies = 5;
@@ -178,6 +180,8 @@ class Controller {
         this.ReviewAutoPlaying = false;
         this.ReviewAutoTimerId = null;
         this.BoardReviewBarBox = document.getElementById('BoardReviewBar');
+        this.StreakToastBox = document.getElementById('StreakToast');
+        this.StreakToastTimerId = null;
         this.StopReviewLineReplay();
         this.ToolsMode = '';
         this.ActiveDrillIndex = Zero;
@@ -259,14 +263,14 @@ class Controller {
         this.MobileMenuButton = document.getElementById('MobileMenuButton');
         this.SidebarCloseButton = document.getElementById('SidebarCloseButton');
         this.SidebarAudioButton = document.getElementById('SidebarAudioButton');
-        this.SidebarFilterButton = document.getElementById('SidebarFilterButton');
+        this.SidebarSettingsButton = document.getElementById('SidebarSettingsButton');
         this.SidebarHomeButton = document.getElementById('SidebarHomeButton');
+        this.SidebarGamesButton = document.getElementById('SidebarGamesButton');
         this.SidebarStatsButton = document.getElementById('SidebarStatsButton');
         this.SidebarLessonsButton = document.getElementById('SidebarLessonsButton');
         this.SidebarTournamentButton = document.getElementById('SidebarTournamentButton');
         this.SidebarPuzzlesToggleButton = document.getElementById('SidebarPuzzlesToggleButton');
         this.SidebarPuzzlesMenu = document.getElementById('SidebarPuzzlesMenu');
-        this.SidebarGamesLabel = document.getElementById('SidebarGamesLabel');
         this.SidebarDailyPuzzleButton = document.getElementById('SidebarDailyPuzzleButton');
         this.SidebarRandomPuzzleButton = document.getElementById('SidebarRandomPuzzleButton');
         this.SidebarTailoredPuzzleButton = document.getElementById('SidebarTailoredPuzzleButton');
@@ -277,10 +281,17 @@ class Controller {
         this.SidebarAnalysisButton = document.getElementById('SidebarAnalysisButton');
         this.SidebarExplorerButton = document.getElementById('SidebarExplorerButton');
         this.SidebarDrillsButton = document.getElementById('SidebarDrillsButton');
-        this.SavedGamesListBox = document.getElementById('SavedGamesList');
         this.SidebarLogo = document.getElementById('SidebarLogo');
         this.BotSelectorBox = document.getElementById('BotSelector');
+        this.GamesArchiveBox = document.getElementById('GamesArchivePanel');
+        this.SettingsBox = document.getElementById('SettingsPanel');
         this.StatsBox = document.getElementById('StatsPanel');
+        this.GamesArchiveResultFilter = 'all';
+        this.GamesArchiveModeFilter = 'all';
+        this.GamesArchiveSearch = '';
+        this.GamesArchiveSmartIds = null;
+        this.GamesArchiveSearchTimerId = null;
+        this.GamesArchiveSearchRunId = Zero;
         this.LessonsBox = document.getElementById('LessonsPanel');
         this.TournamentBox = document.getElementById('TournamentPanel');
         this.ToolsBox = document.getElementById('ToolsPanel');
@@ -358,10 +369,17 @@ class Controller {
         if (this.SidebarAudioButton) {
             this.SidebarAudioButton.addEventListener('click', () => this.ToggleFeedbackAudio());
         }
-        if (this.SidebarFilterButton) {
-            this.SidebarFilterButton.addEventListener('click', () => {
+        if (this.SidebarSettingsButton) {
+            this.SidebarSettingsButton.addEventListener('click', () => {
                 if (!this.IsInActiveGame()) {
-                    this.CycleSavedGamesFilter();
+                    this.OpenSettingsScreen();
+                }
+            });
+        }
+        if (this.SidebarGamesButton) {
+            this.SidebarGamesButton.addEventListener('click', () => {
+                if (!this.IsInActiveGame()) {
+                    this.OpenGamesArchive();
                 }
             });
         }
@@ -584,8 +602,14 @@ class Controller {
             this.WorkspaceLayout.classList.add('PreGameLayout');
         }
 
-        // Shows the setup card and hides status, moves, sandbox, banner, and game buttons.
+        // Shows the setup card and hides status, moves, sandbox, banner, archive, settings, and game buttons.
         this.BotSelectorBox.classList.remove('Hidden');
+        if (this.GamesArchiveBox) {
+            this.GamesArchiveBox.classList.add('Hidden');
+        }
+        if (this.SettingsBox) {
+            this.SettingsBox.classList.add('Hidden');
+        }
         if (this.StatsBox) {
             this.StatsBox.classList.add('Hidden');
         }
@@ -844,6 +868,12 @@ class Controller {
         }
         this.Board.SetFlipped(PlayerColor === 'b');
         this.BotSelectorBox.classList.add('Hidden');
+        if (this.GamesArchiveBox) {
+            this.GamesArchiveBox.classList.add('Hidden');
+        }
+        if (this.SettingsBox) {
+            this.SettingsBox.classList.add('Hidden');
+        }
         if (this.StatsBox) {
             this.StatsBox.classList.add('Hidden');
         }
@@ -2048,7 +2078,12 @@ class Controller {
                 CheckmatedKingSquare: Frame.CheckmatedKingSquare || null
             }))
         };
+        const PrevPlayStreak = this.StatsView ? this.StatsView.ComputeDailyStreakInfo(this.Store.LoadGames()) : null;
         this.Store.SaveGame(Record);
+        const NextPlayStreak = this.StatsView ? this.StatsView.ComputeDailyStreakInfo(this.Store.LoadGames()) : null;
+        if (PrevPlayStreak && NextPlayStreak && NextPlayStreak.Days > PrevPlayStreak.Days) {
+            this.ShowStreakCelebration(PrevPlayStreak.Days, NextPlayStreak.Days, 'd', PrevPlayStreak.Status === 'frozen', 'Play Streak');
+        }
         this.RenderSavedGamesSidebar();
     }
 
@@ -2057,6 +2092,7 @@ class Controller {
         // Applies ActiveSidebarNav to the matching sidebar button and clears the others.
         const Entries = [
             { Key: 'home', Button: this.SidebarHomeButton },
+            { Key: 'games', Button: this.SidebarGamesButton },
             { Key: 'stats', Button: this.SidebarStatsButton },
             { Key: 'lessons', Button: this.SidebarLessonsButton },
             { Key: 'tournament', Button: this.SidebarTournamentButton },
@@ -2079,6 +2115,9 @@ class Controller {
             } else {
                 Entry.Button.classList.remove('ActiveSidebarNav');
             }
+        }
+        if (this.SidebarSettingsButton) {
+            this.SidebarSettingsButton.classList.toggle('ActiveSidebarIcon', ActiveKey === 'settings');
         }
         if (this.SidebarPuzzlesToggleButton) {
             const IsPuzzleNav = ActiveKey === 'daily'
@@ -2219,11 +2258,12 @@ class Controller {
         }
         const LockableButtons = [
             this.SidebarHomeButton,
+            this.SidebarGamesButton,
+            this.SidebarSettingsButton,
             this.SidebarDailyPuzzleButton,
             this.SidebarRandomPuzzleButton,
             this.SidebarTailoredPuzzleButton,
-            this.SidebarPuzzleRushButton,
-            this.SidebarFilterButton
+            this.SidebarPuzzleRushButton
         ];
         for (let Index = Zero; Index < LockableButtons.length; Index += One) {
             if (LockableButtons[Index]) {
@@ -2273,6 +2313,12 @@ class Controller {
             this.WorkspaceLayout.classList.remove('AcademyWideLayout');
         }
         this.BotSelectorBox.classList.add('Hidden');
+        if (this.GamesArchiveBox) {
+            this.GamesArchiveBox.classList.add('Hidden');
+        }
+        if (this.SettingsBox) {
+            this.SettingsBox.classList.add('Hidden');
+        }
         if (this.StatsBox) {
             this.StatsBox.classList.add('Hidden');
         }
@@ -2322,38 +2368,332 @@ class Controller {
         this.RefreshIcons();
     }
 
-    // Renders all saved games from localStorage into the left navigation sidebar.
-    RenderSavedGamesSidebar() {
-        // Exits if the sidebar list container is not mounted.
-        if (!this.SavedGamesListBox) {
+    // Opens the dedicated full-width Your Games archive with filters and smart search.
+    OpenGamesArchive() {
+        // Clears active setup panels and displays GamesArchivePanel in wide layout.
+        this.CloseMobileSidebar();
+        this.ShowPreGameSetup();
+        if (this.BotSelectorBox) {
+            this.BotSelectorBox.classList.add('Hidden');
+        }
+        if (this.WorkspaceLayout) {
+            this.WorkspaceLayout.classList.add('AcademyWideLayout');
+        }
+        if (this.GamesArchiveBox) {
+            this.GamesArchiveBox.classList.remove('Hidden');
+        }
+        this.UpdateSidebarNavActive('games');
+        this.RenderGamesArchive();
+    }
+
+    // Opens the clean blank Settings screen placeholder.
+    OpenSettingsScreen() {
+        // Clears active setup panels and renders the empty Settings container.
+        this.CloseMobileSidebar();
+        this.ShowPreGameSetup();
+        if (this.BotSelectorBox) {
+            this.BotSelectorBox.classList.add('Hidden');
+        }
+        if (this.SettingsBox) {
+            this.SettingsBox.classList.remove('Hidden');
+            this.SettingsBox.innerHTML = '';
+            const Panel = document.createElement('div');
+            Panel.className = 'Panel SettingsEmptyPlaceholder';
+            const Title = document.createElement('h3');
+            const Icon = document.createElement('i');
+            Icon.setAttribute('data-lucide', 'settings');
+            const Label = document.createElement('span');
+            Label.textContent = 'Settings';
+            Title.appendChild(Icon);
+            Title.appendChild(Label);
+            Panel.appendChild(Title);
+            this.SettingsBox.appendChild(Panel);
+            this.RefreshIcons();
+        }
+        this.UpdateSidebarNavActive('settings');
+    }
+
+    // Schedules a silent semantic search over saved games without altering input focus.
+    TriggerSmartGamesSearch(QueryText, Immediate) {
+        // Debounces queries for natural-language matching and updates only the archive grid.
+        if (this.GamesArchiveSearchTimerId) {
+            clearTimeout(this.GamesArchiveSearchTimerId);
+            this.GamesArchiveSearchTimerId = null;
+        }
+        const Clean = String(QueryText || '').trim();
+        this.GamesArchiveSearch = Clean;
+        this.GamesArchiveSmartIds = null;
+        this.RenderGamesArchiveResults();
+        if (!Clean || !this.AiCoach) {
             return;
         }
-        this.SavedGamesListBox.innerHTML = '';
-        const ActiveFilter = SidebarFilterModes[this.GameFilterIndex] || 'all';
-        if (this.SidebarGamesLabel) {
-            const LabelMap = { all: 'Your Games', Win: 'Your Games · Wins', Loss: 'Your Games · Losses', Draw: 'Your Games · Draws' };
-            this.SidebarGamesLabel.textContent = LabelMap[ActiveFilter] || 'Your Games';
+        const RunId = this.GamesArchiveSearchRunId + One;
+        this.GamesArchiveSearchRunId = RunId;
+        const Execute = () => {
+            const AllGames = this.Store.LoadGames();
+            const Summaries = AllGames.map((Item) => ({
+                Id: Item.Id,
+                Opponent: Item.OpponentLabel || 'Saved Game',
+                Mode: Item.Mode || (Item.IsMultiplayer ? 'multiplayer' : (Item.IsSandbox ? 'sandbox' : 'bot')),
+                Color: Item.PlayerColor === 'b' ? 'Black' : 'White',
+                Outcome: this.ClassifySavedOutcome(Item).Label,
+                Result: Item.Result || '',
+                Opening: Item.OpeningName || '',
+                Moves: Math.ceil((Item.History || []).length / Two),
+                Variant: Item.Variant || 'standard',
+                Date: this.Store.FormatTimestamp(Item.UpdatedAt || Item.CreatedAt)
+            }));
+            this.AiCoach.SearchSavedGames(Clean, Summaries).then((MatchedIds) => {
+                if (RunId !== this.GamesArchiveSearchRunId || this.GamesArchiveSearch !== Clean) {
+                    return;
+                }
+                if (Array.isArray(MatchedIds)) {
+                    this.GamesArchiveSmartIds = MatchedIds;
+                    this.RenderGamesArchiveResults();
+                }
+            });
+        };
+        if (Immediate) {
+            Execute();
+        } else {
+            this.GamesArchiveSearchTimerId = setTimeout(Execute, SmartSearchDebounceMs);
+        }
+    }
+
+    // Filters saved games by Result pill, Mode dropdown, and local/smart search query.
+    GetFilteredArchiveGames(AllGames) {
+        // Applies Result and Mode filters first, then smart ID ranking or local keyword matching.
+        let Filtered = (AllGames || []).filter((Item) => {
+            if (this.GamesArchiveResultFilter !== 'all') {
+                if (this.ClassifySavedOutcome(Item).Label !== this.GamesArchiveResultFilter) {
+                    return false;
+                }
+            }
+            if (this.GamesArchiveModeFilter !== 'all') {
+                const Mode = Item.Mode || (Item.IsMultiplayer ? 'multiplayer' : (Item.IsSandbox ? 'sandbox' : 'bot'));
+                if (Mode !== this.GamesArchiveModeFilter) {
+                    return false;
+                }
+            }
+            return true;
+        });
+        const CleanQuery = String(this.GamesArchiveSearch || '').trim().toLowerCase();
+        if (!CleanQuery) {
+            return Filtered;
+        }
+        if (Array.isArray(this.GamesArchiveSmartIds)) {
+            const IdOrder = {};
+            for (let Index = Zero; Index < this.GamesArchiveSmartIds.length; Index += One) {
+                IdOrder[this.GamesArchiveSmartIds[Index]] = Index;
+            }
+            return Filtered
+                .filter((Item) => Object.prototype.hasOwnProperty.call(IdOrder, Item.Id))
+                .sort((A, B) => IdOrder[A.Id] - IdOrder[B.Id]);
+        }
+        const Terms = CleanQuery.split(/\s+/).filter(Boolean);
+        return Filtered.filter((Item) => {
+            const Haystack = [
+                Item.OpponentLabel || '',
+                Item.OpeningName || '',
+                Item.Result || '',
+                Item.Mode || '',
+                Item.Variant || '',
+                this.ClassifySavedOutcome(Item).Label,
+                Item.PlayerColor === 'b' ? 'black' : 'white'
+            ].join(' ').toLowerCase();
+            return Terms.every((Word) => Haystack.includes(Word));
+        });
+    }
+
+    // Renders the dedicated Your Games archive shell (header, filter pills, mode select, search box, grid).
+    RenderGamesArchive() {
+        // Builds the archive controls once and delegates card rendering to RenderGamesArchiveResults.
+        if (!this.GamesArchiveBox) {
+            return;
+        }
+        this.GamesArchiveBox.innerHTML = '';
+        const Panel = document.createElement('div');
+        Panel.className = 'Panel GamesArchivePanelCard';
+        const HeaderRow = document.createElement('div');
+        HeaderRow.className = 'LessonCourseHeader GamesArchiveHeader';
+        const Title = document.createElement('h3');
+        const Icon = document.createElement('i');
+        Icon.setAttribute('data-lucide', 'history');
+        const Label = document.createElement('span');
+        Label.textContent = 'Your Games';
+        Title.appendChild(Icon);
+        Title.appendChild(Label);
+        const CountBadge = document.createElement('span');
+        CountBadge.className = 'Badge';
+        CountBadge.id = 'GamesArchiveCountBadge';
+        HeaderRow.appendChild(Title);
+        HeaderRow.appendChild(CountBadge);
+        Panel.appendChild(HeaderRow);
+
+        // Builds the filter toolbar with Result pills, Mode dropdown, and silent smart search.
+        const Toolbar = document.createElement('div');
+        Toolbar.className = 'GamesArchiveToolbar';
+        const PillsRow = document.createElement('div');
+        PillsRow.className = 'GamesFilterPills';
+        const ResultChoices = [
+            { Key: 'all', Label: 'All' },
+            { Key: 'Win', Label: 'Wins' },
+            { Key: 'Loss', Label: 'Losses' },
+            { Key: 'Draw', Label: 'Draws' }
+        ];
+        for (let Index = Zero; Index < ResultChoices.length; Index += One) {
+            const Choice = ResultChoices[Index];
+            const PillBtn = document.createElement('button');
+            PillBtn.type = 'button';
+            PillBtn.className = this.GamesArchiveResultFilter === Choice.Key ? 'PrimaryButton' : 'SecondaryButton';
+            PillBtn.textContent = Choice.Label;
+            PillBtn.addEventListener('click', () => {
+                this.GamesArchiveResultFilter = Choice.Key;
+                this.RenderGamesArchive();
+            });
+            PillsRow.appendChild(PillBtn);
+        }
+        const ModeSelect = document.createElement('select');
+        ModeSelect.className = 'GamesArchiveModeSelect';
+        const ModeChoices = [
+            { Value: 'all', Text: 'All Modes' },
+            { Value: 'bot', Text: 'Bots' },
+            { Value: 'multiplayer', Text: 'Multiplayer' },
+            { Value: 'sandbox', Text: 'Sandbox' }
+        ];
+        for (let Index = Zero; Index < ModeChoices.length; Index += One) {
+            const Opt = document.createElement('option');
+            Opt.value = ModeChoices[Index].Value;
+            Opt.textContent = ModeChoices[Index].Text;
+            Opt.selected = this.GamesArchiveModeFilter === ModeChoices[Index].Value;
+            ModeSelect.appendChild(Opt);
+        }
+        ModeSelect.addEventListener('change', () => {
+            this.GamesArchiveModeFilter = ModeSelect.value;
+            this.RenderGamesArchiveResults();
+        });
+        const SearchWrap = document.createElement('div');
+        SearchWrap.className = 'GamesSearchWrap';
+        const SearchIcon = document.createElement('i');
+        SearchIcon.setAttribute('data-lucide', 'search');
+        SearchIcon.className = 'GamesSearchIcon';
+        const SearchInput = document.createElement('input');
+        SearchInput.type = 'search';
+        SearchInput.className = 'TextInput GamesArchiveSearch';
+        SearchInput.placeholder = 'Search your games...';
+        SearchInput.value = this.GamesArchiveSearch;
+        SearchInput.addEventListener('input', () => {
+            this.TriggerSmartGamesSearch(SearchInput.value, false);
+        });
+        SearchInput.addEventListener('keydown', (Ev) => {
+            if (Ev.key === 'Enter') {
+                this.TriggerSmartGamesSearch(SearchInput.value, true);
+            }
+        });
+        SearchWrap.appendChild(SearchIcon);
+        SearchWrap.appendChild(SearchInput);
+        Toolbar.appendChild(PillsRow);
+        Toolbar.appendChild(ModeSelect);
+        Toolbar.appendChild(SearchWrap);
+        Panel.appendChild(Toolbar);
+
+        const ResultsBox = document.createElement('div');
+        ResultsBox.id = 'GamesArchiveResultsBox';
+        Panel.appendChild(ResultsBox);
+        this.GamesArchiveBox.appendChild(Panel);
+        this.RenderGamesArchiveResults();
+        this.RefreshIcons();
+    }
+
+    // Updates only the matching count badge and game cards grid inside Your Games.
+    RenderGamesArchiveResults() {
+        // Re-renders the archive cards without resetting search input focus.
+        const ResultsBox = document.getElementById('GamesArchiveResultsBox');
+        if (!ResultsBox) {
+            return;
         }
         const AllGames = this.Store.LoadGames();
-        const Games = ActiveFilter === 'all'
-            ? AllGames
-            : AllGames.filter((Item) => this.ClassifySavedOutcome(Item).Label === ActiveFilter);
+        const Games = this.GetFilteredArchiveGames(AllGames);
+        const CountBadge = document.getElementById('GamesArchiveCountBadge');
+        if (CountBadge) {
+            CountBadge.textContent = `Showing ${Games.length} of ${AllGames.length}`;
+        }
+        ResultsBox.innerHTML = '';
         if (Games.length === Zero) {
             const Empty = document.createElement('div');
             Empty.className = 'SavedGamesEmpty';
-            Empty.textContent = ActiveFilter === 'all'
+            Empty.textContent = AllGames.length === Zero
                 ? 'No games played yet. Start a match to archive it here.'
-                : `No ${ActiveFilter.toLowerCase()} games found.`;
-            this.SavedGamesListBox.appendChild(Empty);
+                : 'No games match your current filters.';
+            ResultsBox.appendChild(Empty);
             return;
         }
-
-        // Builds a clickable card for each saved game with outcome pill and delete control.
-        const HighlightId = this.ReviewingGame ? this.ReviewingGame.Id : this.ActiveGameId;
+        const Grid = document.createElement('div');
+        Grid.className = 'GamesArchiveGrid';
         for (let Index = Zero; Index < Games.length; Index += One) {
-            const Item = Games[Index];
-            const Card = this.BuildSavedGameCard(Item, Item.Id === HighlightId);
-            this.SavedGamesListBox.appendChild(Card);
+            const Record = Games[Index];
+            const Outcome = this.ClassifySavedOutcome(Record);
+            const Card = document.createElement('div');
+            Card.className = 'GameArchiveCard';
+            const Top = document.createElement('div');
+            Top.className = 'GameArchiveCardTop';
+            const Name = document.createElement('strong');
+            Name.textContent = Record.OpponentLabel || 'Saved Game';
+            const Pill = document.createElement('span');
+            Pill.className = `SavedGamePill ${Outcome.ClassName}`;
+            Pill.textContent = Outcome.Label;
+            Top.appendChild(Name);
+            Top.appendChild(Pill);
+            Card.appendChild(Top);
+
+            const MoveCount = Math.ceil((Record.History || []).length / Two);
+            const DateStr = this.Store.FormatTimestamp(Record.UpdatedAt || Record.CreatedAt);
+            const Meta = document.createElement('div');
+            Meta.className = 'LessonCourseMeta';
+            const OpeningPart = Record.OpeningName ? `${Record.OpeningName} · ` : '';
+            Meta.textContent = `${OpeningPart}${MoveCount} moves${DateStr ? ` · ${DateStr}` : ''}`;
+            Card.appendChild(Meta);
+
+            const Bottom = document.createElement('div');
+            Bottom.className = 'GameArchiveCardBottom';
+            const SideMeta = document.createElement('span');
+            SideMeta.className = 'LessonCategoryTag';
+            SideMeta.textContent = `As ${Record.PlayerColor === 'b' ? 'Black' : 'White'}`;
+            const Actions = document.createElement('div');
+            Actions.className = 'GameArchiveCardActions';
+            const OpenBtn = document.createElement('button');
+            OpenBtn.type = 'button';
+            OpenBtn.className = 'PrimaryButton';
+            OpenBtn.textContent = 'Review';
+            OpenBtn.addEventListener('click', (Ev) => {
+                Ev.stopPropagation();
+                this.OpenSavedGame(Record.Id);
+            });
+            const DelBtn = document.createElement('button');
+            DelBtn.type = 'button';
+            DelBtn.className = 'DangerButton';
+            DelBtn.textContent = 'Delete';
+            DelBtn.addEventListener('click', (Ev) => {
+                Ev.stopPropagation();
+                this.Store.DeleteGame(Record.Id);
+                this.RenderGamesArchiveResults();
+            });
+            Actions.appendChild(OpenBtn);
+            Actions.appendChild(DelBtn);
+            Bottom.appendChild(SideMeta);
+            Bottom.appendChild(Actions);
+            Card.appendChild(Bottom);
+            Card.addEventListener('click', () => this.OpenSavedGame(Record.Id));
+            Grid.appendChild(Card);
+        }
+        ResultsBox.appendChild(Grid);
+    }
+
+    // Refreshes the Your Games archive whenever it is currently visible.
+    RenderSavedGamesSidebar() {
+        // Keeps the dedicated GamesArchivePanel synced after saves or deletions.
+        if (this.GamesArchiveBox && !this.GamesArchiveBox.classList.contains('Hidden')) {
+            this.RenderGamesArchiveResults();
         }
     }
 
@@ -2947,6 +3287,12 @@ class Controller {
             this.WorkspaceLayout.classList.remove('AcademyWideLayout');
         }
         this.BotSelectorBox.classList.add('Hidden');
+        if (this.GamesArchiveBox) {
+            this.GamesArchiveBox.classList.add('Hidden');
+        }
+        if (this.SettingsBox) {
+            this.SettingsBox.classList.add('Hidden');
+        }
         if (this.StatsBox) {
             this.StatsBox.classList.add('Hidden');
         }
@@ -3035,6 +3381,12 @@ class Controller {
             this.WorkspaceLayout.classList.remove('AcademyWideLayout');
         }
         this.BotSelectorBox.classList.add('Hidden');
+        if (this.GamesArchiveBox) {
+            this.GamesArchiveBox.classList.add('Hidden');
+        }
+        if (this.SettingsBox) {
+            this.SettingsBox.classList.add('Hidden');
+        }
         if (this.StatsBox) {
             this.StatsBox.classList.add('Hidden');
         }
@@ -3151,6 +3503,12 @@ class Controller {
             this.WorkspaceLayout.classList.remove('AcademyWideLayout');
         }
         this.BotSelectorBox.classList.add('Hidden');
+        if (this.GamesArchiveBox) {
+            this.GamesArchiveBox.classList.add('Hidden');
+        }
+        if (this.SettingsBox) {
+            this.SettingsBox.classList.add('Hidden');
+        }
         if (this.StatsBox) {
             this.StatsBox.classList.add('Hidden');
         }
@@ -3385,7 +3743,12 @@ class Controller {
                 return;
             }
             this.PuzzleSolved = true;
+            const PrevPuzzleStreak = this.Puzzles.Stats.Streak || Zero;
             this.Puzzles.RecordSolved(this.PuzzleHadMistake, this.ActivePuzzle.Rating);
+            const NextPuzzleStreak = this.Puzzles.Stats.Streak || Zero;
+            if (NextPuzzleStreak > PrevPuzzleStreak) {
+                this.ShowStreakCelebration(PrevPuzzleStreak, NextPuzzleStreak, '', false, 'Puzzle Streak');
+            }
             this.Status.SetMessage('Puzzle solved!');
             this.Status.Render(this.State);
             this.Board.SetMood('MoodVictory');
@@ -3487,9 +3850,19 @@ class Controller {
             StatsRow.appendChild(ScoreBadge);
             StatsRow.appendChild(StrikeBadge);
         } else {
+            const PuzzleStreak = this.Puzzles.Stats.Streak || Zero;
             const StreakBadge = document.createElement('span');
-            StreakBadge.className = 'Badge BadgeYourTurn';
-            StreakBadge.textContent = `Streak: ${this.Puzzles.Stats.Streak}`;
+            StreakBadge.className = PuzzleStreak > Zero
+                ? 'Badge BadgeYourTurn InlineStreakBadge'
+                : 'Badge InlineStreakBadge StreakNoneBadge';
+            const StreakIcon = document.createElement('img');
+            StreakIcon.className = 'InlineStreakIcon';
+            StreakIcon.src = PuzzleStreak > Zero ? 'Assets/Icons/Streak.svg' : 'Assets/Icons/StreakNone.svg';
+            StreakIcon.alt = '';
+            const StreakText = document.createElement('span');
+            StreakText.textContent = `Streak: ${PuzzleStreak}`;
+            StreakBadge.appendChild(StreakIcon);
+            StreakBadge.appendChild(StreakText);
             const SolvedBadge = document.createElement('span');
             SolvedBadge.className = 'Badge';
             SolvedBadge.textContent = `Solved: ${this.Puzzles.Stats.Solved}`;
@@ -5325,7 +5698,17 @@ class Controller {
         if (TState.Status === 'finished' && TState.ChampionName) {
             const Champ = document.createElement('div');
             Champ.className = 'TournamentChampionBanner';
-            Champ.textContent = `Champion: ${TState.ChampionName}!`;
+            const TrophyImg = document.createElement('img');
+            TrophyImg.className = 'TournamentTrophyArt';
+            TrophyImg.alt = 'Tournament Trophy';
+            TrophyImg.src = 'Assets/Trophies/ChampionTrophy.png';
+            TrophyImg.addEventListener('error', () => {
+                TrophyImg.style.display = 'none';
+            });
+            const ChampText = document.createElement('span');
+            ChampText.textContent = `Champion: ${TState.ChampionName}!`;
+            Champ.appendChild(TrophyImg);
+            Champ.appendChild(ChampText);
             Stack.appendChild(Champ);
         }
 
@@ -5649,6 +6032,12 @@ class Controller {
             this.WorkspaceLayout.classList.remove('AcademyWideLayout');
         }
         this.BotSelectorBox.classList.add('Hidden');
+        if (this.GamesArchiveBox) {
+            this.GamesArchiveBox.classList.add('Hidden');
+        }
+        if (this.SettingsBox) {
+            this.SettingsBox.classList.add('Hidden');
+        }
         if (this.StatsBox) {
             this.StatsBox.classList.add('Hidden');
         }
@@ -5955,6 +6344,10 @@ class Controller {
             this.Board.ApplyState(this.State, false);
         }
         this.LastLessonReward = this.Lessons.MarkLessonCompleted(this.ActiveLessonEntry.Lesson.Id, this.LessonHintsUsed);
+        if (this.LastLessonReward && this.LastLessonReward.StreakUpdate && this.LastLessonReward.StreakUpdate.Changed) {
+            const Su = this.LastLessonReward.StreakUpdate;
+            this.ShowStreakCelebration(Su.PrevDays, Su.NewDays, 'd', Su.WasFrozen, 'Learning Streak');
+        }
         if (CoachMessage) {
             this.LessonStepFeedback = CoachMessage;
             this.Feedback.SpeakBotLine(CoachMessage, this.ActiveLessonEntry.Course.CoachElo);
@@ -6096,12 +6489,40 @@ class Controller {
             Hero.className = 'AcademyHeroCard';
             const RankRow = document.createElement('div');
             RankRow.className = 'AcademyRankRow';
+            const RankLeft = document.createElement('div');
+            RankLeft.className = 'OpponentBannerLeft';
+            const RankSlug = String(RankInfo.RankName || 'Novice').replace(/\s+/g, '');
+            const RankImg = document.createElement('img');
+            RankImg.className = 'AcademyRankEmblem';
+            RankImg.alt = RankInfo.RankName;
+            RankImg.src = `Assets/AcademyRankEmblems/${RankSlug}.png`;
+            RankImg.addEventListener('error', () => {
+                RankImg.style.display = 'none';
+            });
             const RankStrong = document.createElement('strong');
             RankStrong.textContent = `${RankInfo.RankName} · ${RankInfo.Xp} XP`;
+            RankLeft.appendChild(RankImg);
+            RankLeft.appendChild(RankStrong);
+            const LearningStreak = this.Lessons.GetLearningStreakInfo();
             const StreakBadge = document.createElement('span');
-            StreakBadge.className = 'Badge BadgeYourTurn';
-            StreakBadge.textContent = `Streak: ${this.Lessons.Profile.StreakDays || Zero}d`;
-            RankRow.appendChild(RankStrong);
+            StreakBadge.className = LearningStreak.Status === 'frozen'
+                ? 'Badge InlineStreakBadge StreakFrozenBadge'
+                : (LearningStreak.Status === 'active'
+                    ? 'Badge BadgeYourTurn InlineStreakBadge'
+                    : 'Badge InlineStreakBadge StreakNoneBadge');
+            const StreakIcon = document.createElement('img');
+            StreakIcon.className = 'InlineStreakIcon';
+            StreakIcon.src = LearningStreak.Status === 'frozen'
+                ? 'Assets/Icons/StreakFrozen.svg'
+                : (LearningStreak.Status === 'active' ? 'Assets/Icons/Streak.svg' : 'Assets/Icons/StreakNone.svg');
+            StreakIcon.alt = '';
+            const StreakText = document.createElement('span');
+            StreakText.textContent = LearningStreak.Status === 'frozen'
+                ? `Frozen: ${LearningStreak.Days}d`
+                : `Streak: ${LearningStreak.Days}d`;
+            StreakBadge.appendChild(StreakIcon);
+            StreakBadge.appendChild(StreakText);
+            RankRow.appendChild(RankLeft);
             RankRow.appendChild(StreakBadge);
             const XpTrack = document.createElement('div');
             XpTrack.className = 'ReviewProgressTrack';
@@ -6282,6 +6703,14 @@ class Controller {
                 const BandUnlocked = this.Lessons.IsCourseUnlocked(CIdx, CurrentElo);
                 const CourseCard = document.createElement('div');
                 CourseCard.className = 'LessonCourseCard';
+                const BandImg = document.createElement('img');
+                BandImg.className = 'AcademyBandArt';
+                BandImg.alt = Course.Title;
+                BandImg.src = `Assets/EloArt/Band${CIdx + One}.png`;
+                BandImg.addEventListener('error', () => {
+                    BandImg.style.display = 'none';
+                });
+                CourseCard.appendChild(BandImg);
                 const Head = document.createElement('div');
                 Head.className = 'LessonCourseHeader';
                 const CTitle = document.createElement('strong');
@@ -6730,7 +7159,12 @@ class Controller {
         }
         this.LessonPhase = 'movie';
         this.MovieBeatIndex = Zero;
-        const XpGain = this.Lessons.RecordMovieWatched();
+        const MovieResult = this.Lessons.RecordMovieWatched();
+        const XpGain = MovieResult ? MovieResult.XpGain : Zero;
+        if (MovieResult && MovieResult.StreakUpdate && MovieResult.StreakUpdate.Changed) {
+            const Su = MovieResult.StreakUpdate;
+            this.ShowStreakCelebration(Su.PrevDays, Su.NewDays, 'd', Su.WasFrozen, 'Learning Streak');
+        }
         this.LessonStepFeedback = XpGain > Zero ? `Daily Quest complete! +${XpGain} XP` : '';
         const Entry = this.ActiveLessonEntry;
         const HistoryDigest = this.BuildPlayerHistoryDigest();
@@ -7015,6 +7449,67 @@ class Controller {
             this.Busy = false;
             this.LoadCurrentBandTestPosition();
         }, ReplayStepDelayMs);
+    }
+
+    // Displays an animated swipe-up streak celebration toast when a streak increases or unfreezes.
+    ShowStreakCelebration(PrevValue, NextValue, SuffixText, WasFrozen, KindLabel) {
+        // Renders the animated flame and odometer swipe-up number transition inside StreakToast.
+        if (!this.StreakToastBox) {
+            return;
+        }
+        if (this.StreakToastTimerId) {
+            clearTimeout(this.StreakToastTimerId);
+            this.StreakToastTimerId = null;
+        }
+        const Suffix = String(SuffixText || '');
+        const TitleText = WasFrozen ? `${KindLabel} Unfrozen!` : `${KindLabel} Up!`;
+        const SubText = WasFrozen
+            ? 'Welcome back — your streak is back on fire!'
+            : 'Keep the momentum going!';
+        this.StreakToastBox.innerHTML = '';
+        this.StreakToastBox.classList.remove('Hidden');
+
+        const Card = document.createElement('div');
+        Card.className = WasFrozen ? 'StreakCelebrationCard StreakUnfrozen' : 'StreakCelebrationCard';
+        const Flame = document.createElement('img');
+        Flame.className = 'StreakToastFlame';
+        Flame.src = 'Assets/Icons/Streak.svg';
+        Flame.alt = '';
+        const Slot = document.createElement('div');
+        Slot.className = 'StreakNumberSlot';
+        const OldSpan = document.createElement('span');
+        OldSpan.className = 'StreakNumberOld';
+        OldSpan.textContent = `${PrevValue}${Suffix}`;
+        const NewSpan = document.createElement('span');
+        NewSpan.className = 'StreakNumberNew';
+        NewSpan.textContent = `${NextValue}${Suffix}`;
+        Slot.appendChild(OldSpan);
+        Slot.appendChild(NewSpan);
+
+        const Body = document.createElement('div');
+        Body.className = 'StreakToastBody';
+        const Title = document.createElement('div');
+        Title.className = 'StreakToastTitle';
+        Title.textContent = TitleText;
+        const Sub = document.createElement('div');
+        Sub.className = 'StreakToastSub';
+        Sub.textContent = SubText;
+        Body.appendChild(Title);
+        Body.appendChild(Sub);
+
+        Card.appendChild(Flame);
+        Card.appendChild(Slot);
+        Card.appendChild(Body);
+        Card.addEventListener('click', () => {
+            this.StreakToastBox.classList.add('Hidden');
+        });
+        this.StreakToastBox.appendChild(Card);
+        this.StreakToastTimerId = setTimeout(() => {
+            this.StreakToastTimerId = null;
+            if (this.StreakToastBox) {
+                this.StreakToastBox.classList.add('Hidden');
+            }
+        }, StreakToastDurationMs);
     }
 
     // Automatically updates Academy lessons and mental tricks from a completed Game Review.

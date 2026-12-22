@@ -1,11 +1,10 @@
 // Defines cache name and core static assets for offline PWA support.
-const ValexCacheName = 'ValexChessPwa_v85';
+const ValexCacheName = 'ValexChessPwa_v109';
 const ValexCoreAssets = [
     '/',
     '/Index.html',
     '/Manifest.json',
-    '/Assets/ValexLogo.png',
-    '/Assets/ValexLogo.svg',
+    '/Assets/Logo/ValexLogo.svg',
     '/CSS/Style.css',
     '/CSS/Index.css',
     '/JS/ChessGame.js',
@@ -31,18 +30,26 @@ const ValexCoreAssets = [
     '/JS/MoveList.js',
     '/JS/Status.js',
     '/JS/Main.js',
-    '/Assets/ChessKingWhite.svg',
-    '/Assets/ChessKingBlack.svg',
-    '/Assets/ChessQueenWhite.svg',
-    '/Assets/ChessQueenBlack.svg',
-    '/Assets/ChessRookWhite.svg',
-    '/Assets/ChessRookBlack.svg',
-    '/Assets/ChessBishopWhite.svg',
-    '/Assets/ChessBishopBlack.svg',
-    '/Assets/ChessKnightWhite.svg',
-    '/Assets/ChessKnightBlack.svg',
-    '/Assets/ChessPawnWhite.svg',
-    '/Assets/ChessPawnBlack.svg'
+    '/Assets/ChessFigures/ChessKingWhite.svg',
+    '/Assets/ChessFigures/ChessKingBlack.svg',
+    '/Assets/ChessFigures/ChessQueenWhite.svg',
+    '/Assets/ChessFigures/ChessQueenBlack.svg',
+    '/Assets/ChessFigures/ChessRookWhite.svg',
+    '/Assets/ChessFigures/ChessRookBlack.svg',
+    '/Assets/ChessFigures/ChessBishopWhite.svg',
+    '/Assets/ChessFigures/ChessBishopBlack.svg',
+    '/Assets/ChessFigures/ChessKnightWhite.svg',
+    '/Assets/ChessFigures/ChessKnightBlack.svg',
+    '/Assets/ChessFigures/ChessPawnWhite.svg',
+    '/Assets/ChessFigures/ChessPawnBlack.svg',
+    '/Assets/StatArt/ChessKingWhite.svg',
+    '/Assets/StatArt/ChessKingBlack.svg',
+    '/Assets/StatArt/PlayStreak.svg',
+    '/Assets/StatArt/PuzzlesSolved.svg',
+    '/Assets/StatArt/BestRush.svg',
+    '/Assets/Icons/Streak.svg',
+    '/Assets/Icons/StreakNone.svg',
+    '/Assets/Icons/StreakFrozen.svg'
 ];
 
 // Precaches core application files when the service worker installs.

@@ -294,7 +294,7 @@ class StatsDashboardView {
         const TopOpenings = Object.values(OpeningMap)
             .sort((A, B) => B.Games - A.Games || (B.Wins / B.Games) - (A.Wins / A.Games))
             .slice(Zero, StatsTopOpeningsLimit);
-        const StreakDays = this.ComputeDailyStreak(Games || []);
+        const StreakInfo = this.ComputeDailyStreakInfo(Games || []);
         const Total = Wins + Losses + Draws;
         const PuzzleSolved = PuzzleStats ? PuzzleStats.Solved : Zero;
         return {
@@ -314,15 +314,16 @@ class StatsDashboardView {
             BlackGames: BlackGames,
             RecentForm: RecentForm.slice(-StatsRecentFormLimit),
             TopOpenings: TopOpenings,
-            StreakDays: StreakDays,
+            StreakDays: StreakInfo.Days,
+            StreakStatus: StreakInfo.Status,
             PuzzleSolved: PuzzleSolved,
             BestRushScore: PuzzleStats ? PuzzleStats.BestRush : Zero
         };
     }
 
-    // Counts consecutive calendar days with at least one recorded game ending today or yesterday.
-    ComputeDailyStreak(Games) {
-        // Collects unique local UTC day indices across all saved games.
+    // Computes daily play streak and status ('active', 'frozen' after 1 missed day, or 'none' after 2+ missed days).
+    ComputeDailyStreakInfo(Games) {
+        // Collects unique UTC day indices across all saved games and checks gap from today.
         const DaySet = new Set();
         for (let Index = Zero; Index < Games.length; Index += One) {
             const Stamp = Games[Index] ? (Games[Index].UpdatedAt || Games[Index].CreatedAt || Zero) : Zero;
@@ -331,19 +332,35 @@ class StatsDashboardView {
             }
         }
         if (DaySet.size === Zero) {
-            return Zero;
+            return { Days: Zero, Status: 'none' };
         }
         const TodayIndex = Math.floor(Date.now() / StatsMsPerDay);
-        let Cursor = DaySet.has(TodayIndex) ? TodayIndex : (DaySet.has(TodayIndex - One) ? TodayIndex - One : Zero);
-        if (Cursor === Zero) {
-            return Zero;
+        let Cursor = Zero;
+        let Status = 'none';
+        if (DaySet.has(TodayIndex)) {
+            Cursor = TodayIndex;
+            Status = 'active';
+        } else if (DaySet.has(TodayIndex - One)) {
+            Cursor = TodayIndex - One;
+            Status = 'active';
+        } else if (DaySet.has(TodayIndex - Two)) {
+            Cursor = TodayIndex - Two;
+            Status = 'frozen';
+        } else {
+            return { Days: Zero, Status: 'none' };
         }
         let Streak = Zero;
         while (DaySet.has(Cursor)) {
             Streak += One;
             Cursor -= One;
         }
-        return Streak;
+        return { Days: Streak, Status: Streak > Zero ? Status : 'none' };
+    }
+
+    // Counts consecutive calendar days with at least one recorded game (legacy compatibility wrapper).
+    ComputeDailyStreak(Games) {
+        // Delegates to ComputeDailyStreakInfo and returns the streak day count.
+        return this.ComputeDailyStreakInfo(Games).Days;
     }
 
     // Renders the complete Personal Stats & Elo Dashboard inside the mount element.
@@ -370,15 +387,22 @@ class StatsDashboardView {
         // Builds the 6 hero metric cards (Valex Elo, Elo FIDE Formula, Games, Streak, Puzzles, Rush).
         const HeroGrid = document.createElement('div');
         HeroGrid.className = 'StatsHeroGrid';
-        HeroGrid.appendChild(this.BuildMetricCard('Valex Elo', String(Data.MergedElo)));
+        HeroGrid.appendChild(this.BuildMetricCard('Valex Elo', String(Data.MergedElo), '', 'StatsEloCard'));
         const FideNote = Data.FideProvisional
             ? `Provisional (${Data.FideGamesPlayed}/${FideProvisionalGames}) · Unofficial`
             : 'Unofficial';
-        HeroGrid.appendChild(this.BuildMetricCard('Elo (FIDE Formula)', String(Data.FideElo), FideNote));
-        HeroGrid.appendChild(this.BuildMetricCard('Games Played', String(Data.TotalGames)));
-        HeroGrid.appendChild(this.BuildMetricCard('Play Streak', `${Data.StreakDays}d`));
-        HeroGrid.appendChild(this.BuildMetricCard('Puzzles Solved', String(Data.PuzzleSolved)));
-        HeroGrid.appendChild(this.BuildMetricCard('Best Rush', String(Data.BestRushScore)));
+        HeroGrid.appendChild(this.BuildMetricCard('Elo (FIDE Formula)', String(Data.FideElo), FideNote, 'StatsEloCard'));
+        HeroGrid.appendChild(this.BuildMetricCard('Games Played', String(Data.TotalGames), '', 'StatsArtCard', ['Assets/StatArt/ChessKingWhite.svg', 'Assets/StatArt/ChessKingBlack.svg']));
+        const StreakArt = Data.StreakStatus === 'frozen'
+            ? 'Assets/Icons/StreakFrozen.svg'
+            : (Data.StreakStatus === 'active' ? 'Assets/StatArt/PlayStreak.svg' : 'Assets/Icons/StreakNone.svg');
+        const StreakClass = Data.StreakStatus === 'frozen'
+            ? 'StatsArtCard StatsStreakFrozenCard'
+            : (Data.StreakStatus === 'active' ? 'StatsArtCard StatsStreakActiveCard' : 'StatsArtCard');
+        const StreakNote = Data.StreakStatus === 'frozen' ? 'Frozen — play today!' : '';
+        HeroGrid.appendChild(this.BuildMetricCard('Play Streak', `${Data.StreakDays}d`, StreakNote, StreakClass, StreakArt));
+        HeroGrid.appendChild(this.BuildMetricCard('Puzzles Solved', String(Data.PuzzleSolved), '', 'StatsArtCard', 'Assets/StatArt/PuzzlesSolved.svg'));
+        HeroGrid.appendChild(this.BuildMetricCard('Best Rush', String(Data.BestRushScore), '', 'StatsArtCard', 'Assets/StatArt/BestRush.svg'));
         Panel.appendChild(HeroGrid);
 
         // Builds the Win/Draw/Loss summary and White vs Black split.
@@ -572,10 +596,27 @@ class StatsDashboardView {
     }
 
     // Builds an individual hero metric card for the Stats Dashboard.
-    BuildMetricCard(LabelText, ValueText, NoteText) {
-        // Creates a compact bordered card with label, prominent value, and optional note.
+    BuildMetricCard(LabelText, ValueText, NoteText, ExtraClass, ArtPath) {
+        // Creates a compact bordered card with label, prominent value, optional note, and right-side art.
         const Card = document.createElement('div');
-        Card.className = 'ReviewAccuracyCard';
+        Card.className = ExtraClass ? `ReviewAccuracyCard ${ExtraClass}` : 'ReviewAccuracyCard';
+        if (Array.isArray(ArtPath)) {
+            for (let Index = Zero; Index < ArtPath.length; Index += One) {
+                const ArtImg = document.createElement('img');
+                ArtImg.className = Index === Zero ? 'StatsKpiArt StatsKpiArtBack' : 'StatsKpiArt StatsKpiArtFront';
+                ArtImg.src = ArtPath[Index];
+                ArtImg.alt = '';
+                ArtImg.setAttribute('aria-hidden', 'true');
+                Card.appendChild(ArtImg);
+            }
+        } else if (ArtPath) {
+            const ArtImg = document.createElement('img');
+            ArtImg.className = 'StatsKpiArt';
+            ArtImg.src = ArtPath;
+            ArtImg.alt = '';
+            ArtImg.setAttribute('aria-hidden', 'true');
+            Card.appendChild(ArtImg);
+        }
         const Label = document.createElement('span');
         Label.className = 'ReviewAccuracySide';
         Label.textContent = LabelText;

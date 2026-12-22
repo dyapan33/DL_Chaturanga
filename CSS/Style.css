@@ -202,6 +202,29 @@
     --FogSquareBg: rgb(19, 25, 31);
     --EvalGraphHeight: 65px;
     --StatsFormPillSize: 21px;
+    --StatsChessOffset: -15px;
+    --StatsChessWidth: 55%;
+    --StatsChessTile: 55px;
+    --StatsChessTilt: -15deg;
+    --StatsChessOpacity: 0.25;
+    --StatsArtSize: 71px;
+    --StatsArtKingSize: 47px;
+    --StatsArtRight: -5px;
+    --StatsArtBackRight: 31px;
+    --StatsArtBackTilt: -15deg;
+    --StatsArtFrontTilt: 15deg;
+    --StatsArtOpacity: 0.29;
+    --StatsArtActiveOpacity: 0.45;
+    --RankEmblemSize: 35px;
+    --BandArtHeight: 75px;
+    --TrophyArtSize: 45px;
+    --StreakToastZIndex: 195;
+    --StreakToastBottom: 25px;
+    --StreakFlameSize: 45px;
+    --StreakDigitHeight: 35px;
+    --StreakDigitFontSize: 27px;
+    --StreakSwipeDuration: 650ms;
+    --StreakSwipeDelay: 250ms;
 }
 
 * {

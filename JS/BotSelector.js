@@ -287,8 +287,8 @@ class BotSelectorView {
         this.SideTabsBox = Tabs;
 
         // Creates the White and Black segmented tab buttons with king SVG icons.
-        this.WhiteTabBtn = this.CreateSideButton('w', 'White', 'Assets/ChessKingWhite.svg');
-        this.BlackTabBtn = this.CreateSideButton('b', 'Black', 'Assets/ChessKingBlack.svg');
+        this.WhiteTabBtn = this.CreateSideButton('w', 'White', 'Assets/ChessFigures/ChessKingWhite.svg');
+        this.BlackTabBtn = this.CreateSideButton('b', 'Black', 'Assets/ChessFigures/ChessKingBlack.svg');
         Tabs.appendChild(this.WhiteTabBtn);
         Tabs.appendChild(this.BlackTabBtn);
         Row.appendChild(Label);

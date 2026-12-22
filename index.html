@@ -11,11 +11,11 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta property="og:title" content="Valex Chess">
     <meta property="og:description" content="Play chess against smart AI bots, friends, random public opponents, and tailored puzzles — zero sign-up, zero ads.">
-    <meta property="og:image" content="Assets/ValexLogo.png">
+    <meta property="og:image" content="Assets/Logo/ValexLogo.svg">
     <title>Valex Chess</title>
     <link rel="manifest" href="Manifest.json">
-    <link rel="icon" type="image/svg+xml" href="Assets/ValexLogo.svg">
-    <link rel="apple-touch-icon" href="Assets/ValexLogo.svg">
+    <link rel="icon" type="image/svg+xml" href="Assets/Logo/ValexLogo.svg">
+    <link rel="apple-touch-icon" href="Assets/Logo/ValexLogo.svg">
     <link rel="stylesheet" href="CSS/Style.css">
     <link rel="stylesheet" href="CSS/Index.css">
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -39,8 +39,8 @@
                     <button id="SidebarAudioButton" class="SidebarIconButton" type="button" title="Toggle sound" aria-label="Toggle sound">
                         <i data-lucide="volume-2"></i>
                     </button>
-                    <button id="SidebarFilterButton" class="SidebarIconButton" type="button" title="Filter games (All)" aria-label="Filter games">
-                        <i data-lucide="filter"></i>
+                    <button id="SidebarSettingsButton" class="SidebarIconButton" type="button" title="Settings" aria-label="Settings">
+                        <i data-lucide="settings"></i>
                     </button>
                 </div>
             </div>
@@ -50,6 +50,12 @@
                 <span class="SidebarActionInner">
                     <i data-lucide="home"></i>
                     <span>Home</span>
+                </span>
+            </button>
+            <button id="SidebarGamesButton" class="SecondaryButton SidebarActionBtn" type="button">
+                <span class="SidebarActionInner">
+                    <i data-lucide="history"></i>
+                    <span>Your Games</span>
                 </span>
             </button>
             <button id="SidebarLessonsButton" class="SecondaryButton SidebarActionBtn" type="button">
@@ -141,11 +147,6 @@
                     </button>
                 </div>
             </div>
-            <div class="SidebarDivider"></div>
-            <div class="SidebarGamesHeader">
-                <span id="SidebarGamesLabel" class="SidebarSectionLabel">Your Games</span>
-            </div>
-            <div id="SavedGamesList" class="SavedGamesList"></div>
         </aside>
 
         <main id="WorkspaceLayout" class="Layout PreGameLayout">
@@ -166,6 +167,8 @@
             <aside id="SideColumn" class="SideColumn">
                 <div id="OpponentBanner" class="Hidden"></div>
                 <div id="BotSelector"></div>
+                <div id="GamesArchivePanel" class="Hidden"></div>
+                <div id="SettingsPanel" class="Hidden"></div>
                 <div id="StatsPanel" class="Hidden"></div>
                 <div id="LessonsPanel" class="Hidden"></div>
                 <div id="TournamentPanel" class="Hidden"></div>
@@ -212,6 +215,7 @@
             </aside>
         </main>
     </div>
+    <div id="StreakToast" class="StreakToast Hidden" aria-live="polite"></div>
 
     <script src="JS/ChessGame.js"></script>
     <script src="JS/ChessBot.js"></script>

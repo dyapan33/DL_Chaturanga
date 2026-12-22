@@ -1,17 +1,17 @@
 // Maps FEN piece characters to their SVG image paths inside the Assets directory.
 const PieceAssetPaths = {
-    k: 'Assets/ChessKingBlack.svg',
-    q: 'Assets/ChessQueenBlack.svg',
-    r: 'Assets/ChessRookBlack.svg',
-    b: 'Assets/ChessBishopBlack.svg',
-    n: 'Assets/ChessKnightBlack.svg',
-    p: 'Assets/ChessPawnBlack.svg',
-    K: 'Assets/ChessKingWhite.svg',
-    Q: 'Assets/ChessQueenWhite.svg',
-    R: 'Assets/ChessRookWhite.svg',
-    B: 'Assets/ChessBishopWhite.svg',
-    N: 'Assets/ChessKnightWhite.svg',
-    P: 'Assets/ChessPawnWhite.svg'
+    k: 'Assets/ChessFigures/ChessKingBlack.svg',
+    q: 'Assets/ChessFigures/ChessQueenBlack.svg',
+    r: 'Assets/ChessFigures/ChessRookBlack.svg',
+    b: 'Assets/ChessFigures/ChessBishopBlack.svg',
+    n: 'Assets/ChessFigures/ChessKnightBlack.svg',
+    p: 'Assets/ChessFigures/ChessPawnBlack.svg',
+    K: 'Assets/ChessFigures/ChessKingWhite.svg',
+    Q: 'Assets/ChessFigures/ChessQueenWhite.svg',
+    R: 'Assets/ChessFigures/ChessRookWhite.svg',
+    B: 'Assets/ChessFigures/ChessBishopWhite.svg',
+    N: 'Assets/ChessFigures/ChessKnightWhite.svg',
+    P: 'Assets/ChessFigures/ChessPawnWhite.svg'
 };
 const RankSeparator = '/';
 const SvgNamespace = 'http://www.w3.org/2000/svg';

@@ -373,6 +373,10 @@
     max-width: var(--PreGameMaxWidth);
 }
 
+.Layout.PreGameLayout.AcademyWideLayout {
+    align-items: flex-start;
+}
+
 .Layout.PreGameLayout.AcademyWideLayout .SideColumn {
     max-width: var(--AcademyWideMaxWidth);
 }
@@ -451,6 +455,103 @@
     padding: var(--Zero) var(--CoordOffsetX);
     font-size: var(--SmallFontSize);
     color: var(--AccentHover);
+}
+
+.GamesArchivePanelCard {
+    min-height: calc(var(--FullHeight) - var(--MobileMenuTopPad));
+    display: flex;
+    flex-direction: column;
+}
+
+.GamesArchiveHeader {
+    margin-bottom: var(--ColumnGap);
+}
+
+.GamesArchiveHeader h3 {
+    margin: var(--Zero);
+}
+
+.GamesArchiveToolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--RowGap);
+    margin-bottom: var(--RowMarginBottom);
+}
+
+.GamesFilterPills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--CoordOffsetX);
+}
+
+.GamesSearchWrap {
+    position: relative;
+    flex: var(--One);
+    min-width: var(--MobileButtonMinWidth);
+    display: flex;
+    align-items: center;
+}
+
+.GamesSearchIcon {
+    position: absolute;
+    left: var(--ControlPadding);
+    width: var(--IconSize);
+    height: var(--IconSize);
+    color: var(--MutedText);
+    pointer-events: none;
+}
+
+.GamesArchiveSearch {
+    width: var(--FullPercent);
+    padding-left: var(--SelectPadRight);
+}
+
+.GamesArchiveModeSelect {
+    width: auto;
+    min-width: var(--Zero);
+}
+
+.GamesArchiveGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(var(--Zero), var(--FullFr)));
+    gap: var(--RowGap);
+}
+
+.GameArchiveCard {
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--ControlRadius);
+    padding: var(--ControlPadding);
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowGap);
+    cursor: pointer;
+    transition: border-color var(--FastTransition) var(--SmoothCurve), transform var(--FastTransition) var(--SpringCurve);
+}
+
+.GameArchiveCard:hover {
+    border-color: var(--AccentHover);
+    transform: translateY(var(--SmallLiftY));
+}
+
+.GameArchiveCardTop,
+.GameArchiveCardBottom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--RowGap);
+}
+
+.GameArchiveCardActions {
+    display: flex;
+    align-items: center;
+    gap: var(--CoordOffsetX);
+}
+
+.SettingsEmptyPlaceholder {
+    min-height: var(--MoveListMaxHeight);
 }
 
 .FairPlayPill {
@@ -1522,6 +1623,251 @@
     min-width: calc(var(--HalfPercent) - var(--RowGap));
 }
 
+.StatsEloCard,
+.StatsArtCard {
+    position: relative;
+    overflow: hidden;
+}
+
+.StatsEloCard > *,
+.StatsArtCard > *:not(.StatsKpiArt) {
+    position: relative;
+    z-index: var(--One);
+}
+
+.StatsKpiArt {
+    position: absolute;
+    right: var(--StatsArtRight);
+    top: var(--HalfPercent);
+    width: var(--StatsArtSize);
+    height: var(--StatsArtSize);
+    transform: translateY(calc(var(--HalfPercent) * var(--NegativeOne))) rotate(var(--StatsChessTilt));
+    opacity: var(--StatsArtOpacity);
+    pointer-events: none;
+    z-index: var(--Zero);
+    -webkit-mask-image: linear-gradient(to left, rgb(0, 0, 0) 45%, transparent 95%);
+    mask-image: linear-gradient(to left, rgb(0, 0, 0) 45%, transparent 95%);
+}
+
+.StatsKpiArtBack {
+    width: var(--StatsArtKingSize);
+    height: var(--StatsArtKingSize);
+    right: var(--StatsArtBackRight);
+    transform: translateY(calc(var(--HalfPercent) * var(--NegativeOne))) rotate(var(--StatsArtBackTilt));
+    opacity: var(--StatsArtOpacity);
+}
+
+.StatsKpiArtFront {
+    width: var(--StatsArtKingSize);
+    height: var(--StatsArtKingSize);
+    right: var(--StatsArtRight);
+    transform: translateY(calc(var(--HalfPercent) * var(--NegativeOne))) rotate(var(--StatsArtFrontTilt));
+    filter: brightness(1.45);
+    opacity: var(--StatsArtOpacity);
+}
+
+.StatsStreakActiveCard .StatsKpiArt,
+.StatsStreakFrozenCard .StatsKpiArt {
+    opacity: var(--StatsArtActiveOpacity);
+}
+
+.StatsStreakFrozenCard {
+    border-color: var(--AccentHover);
+}
+
+.StreakFrozenBadge {
+    border-color: var(--AccentHover);
+    color: var(--AccentHover);
+}
+
+.StreakNoneBadge {
+    color: var(--MutedText);
+}
+
+@keyframes StreakToastPop {
+    0% {
+        opacity: var(--Zero);
+        transform: translate(-50%, 25px) scale(0.91);
+    }
+    100% {
+        opacity: var(--One);
+        transform: translate(-50%, var(--Zero)) scale(var(--One));
+    }
+}
+
+@keyframes StreakFlameBounce {
+    0% {
+        transform: scale(0.65) rotate(-15deg);
+    }
+    65% {
+        transform: scale(1.19) rotate(7deg);
+    }
+    100% {
+        transform: scale(var(--One)) rotate(var(--Zero));
+    }
+}
+
+@keyframes StreakOldSwipeUp {
+    0% {
+        opacity: var(--One);
+        transform: translateY(var(--Zero));
+    }
+    100% {
+        opacity: var(--Zero);
+        transform: translateY(var(--NegativeFullPercent));
+    }
+}
+
+@keyframes StreakNewSwipeUp {
+    0% {
+        opacity: var(--Zero);
+        transform: translateY(var(--FullPercent));
+    }
+    100% {
+        opacity: var(--One);
+        transform: translateY(var(--Zero));
+    }
+}
+
+.StreakToast {
+    position: fixed;
+    left: var(--HalfPercent);
+    bottom: var(--StreakToastBottom);
+    transform: translateX(calc(var(--HalfPercent) * var(--NegativeOne)));
+    z-index: var(--StreakToastZIndex);
+    pointer-events: auto;
+    cursor: pointer;
+    animation: StreakToastPop var(--MediumTransition) var(--SpringCurve) forwards;
+}
+
+.StreakCelebrationCard {
+    background: var(--PanelBack);
+    border: var(--OutlineWidth) solid var(--VictoryColor);
+    border-radius: var(--PanelRadius);
+    padding: var(--ControlPadding) var(--PanelPadding);
+    display: flex;
+    align-items: center;
+    gap: var(--ColumnGap);
+    box-shadow: var(--Zero) var(--ShadowOffsetY) var(--BoardGlowSpread) var(--VictoryGlowColor);
+}
+
+.StreakCelebrationCard.StreakUnfrozen {
+    border-color: var(--AccentHover);
+    box-shadow: var(--Zero) var(--ShadowOffsetY) var(--BoardGlowSpread) var(--AccentGlowColor);
+}
+
+.StreakToastFlame {
+    width: var(--StreakFlameSize);
+    height: var(--StreakFlameSize);
+    flex-shrink: var(--Zero);
+    animation: StreakFlameBounce var(--StreakSwipeDuration) var(--SpringCurve) forwards;
+}
+
+.StreakToastBody {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ActivePressY);
+}
+
+.StreakToastTitle {
+    font-size: var(--ControlFontSize);
+    font-weight: var(--CoordWeight);
+    color: var(--PanelText);
+}
+
+.StreakToastSub {
+    font-size: var(--SmallFontSize);
+    color: var(--MutedText);
+}
+
+.StreakNumberSlot {
+    position: relative;
+    height: var(--StreakDigitHeight);
+    min-width: var(--StreakFlameSize);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--StreakDigitFontSize);
+    font-weight: var(--CoordWeight);
+    color: var(--VictoryColor);
+    font-variant-numeric: tabular-nums;
+}
+
+.StreakCelebrationCard.StreakUnfrozen .StreakNumberSlot {
+    color: var(--AccentHover);
+}
+
+.StreakNumberOld,
+.StreakNumberNew {
+    position: absolute;
+    inset: var(--Zero);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.StreakNumberOld {
+    animation: StreakOldSwipeUp var(--StreakSwipeDuration) var(--SpringCurve) var(--StreakSwipeDelay) forwards;
+}
+
+.StreakNumberNew {
+    opacity: var(--Zero);
+    transform: translateY(var(--FullPercent));
+    animation: StreakNewSwipeUp var(--StreakSwipeDuration) var(--SpringCurve) var(--StreakSwipeDelay) forwards;
+}
+
+.InlineStreakBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--CoordOffsetX);
+}
+
+.InlineStreakIcon {
+    width: var(--IconSize);
+    height: var(--IconSize);
+    flex-shrink: var(--Zero);
+}
+
+.StatsEloCard::after {
+    content: '';
+    position: absolute;
+    top: var(--StatsChessOffset);
+    right: var(--StatsChessOffset);
+    bottom: var(--StatsChessOffset);
+    width: var(--StatsChessWidth);
+    background-image: conic-gradient(var(--BoardDark) 90deg, var(--BoardLight) 90deg 180deg, var(--BoardDark) 180deg 270deg, var(--BoardLight) 270deg);
+    background-size: var(--StatsChessTile) var(--StatsChessTile);
+    transform: rotate(var(--StatsChessTilt));
+    opacity: var(--StatsChessOpacity);
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(to left, rgb(0, 0, 0) 35%, transparent 95%);
+    mask-image: linear-gradient(to left, rgb(0, 0, 0) 35%, transparent 95%);
+}
+
+.AcademyRankEmblem {
+    width: var(--RankEmblemSize);
+    height: var(--RankEmblemSize);
+    object-fit: contain;
+    flex-shrink: var(--Zero);
+}
+
+.AcademyBandArt {
+    width: var(--FullPercent);
+    height: var(--BandArtHeight);
+    object-fit: cover;
+    border-radius: var(--ControlRadius);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+}
+
+.TournamentTrophyArt {
+    width: var(--TrophyArtSize);
+    height: var(--TrophyArtSize);
+    object-fit: contain;
+    margin: var(--Zero) auto var(--RowGap);
+    display: block;
+}
+
 .StatsSectionBox {
     background: var(--CanvasBg);
     border: var(--ControlBorderWidth) solid var(--PanelBorder);
@@ -1983,7 +2329,8 @@
 }
 
 @media (max-width: 950px) {
-    .AcademyRoadmapGrid {
+    .AcademyRoadmapGrid,
+    .GamesArchiveGrid {
         grid-template-columns: var(--FullFr);
     }
 

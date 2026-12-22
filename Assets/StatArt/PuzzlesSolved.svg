@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+    <defs>
+        <linearGradient id="ValexPuzzleFill" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#45C4FF"/>
+            <stop offset="100%" stop-color="#059BFA"/>
+        </linearGradient>
+        <clipPath id="ValexPuzzleClip">
+            <path d="M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1"/>
+        </clipPath>
+    </defs>
+    <path d="M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1" fill="url(#ValexPuzzleFill)"/>
+    <g clip-path="url(#ValexPuzzleClip)" opacity="0.45">
+        <rect x="3" y="7" width="4" height="4" fill="#E1EDF9"/>
+        <rect x="11" y="7" width="4" height="4" fill="#E1EDF9"/>
+        <rect x="7" y="11" width="4" height="4" fill="#E1EDF9"/>
+        <rect x="15" y="11" width="4" height="4" fill="#E1EDF9"/>
+        <rect x="3" y="15" width="4" height="4" fill="#E1EDF9"/>
+        <rect x="11" y="15" width="4" height="4" fill="#E1EDF9"/>
+    </g>
+</svg>

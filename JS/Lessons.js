@@ -397,30 +397,54 @@ class LessonManager {
         };
     }
 
+    // Computes current learning streak and status ('active', 'frozen' after 1 missed day, or 'none' after 2+ missed days).
+    GetLearningStreakInfo() {
+        // Evaluates elapsed days since Profile.LastActiveDay to determine active, frozen, or reset state.
+        const SavedDays = this.Profile ? (Number(this.Profile.StreakDays) || Zero) : Zero;
+        const PrevNum = this.Profile ? (Number(this.Profile.LastActiveDay) || Zero) : Zero;
+        if (SavedDays <= Zero || PrevNum <= Zero) {
+            return { Days: Zero, Status: 'none' };
+        }
+        const TodayNum = Math.floor(Date.now() / AcademyMsPerDay);
+        const Gap = TodayNum - PrevNum;
+        if (Gap <= One) {
+            return { Days: SavedDays, Status: 'active' };
+        }
+        if (Gap === Two) {
+            return { Days: SavedDays, Status: 'frozen' };
+        }
+        return { Days: Zero, Status: 'none' };
+    }
+
     // Updates the consecutive daily learning streak when a lesson or quest is completed.
     TouchLearningStreak() {
-        // Increments StreakDays if last activity was yesterday, or resets to 1 if a day was missed.
+        // Preserves and increments streak if active or frozen (1 missed day); resets to 1 after 2+ missed days.
         const TodayNum = Math.floor(Date.now() / AcademyMsPerDay);
         const TodayKey = String(TodayNum);
         if (this.Profile.LastActiveDay === TodayKey) {
-            return;
+            return { Changed: false, WasFrozen: false, PrevDays: this.Profile.StreakDays || Zero, NewDays: this.Profile.StreakDays || Zero };
         }
         const PrevNum = Number(this.Profile.LastActiveDay) || Zero;
-        this.Profile.StreakDays = (PrevNum === TodayNum - One) ? (this.Profile.StreakDays + One) : One;
+        const Gap = PrevNum > Zero ? (TodayNum - PrevNum) : Zero;
+        const WasFrozen = PrevNum > Zero && Gap === Two;
+        const PrevDays = (PrevNum > Zero && Gap <= Two) ? (this.Profile.StreakDays || Zero) : Zero;
+        const NewDays = PrevDays + One;
+        this.Profile.StreakDays = NewDays;
         this.Profile.LastActiveDay = TodayKey;
+        return { Changed: true, WasFrozen: WasFrozen, PrevDays: PrevDays, NewDays: NewDays };
     }
 
     // Awards XP for watching a lesson's animated Board Movie (once per day for the Daily Quest).
     RecordMovieWatched() {
-        // Completes the daily WatchMovie quest and awards bonus XP.
+        // Completes the daily WatchMovie quest and awards bonus XP, returning any streak change.
         if (!this.Profile || !this.Profile.Quests || this.Profile.Quests.WatchMovie) {
-            return Zero;
+            return { XpGain: Zero, StreakUpdate: null };
         }
         this.Profile.Quests.WatchMovie = true;
         this.Profile.Xp += XpQuestWatchMovie;
-        this.TouchLearningStreak();
+        const StreakUpdate = this.TouchLearningStreak();
         this.SaveGamifyProfile();
-        return XpQuestWatchMovie;
+        return { XpGain: XpQuestWatchMovie, StreakUpdate: StreakUpdate };
     }
 
     // Computes mastery percentages (0 to 100) across each chess topic category.
@@ -725,9 +749,9 @@ class LessonManager {
             XpEarned += XpQuestNoHintDrill;
         }
         this.Profile.Xp += XpEarned;
-        this.TouchLearningStreak();
+        const StreakUpdate = this.TouchLearningStreak();
         this.SaveGamifyProfile();
-        return { XpEarned: XpEarned, Stars: Stars };
+        return { XpEarned: XpEarned, Stars: Stars, StreakUpdate: StreakUpdate };
     }
 
     // Returns the earned mastery stars (0 to 3) for LessonId.
