@@ -213,7 +213,7 @@
 html,
 body {
     width: var(--FullPercent);
-    overflow-x: hidden;
+    overflow-x: clip;
 }
 
 body {
@@ -656,7 +656,7 @@ select:focus {
 .PrimaryButton,
 .SecondaryButton,
 .DangerButton {
-    flex: var(--One);
+    flex: var(--Zero) var(--Zero) auto;
     padding: var(--ButtonPad);
     border: var(--ControlBorderWidth) solid var(--PanelBorder);
     border-radius: var(--ButtonRadius);
@@ -664,11 +664,18 @@ select:focus {
     font-size: var(--ControlFontSize);
     font-weight: var(--MediumWeight);
     cursor: pointer;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: var(--RowGap);
+    white-space: nowrap;
     transition: transform var(--FastTransition) var(--SpringCurve), background-color var(--FastTransition) var(--SmoothCurve), border-color var(--FastTransition) var(--SmoothCurve), box-shadow var(--FastTransition) var(--SmoothCurve), opacity var(--FastTransition) ease;
+}
+
+.Controls .PrimaryButton,
+.Controls .SecondaryButton,
+.Controls .DangerButton {
+    flex: var(--One);
 }
 
 .PrimaryButton {

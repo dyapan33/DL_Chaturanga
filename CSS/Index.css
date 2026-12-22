@@ -375,7 +375,16 @@
     align-items: start;
 }
 
-.AcademyLeftColumn,
+.AcademyLeftColumn {
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowMarginBottom);
+    min-width: var(--Zero);
+    position: sticky;
+    top: var(--ColumnGap);
+    align-self: start;
+}
+
 .AcademyRightColumn {
     display: flex;
     flex-direction: column;
@@ -1745,9 +1754,22 @@
     border-radius: var(--ControlRadius);
     padding: var(--RowGap) var(--ControlPadding);
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: var(--RowGap);
+    font-size: var(--SmallFontSize);
+}
+
+.TournamentMatchCard > span:first-child {
+    flex: var(--One);
+    min-width: var(--Zero);
+}
+
+.TournamentMatchCard .DangerButton,
+.TournamentMatchCard .PrimaryButton,
+.TournamentMatchCard .SecondaryButton {
+    padding: var(--BadgePadY) var(--ControlPadding);
     font-size: var(--SmallFontSize);
 }
 
@@ -1778,9 +1800,21 @@
 
 .LessonCourseHeader {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: var(--RowGap);
+}
+
+.LessonCourseHeader strong {
+    flex: var(--One);
+    min-width: var(--Zero);
+}
+
+.LessonCourseHeader .SecondaryButton,
+.LessonCourseHeader .PrimaryButton {
+    padding: var(--BadgePadY) var(--ControlPadding);
+    font-size: var(--SmallFontSize);
 }
 
 .LessonCourseMeta {
@@ -1943,6 +1977,10 @@
     .AcademyRoadmapGrid {
         grid-template-columns: var(--FullFr);
     }
+
+    .AcademyLeftColumn {
+        position: static;
+    }
 }
 
 @media (max-width: 750px) {
@@ -1966,7 +2004,7 @@
     .AppShell {
         flex-direction: column;
         width: var(--FullPercent);
-        overflow-x: hidden;
+        overflow-x: clip;
     }
 
     .MobileMenuButton {
