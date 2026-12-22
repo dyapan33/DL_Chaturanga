@@ -383,12 +383,91 @@ class GameReviewEngine {
         };
     }
 
-    // Generates a detailed, perspective-aware coach explanation grounded in Stockfish analysis.
+    // Converts a single SAN move token (e.g. Nf3, Bxh7+, O-O, cxd4, b8=Q#) into plain English.
+    static DescribeSanMove(SanText) {
+        // Translates castling, piece moves, captures, promotions, checks, and checkmates into natural phrasing.
+        const Raw = String(SanText || '').replace(/[`!?]+/g, '').trim();
+        if (!Raw) {
+            return 'that move';
+        }
+        const PieceNames = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight' };
+        const Suffix = Raw.includes('#') ? ' for checkmate' : (Raw.includes('+') ? ' with check' : '');
+        const Core = Raw.replace(/[+#]+/g, '');
+        if (Core === 'O-O-O' || Core === '0-0-0') {
+            return `castle queenside${Suffix}`;
+        }
+        if (Core === 'O-O' || Core === '0-0') {
+            return `castle kingside${Suffix}`;
+        }
+        const PromoMatch = Core.match(/^([a-h])?(x?)([a-h][1-8])=([QRBN])$/);
+        if (PromoMatch) {
+            const PromoPiece = PieceNames[PromoMatch[Four]] || 'queen';
+            const FromFile = PromoMatch[One] ? `${PromoMatch[One]}-pawn` : 'pawn';
+            const Action = PromoMatch[Two] === 'x' ? 'captures and promotes' : 'promotes';
+            return `${FromFile} ${Action} to a ${PromoPiece} on ${PromoMatch[Three]}${Suffix}`;
+        }
+        const PieceMatch = Core.match(/^([KQRBN])([a-h1-8]?)(x?)([a-h][1-8])$/);
+        if (PieceMatch) {
+            const Name = PieceNames[PieceMatch[One]] || 'piece';
+            const Verb = PieceMatch[Three] === 'x' ? 'captures on' : 'to';
+            return `${Name} ${Verb} ${PieceMatch[Four]}${Suffix}`;
+        }
+        const PawnCapMatch = Core.match(/^([a-h])x([a-h][1-8])$/);
+        if (PawnCapMatch) {
+            return `${PawnCapMatch[One]}-pawn captures on ${PawnCapMatch[Two]}${Suffix}`;
+        }
+        const PawnPushMatch = Core.match(/^([a-h][1-8])$/);
+        if (PawnPushMatch) {
+            return `pawn to ${PawnPushMatch[One]}${Suffix}`;
+        }
+        return Raw;
+    }
+
+    // Replaces chess algebraic notation inside prose/Markdown with easy-to-follow plain English descriptions.
+    static HumanizeChessText(RawText) {
+        // Converts castling, piece moves, pawn captures, promotions, and backticked moves cleanly.
+        let Out = String(RawText || '');
+        if (!Out) {
+            return '';
+        }
+        Out = Out.replace(/`([^`]+)`/g, (Full, Inner) => {
+            const Clean = Inner.trim();
+            if (/^(O-O-O|O-O|[KQRBN][a-h1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8]|[a-h][1-8]=[QRBN])[+#!?]*$/.test(Clean)) {
+                return `**${GameReviewEngine.DescribeSanMove(Clean)}**`;
+            }
+            if (/^[a-h][1-8][+#!?]*$/.test(Clean)) {
+                return Clean.replace(/[+#!?]+/g, '');
+            }
+            return Full;
+        });
+        Out = Out.replace(/\bO-O-O([+#!?]*)(?![A-Za-z0-9])/g, (M) => GameReviewEngine.DescribeSanMove(M));
+        Out = Out.replace(/\bO-O([+#!?]*)(?![A-Za-z0-9])/g, (M) => GameReviewEngine.DescribeSanMove(M));
+        Out = Out.replace(/\b([a-h]?x?[a-h][1-8]=[QRBN][+#!?]*)(?![A-Za-z0-9])/g, (M) => GameReviewEngine.DescribeSanMove(M));
+        Out = Out.replace(/\b([KQRBN][a-h1-8]?x?[a-h][1-8][+#!?]*)(?![A-Za-z0-9])/g, (M) => GameReviewEngine.DescribeSanMove(M));
+        Out = Out.replace(/\b([a-h]x[a-h][1-8][+#!?]*)(?![A-Za-z0-9])/g, (M) => GameReviewEngine.DescribeSanMove(M));
+        return Out;
+    }
+
+    // Converts a PV array of UCI moves into a plain-English move sequence description.
+    PvToPlainLine(StartFen, PvMoves, MaxPlies) {
+        // Formats each PV move with DescribeSanMove joined by arrows.
+        const SanStr = this.PvToSanLine(StartFen, PvMoves, MaxPlies);
+        if (!SanStr) {
+            return '';
+        }
+        return SanStr.split(/\s+/).map((Tok) => GameReviewEngine.DescribeSanMove(Tok)).join(' → ');
+    }
+
+    // Generates a detailed, perspective-aware coach explanation in plain English (no chess notation).
     BuildCoachExplanation(Params) {
-        // Prepares actor pronouns, SAN move, best move purpose, and tactical context.
+        // Prepares actor pronouns, plain-English move descriptions, purpose, and tactical context.
         const Actor = Params.Actor;
-        const Played = Params.PlayedSan || Params.PlayedUci || 'That move';
-        const BestSan = Params.BestMoveSan || '';
+        const PlayedRaw = Params.PlayedSan || Params.PlayedUci || 'That move';
+        const Played = GameReviewEngine.DescribeSanMove(PlayedRaw);
+        const PlayedCap = Played.charAt(Zero).toUpperCase() + Played.slice(One);
+        const BestRaw = Params.BestMoveSan || '';
+        const BestDesc = BestRaw ? GameReviewEngine.DescribeSanMove(BestRaw) : '';
+        const RefutDesc = Params.RefutationSan ? GameReviewEngine.DescribeSanMove(Params.RefutationSan) : '';
         const ClassKey = Params.Classification.Key;
         const MateBefore = Params.MoverMateBefore;
         const MateAfter = Params.MoverMateAfter;
@@ -397,69 +476,69 @@ class GameReviewEngine {
         const Verb = (Plural, Singular) => (Actor.IsThirdPerson ? Singular : Plural);
 
         // Handles checkmate, opening book, brilliant, great, best, and good moves.
-        if (Played.includes('#')) {
+        if (PlayedRaw.includes('#')) {
             return Actor.MoverIsPlayer
-                ? `${Played} delivers checkmate! Clean, decisive finish.`
-                : `${Actor.Subject} plays ${Played} for checkmate, sealing the game.`;
+                ? `${PlayedCap}! Clean, decisive finish.`
+                : `${Actor.Subject} plays ${Played}, sealing the game.`;
         }
         if (ClassKey === 'book') {
             return Params.OpeningName
-                ? `${Played} follows established theory in the ${Params.OpeningName}.`
-                : `${Played} stays inside standard opening theory.`;
+                ? `${PlayedCap} follows established theory in the ${Params.OpeningName}.`
+                : `${PlayedCap} stays inside standard opening theory.`;
         }
         if (ClassKey === 'brilliant') {
             return `${Actor.Subject} ${Verb('find', 'finds')} a brilliant sacrifice with ${Played} — giving up material for a concrete tactical advantage.`;
         }
         if (ClassKey === 'great') {
-            return `${Played} is a great find by ${Actor.MoverIsPlayer ? 'you' : Actor.Subject}, seizing the critical moment in a sharp position.`;
+            return `${PlayedCap} is a great find by ${Actor.MoverIsPlayer ? 'you' : Actor.Subject}, seizing the critical moment in a sharp position.`;
         }
         if (ClassKey === 'best') {
-            if (Played.startsWith('O-O')) {
-                return `${Played} is the top move, tucking ${Actor.Possessive} king to safety and activating the rook.`;
+            if (PlayedRaw.startsWith('O-O')) {
+                return `${PlayedCap} is the top move, tucking ${Actor.Possessive} king to safety and activating the rook.`;
             }
-            if (Played.includes('x')) {
-                return `${Played} is the engine's top capture, keeping full initiative and punishing loose pieces.`;
+            if (PlayedRaw.includes('x')) {
+                return `${PlayedCap} is the strongest capture, keeping full initiative and punishing loose pieces.`;
             }
-            if (Played.includes('+')) {
-                return `${Played} is the best move, maintaining pressure with a forcing check.`;
+            if (PlayedRaw.includes('+')) {
+                return `${PlayedCap} is the best move, maintaining pressure with a forcing check.`;
             }
-            return `${Played} is the engine's strongest move here, keeping ${Actor.Possessive} position rock-solid.`;
+            return `${PlayedCap} is the strongest move here, keeping ${Actor.Possessive} position rock-solid.`;
         }
         if (ClassKey === 'good') {
-            if (BestSan && BestSan !== Played) {
-                return `${Played} is solid, though ${BestSan}${BestPurpose} kept slightly more pressure.`;
+            if (BestRaw && BestRaw !== PlayedRaw) {
+                return `${PlayedCap} is solid, though ${BestDesc}${BestPurpose} kept slightly more pressure.`;
             }
-            return `${Played} maintains a healthy, balanced position.`;
+            return `${PlayedCap} maintains a healthy, balanced position.`;
         }
 
-        // Diagnoses mate swings, hanging pieces, missed captures, and concrete refutations.
-        const BetterPart = (BestSan && BestSan !== Played) ? ` Better was ${BestSan}${BestPurpose}.` : '';
-        const PunishNote = (!Actor.MoverIsPlayer && !Params.IsSandbox && Params.RefutationSan)
-            ? ` You could punish this with ${Params.RefutationSan}.`
+        // Diagnoses mate swings, hanging pieces, missed captures, and concrete refutations in plain English.
+        const BetterPart = (BestRaw && BestRaw !== PlayedRaw) ? ` Better was ${BestDesc}${BestPurpose}.` : '';
+        const PunishNote = (!Actor.MoverIsPlayer && !Params.IsSandbox && RefutDesc)
+            ? ` You could punish this with ${RefutDesc}.`
             : '';
         if (MateBefore > Zero && (MateAfter === null || MateAfter <= Zero)) {
-            return `${Actor.Subject} ${Verb('miss', 'misses')} a forced mate in ${MateBefore} with ${Played}.${BetterPart} Mental Trick: Use backwards thinking — picture the enemy king's escape squares first, then work backwards to see which check or defender-removal seals the net.`;
+            return `${Actor.Subject} ${Verb('miss', 'misses')} a forced checkmate in ${MateBefore} with ${Played}.${BetterPart} **Mental Trick:** Use backwards thinking — picture the enemy king's escape squares first, then work backwards to see which check or defender-removal seals the net.`;
         }
         if (OppMateAfter > Zero) {
-            return `${Played} walks straight into a forced mate in ${OppMateAfter}!${BetterPart}${PunishNote} Mental Trick: Always ask "What does my opponent want to do next?" before locking in your move.`;
+            return `${PlayedCap} walks straight into a forced checkmate in ${OppMateAfter}!${BetterPart}${PunishNote} **Mental Trick:** Always ask "What does my opponent want to do next?" before locking in your move.`;
         }
         if (Params.HungPieceName && Params.HungPieceSquare) {
-            const ReplyHint = Params.RefutationSan ? ` to ${Params.RefutationSan}` : '';
-            return `${Played} leaves ${Actor.Possessive} ${Params.HungPieceName} on ${Params.HungPieceSquare} vulnerable${ReplyHint}.${BetterPart} Mental Trick: Before letting go of a piece, scan for undefended pieces, forks, and whether you have a counter-attack or escape check.`;
+            const ReplyHint = RefutDesc ? ` to ${RefutDesc}` : '';
+            return `${PlayedCap} leaves ${Actor.Possessive} ${Params.HungPieceName} on ${Params.HungPieceSquare} vulnerable${ReplyHint}.${BetterPart} **Mental Trick:** Before letting go of a piece, scan for undefended pieces, forks, and whether you have a counter-attack or escape check.`;
         }
-        if (BestSan && BestSan.includes('x') && BestSan !== Played) {
-            return `${Actor.Subject} ${Verb('overlook', 'overlooks')} a strong capture (${BestSan}${BestPurpose}) by playing ${Played}.${PunishNote} Mental Trick: Run the Checks, Captures, Attacks checklist on every turn so free material and counter-attacks never slip past you.`;
+        if (BestRaw && BestRaw.includes('x') && BestRaw !== PlayedRaw) {
+            return `${Actor.Subject} ${Verb('overlook', 'overlooks')} a strong capture (${BestDesc}${BestPurpose}) by playing ${Played}.${PunishNote} **Mental Trick:** Run the Checks, Captures, Attacks checklist on every turn so free material and counter-attacks never slip past you.`;
         }
         if (ClassKey === 'miss') {
-            return `${Actor.Subject} ${Verb('miss', 'misses')} a winning tactical chance with ${Played}.${BetterPart} Mental Trick: Use backwards thinking — ask what winning target you want to hit, then look for a forcing counter-attack or in-between move.`;
+            return `${Actor.Subject} ${Verb('miss', 'misses')} a winning tactical chance with ${Played}.${BetterPart} **Mental Trick:** Use backwards thinking — ask what winning target you want to hit, then look for a forcing counter-attack or in-between move.`;
         }
         if (ClassKey === 'blunder') {
-            return `${Played} is a major blunder that swings the game sharply (${Params.EvalBeforeLabel} → ${Params.EvalAfterLabel}).${BetterPart}${PunishNote} Mental Trick: Pause and ask "What is my opponent's sharpest reply?" — look for forks, pins, or a counter-attack before committing.`;
+            return `${PlayedCap} is a major blunder that swings the game sharply.${BetterPart}${PunishNote} **Mental Trick:** Pause and ask "What is my opponent's sharpest reply?" — look for forks, pins, or a counter-attack before committing.`;
         }
         if (ClassKey === 'mistake') {
-            return `${Played} is a mistake (${Params.EvalBeforeLabel} → ${Params.EvalAfterLabel}) that hands over the initiative.${BetterPart}${PunishNote} Mental Trick: Instead of playing passively, check if you can counter-attack or stop your opponent's main idea first.`;
+            return `${PlayedCap} is a mistake that hands over the initiative.${BetterPart}${PunishNote} **Mental Trick:** Instead of playing passively, check if you can counter-attack or stop your opponent's main idea first.`;
         }
-        return `${Played} is a slight inaccuracy (${Params.EvalBeforeLabel} → ${Params.EvalAfterLabel}).${BetterPart} Mental Trick: Ask what your opponent wants next and compare one active counter-attacking candidate move before deciding.`;
+        return `${PlayedCap} is a slight inaccuracy.${BetterPart} **Mental Trick:** Ask what your opponent wants next and compare one active counter-attacking move before deciding.`;
     }
 
     // Detects whether the opponent's best reply immediately captures one of the mover's pieces.
@@ -625,10 +704,10 @@ class GameReviewEngine {
             }
             const BestPurpose = this.DescribeBestMovePurpose(BeforeFrame.Fen, EvalBefore.BestMoveUci, EvalBefore.BestMoveSan);
             const BestLineText = IsErrorClass
-                ? this.PvToSanLine(BeforeFrame.Fen, EvalBefore.PvMoves, ReviewPvMaxPlies)
+                ? this.PvToPlainLine(BeforeFrame.Fen, EvalBefore.PvMoves, ReviewPvMaxPlies)
                 : '';
             const RefutationLineText = IsErrorClass
-                ? this.PvToSanLine(AfterFrame.Fen, EvalAfter.PvMoves, ReviewPvMaxPlies)
+                ? this.PvToPlainLine(AfterFrame.Fen, EvalAfter.PvMoves, ReviewPvMaxPlies)
                 : '';
             const CoachText = this.BuildCoachExplanation({
                 Actor: Actor,
@@ -656,6 +735,7 @@ class GameReviewEngine {
                 BeforeFen: BeforeFrame.Fen,
                 AfterFen: AfterFrame.Fen,
                 PlayedSan: PlayedSan,
+                PlayedPlain: GameReviewEngine.DescribeSanMove(PlayedSan),
                 PlayedUci: PlayedUci,
                 Classification: Classification,
                 Accuracy: Math.round(MoveAcc),
@@ -663,6 +743,7 @@ class GameReviewEngine {
                 EvalLabel: EvalAfterLabel,
                 BestMoveUci: (IsErrorClass && EvalBefore.BestMoveUci) ? EvalBefore.BestMoveUci : '',
                 BestMoveSan: EvalBefore.BestMoveSan || '',
+                BestMovePlain: EvalBefore.BestMoveSan ? GameReviewEngine.DescribeSanMove(EvalBefore.BestMoveSan) : '',
                 BestPvMoves: (EvalBefore.PvMoves || []).slice(Zero, ReviewPvMaxPlies),
                 RefutationPvMoves: (EvalAfter.PvMoves || []).slice(Zero, ReviewPvMaxPlies),
                 BestLineText: BestLineText,

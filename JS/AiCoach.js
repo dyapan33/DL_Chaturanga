@@ -19,7 +19,10 @@ class AiCoachClient {
         if (!TargetEl) {
             return;
         }
-        const SafeText = String(RawText || '');
+        const RawStr = String(RawText || '');
+        const SafeText = (typeof GameReviewEngine === 'function' && typeof GameReviewEngine.HumanizeChessText === 'function')
+            ? GameReviewEngine.HumanizeChessText(RawStr)
+            : RawStr;
         if (!this.Markdown && typeof window !== 'undefined' && typeof window.markdownit === 'function') {
             this.Markdown = window.markdownit({ html: false, linkify: false, breaks: true });
         }

@@ -470,6 +470,33 @@
     gap: var(--RowGap);
 }
 
+.BoardReviewBar {
+    width: var(--FullPercent);
+    background: var(--PanelBack);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--ControlRadius);
+    padding: var(--RowGap) var(--ControlPadding);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--RowGap);
+    flex-wrap: wrap;
+}
+
+.BoardReviewControls {
+    display: flex;
+    align-items: center;
+    gap: var(--CoordOffsetX);
+}
+
+.BoardReviewMoveText {
+    font-size: var(--SmallFontSize);
+    color: var(--PanelText);
+    font-weight: var(--MediumWeight);
+    flex: var(--One);
+    min-width: var(--Zero);
+}
+
 .BoardColumn {
     display: flex;
     flex-direction: column;
@@ -1919,12 +1946,34 @@
 }
 
 @media (max-width: 750px) {
+    :root {
+        --PanelPadding: var(--MobilePanelPadding);
+        --ControlPadding: var(--MobileControlPadding);
+        --PanelRadius: var(--MobileRadius);
+        --ControlRadius: var(--MobileRadius);
+        --ButtonRadius: var(--MobileRadius);
+        --ButtonPad: var(--MobileButtonPadY);
+        --LayoutGap: var(--MobileGap);
+        --ColumnGap: var(--MobileGap);
+        --RowMarginBottom: var(--MobileGap);
+        --SectionTitleSize: var(--MobileTitleSize);
+        --ControlFontSize: var(--MobileFontSize);
+        --BadgeFontSize: var(--MobileSmallSize);
+        --SmallFontSize: var(--MobileSmallSize);
+        --StatsFormPillSize: var(--MobileFormPillSize);
+    }
+
     .AppShell {
         flex-direction: column;
+        width: var(--FullPercent);
+        overflow-x: hidden;
     }
 
     .MobileMenuButton {
         display: inline-flex;
+        padding: var(--MobileControlPadding);
+        top: var(--MobileGap);
+        left: var(--MobileGap);
     }
 
     .SidebarBackdrop {
@@ -1951,7 +2000,7 @@
         z-index: var(--ModalZIndex);
         border-right: var(--ControlBorderWidth) solid var(--PanelBorder);
         border-bottom: none;
-        padding: var(--PanelPadding);
+        padding: var(--MobilePanelPadding);
         margin-left: var(--Zero);
         transform: translateX(var(--NegativeFullPercent));
         transition: transform var(--MediumTransition) var(--SpringCurve);
@@ -1970,17 +2019,31 @@
     }
 
     .Layout {
-        padding: var(--MobileMenuTopPad) var(--ControlPadding) var(--PanelPadding);
-        gap: var(--PanelPadding);
+        padding: var(--MobileMenuTopPad) var(--MobileGap) var(--MobilePanelPadding);
+        gap: var(--MobileGap);
+        width: var(--FullPercent);
     }
 
-    .BoardColumn {
+    .BoardColumn,
+    .SideColumn,
+    .Layout.PreGameLayout .SideColumn,
+    .Layout.PreGameLayout.AcademyWideLayout .SideColumn,
+    .Panel,
+    .LessonCourseCard,
+    .LessonCoachCard,
+    .AcademyHeroCard,
+    .StatsSectionBox,
+    .FairPlayReportCard,
+    .TournamentMatchCard,
+    .ReviewCoachBubble {
         width: var(--FullPercent);
         max-width: var(--FullPercent);
         min-width: var(--Zero);
+        overflow-wrap: anywhere;
     }
 
     .BoardWithEvalRow {
+        width: var(--FullPercent);
         max-width: var(--FullPercent);
         gap: var(--CoordOffsetX);
         justify-content: center;
@@ -1997,41 +2060,145 @@
     }
 
     .BoardWithEvalRow #BoardPanel .Panel {
-        padding: var(--ControlPadding);
+        width: auto;
+        padding: var(--MobileControlPadding);
         max-width: var(--FullPercent);
     }
 
-    .SideColumn,
-    .Layout.PreGameLayout .SideColumn,
-    .Layout.PreGameLayout.AcademyWideLayout .SideColumn {
-        width: var(--FullPercent);
-        max-width: var(--FullPercent);
-        min-width: var(--Zero);
+    .BoardReviewBar {
+        padding: var(--CoordOffsetX) var(--MobileControlPadding);
+        gap: var(--CoordOffsetX);
     }
 
-    .Panel {
-        max-width: var(--FullPercent);
-        min-width: var(--Zero);
+    .BoardReviewControls {
+        gap: var(--CoordOffsetX);
+    }
+
+    .BoardReviewControls .PrimaryButton,
+    .BoardReviewControls .HistoryButton {
+        padding: var(--CoordOffsetX) var(--MobileButtonPadX);
+        font-size: var(--MobileFontSize);
+    }
+
+    .BoardReviewMoveText {
+        font-size: var(--MobileSmallSize);
+        line-height: 1.3;
     }
 
     .AcademyRoadmapGrid {
         grid-template-columns: var(--FullFr);
+        gap: var(--MobileGap);
+    }
+
+    .AcademyLeftColumn,
+    .AcademyRightColumn {
+        gap: var(--MobileGap);
     }
 
     .TextInput,
     select {
         font-size: var(--MobileInputFontSize);
+        padding: var(--MobileControlPadding) var(--MobileButtonPadX);
+        width: var(--FullPercent);
+        max-width: var(--FullPercent);
+        min-width: var(--Zero);
     }
 
-    .BoardHintBar {
-        justify-content: center;
-        text-align: center;
+    .Controls,
+    .RetryMistakeRow,
+    .ReviewAskRow,
+    .HistoryControls,
+    .LessonCourseHeader,
+    .AcademyRankRow,
+    .ReviewCoachHeader,
+    .ReviewCoachMoveRow,
+    .ReviewMetaLine,
+    .ReviewSummaryGrid,
+    .OpponentBannerCard,
+    .TournamentMatchCard,
+    .TournamentPlayerList,
+    .StatsHeroGrid,
+    .StatsFormStrip {
+        flex-wrap: wrap;
+        gap: var(--CoordOffsetX);
+        max-width: var(--FullPercent);
+    }
+
+    .PrimaryButton,
+    .SecondaryButton,
+    .DangerButton,
+    .HistoryButton {
+        padding: var(--MobileButtonPadY) var(--MobileButtonPadX);
+        font-size: var(--MobileFontSize);
+        min-width: var(--Zero);
+        max-width: var(--FullPercent);
+        gap: var(--CoordOffsetX);
     }
 
     .Controls .PrimaryButton,
     .Controls .SecondaryButton,
     .Controls .DangerButton {
-        min-width: var(--MobileButtonMinWidth);
+        flex: var(--One) var(--One) auto;
+        min-width: var(--Zero);
+    }
+
+    .ReviewAskRow .TextInput {
+        flex: var(--One) var(--One) auto;
+        min-width: var(--Zero);
+    }
+
+    .ReviewAskRow .PrimaryButton,
+    .ReviewAskRow .SecondaryButton {
+        flex-shrink: var(--Zero);
+    }
+
+    .Badge,
+    .FairPlayPill,
+    .ReviewClassPill,
+    .ReviewSummaryChip,
+    .TournamentPlayerChip,
+    .BotTraitBadge,
+    .ClockBadge,
+    .MaterialLeadBadge,
+    .SavedGamePill,
+    .ReviewEvalSwing {
+        padding: var(--MobileBadgePadY) var(--MobileBadgePadX);
+        font-size: var(--MobileSmallSize);
+        max-width: var(--FullPercent);
+        white-space: normal;
+        line-height: 1.25;
+    }
+
+    .StatsHeroGrid .ReviewAccuracyCard,
+    .ReviewAccuracyGrid .ReviewAccuracyCard {
+        padding: var(--MobileControlPadding);
+        min-width: calc(var(--HalfPercent) - var(--CoordOffsetX));
+    }
+
+    .ReviewAccuracyValue {
+        font-size: var(--SectionTitleSize);
+    }
+
+    .SkillTreeBranch {
+        padding-left: var(--MobilePanelPadding);
+        margin-left: var(--CoordOffsetX);
+        gap: var(--CoordOffsetX);
+    }
+
+    .SkillTreeBranch .LessonRow::before {
+        left: calc(var(--MobilePanelPadding) * var(--NegativeOne) - var(--CoordOffsetX));
+    }
+
+    .LessonRow {
+        padding: var(--MobileControlPadding) var(--MobileButtonPadX);
+        font-size: var(--MobileFontSize);
+    }
+
+    .BoardHintBar {
+        justify-content: center;
+        text-align: center;
+        font-size: var(--MobileSmallSize);
+        gap: var(--CoordOffsetX);
     }
 
     .Coord {

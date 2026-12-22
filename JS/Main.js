@@ -35,6 +35,8 @@ const EvalGraphLineW = 1.5;
 const EvalGraphDotR = 3;
 const DrillDecisiveCp = 350;
 const RefutationRewindMs = 1550;
+const ReviewAutoFallbackMs = 3500;
+const ReviewSpeechPauseMs = 750;
 const BattleMinSolveSec = 9;
 const BattleSolveRangeSec = 11;
 const AnalysisPvPlies = 5;
@@ -173,6 +175,9 @@ class Controller {
         this.RetryMistakeState = null;
         this.ReviewAiAnswer = '';
         this.ReviewAiLoading = false;
+        this.ReviewAutoPlaying = false;
+        this.ReviewAutoTimerId = null;
+        this.BoardReviewBarBox = document.getElementById('BoardReviewBar');
         this.StopReviewLineReplay();
         this.ToolsMode = '';
         this.ActiveDrillIndex = Zero;
@@ -3822,7 +3827,12 @@ class Controller {
         this.RetryMistakeState = null;
         this.ReviewAiAnswer = '';
         this.ReviewAiLoading = false;
+        this.StopReviewAutoPlay();
         this.StopReviewLineReplay();
+        if (this.BoardReviewBarBox) {
+            this.BoardReviewBarBox.classList.add('Hidden');
+            this.BoardReviewBarBox.innerHTML = '';
+        }
         if (this.Board) {
             this.Board.SetReviewArrow(null, null);
         }
@@ -3908,11 +3918,153 @@ class Controller {
         );
     }
 
-    // Synchronizes the live eval bar, coach explanation card, and best-move arrow for the viewed ply.
+    // Toggles hands-free Play/Pause walkthrough of the active Game Review with spoken narration.
+    ToggleReviewAutoPlay() {
+        // Starts speaking and advancing through moves, or pauses immediately if already playing.
+        if (!this.ActiveReviewReport) {
+            return;
+        }
+        if (this.ReviewAutoPlaying) {
+            this.StopReviewAutoPlay();
+            return;
+        }
+        const SourceState = this.ReviewingGame || this.State;
+        const MaxFrame = (SourceState && SourceState.Frames) ? (SourceState.Frames.length - One) : Zero;
+        if (MaxFrame <= Zero) {
+            return;
+        }
+        this.ReviewAutoPlaying = true;
+        if (this.ViewedFrameIndex >= MaxFrame) {
+            this.SelectHistoryFrame(One);
+        } else {
+            this.SyncReviewForViewedFrame();
+        }
+    }
+
+    // Stops Game Review auto-play timer and cancels active speech synthesis.
+    StopReviewAutoPlay() {
+        // Clears ReviewAutoTimerId, stops TTS speech, and refreshes Play/Pause button states.
+        this.ReviewAutoPlaying = false;
+        if (this.ReviewAutoTimerId) {
+            clearTimeout(this.ReviewAutoTimerId);
+            this.ReviewAutoTimerId = null;
+        }
+        if (this.Feedback) {
+            this.Feedback.StopSpeech();
+        }
+        this.RenderBoardReviewBar();
+        if (this.ActiveReviewReport) {
+            this.RenderGameReviewPanel();
+        }
+    }
+
+    // Advances to the next move in Game Review after the current move's speech completes.
+    ScheduleNextReviewAutoStep() {
+        // Steps forward by 1 frame after ReviewSpeechPauseMs, stopping cleanly at the final move.
+        if (!this.ReviewAutoPlaying || !this.ActiveReviewReport) {
+            return;
+        }
+        const SourceState = this.ReviewingGame || this.State;
+        const MaxFrame = (SourceState && SourceState.Frames) ? (SourceState.Frames.length - One) : Zero;
+        if (this.ViewedFrameIndex >= MaxFrame) {
+            this.StopReviewAutoPlay();
+            return;
+        }
+        if (this.ReviewAutoTimerId) {
+            clearTimeout(this.ReviewAutoTimerId);
+        }
+        this.ReviewAutoTimerId = setTimeout(() => {
+            this.ReviewAutoTimerId = null;
+            if (!this.ReviewAutoPlaying || !this.ActiveReviewReport) {
+                return;
+            }
+            this.SelectHistoryFrame(Math.min(MaxFrame, this.ViewedFrameIndex + One));
+        }, ReviewSpeechPauseMs);
+    }
+
+    // Renders the compact Play/Pause & Prev/Next Review bar directly underneath the board (zero mobile scroll).
+    RenderBoardReviewBar() {
+        // Shows Prev, Play/Pause, Next, and plain-English move description right below the board.
+        if (!this.BoardReviewBarBox) {
+            return;
+        }
+        if (!this.ActiveReviewReport) {
+            this.BoardReviewBarBox.classList.add('Hidden');
+            this.BoardReviewBarBox.innerHTML = '';
+            return;
+        }
+        const SourceState = this.ReviewingGame || this.State;
+        const MaxFrame = (SourceState && SourceState.Frames) ? (SourceState.Frames.length - One) : Zero;
+        const MoveReview = this.ActiveReviewReport.MoveReviews[this.ViewedFrameIndex] || null;
+        this.BoardReviewBarBox.classList.remove('Hidden');
+        this.BoardReviewBarBox.innerHTML = '';
+
+        const Controls = document.createElement('div');
+        Controls.className = 'BoardReviewControls';
+        const PrevBtn = document.createElement('button');
+        PrevBtn.type = 'button';
+        PrevBtn.className = 'HistoryButton';
+        PrevBtn.disabled = this.ViewedFrameIndex <= Zero;
+        PrevBtn.setAttribute('aria-label', 'Previous move');
+        const PrevIcon = document.createElement('i');
+        PrevIcon.setAttribute('data-lucide', 'chevron-left');
+        PrevBtn.appendChild(PrevIcon);
+        PrevBtn.addEventListener('click', () => {
+            this.StopReviewAutoPlay();
+            this.SelectHistoryFrame(Math.max(Zero, this.ViewedFrameIndex - One));
+        });
+
+        const PlayBtn = document.createElement('button');
+        PlayBtn.type = 'button';
+        PlayBtn.className = 'PrimaryButton';
+        const PlayIcon = document.createElement('i');
+        PlayIcon.setAttribute('data-lucide', this.ReviewAutoPlaying ? 'pause' : 'play');
+        const PlayLabel = document.createElement('span');
+        PlayLabel.textContent = this.ReviewAutoPlaying ? 'Pause' : 'Play';
+        PlayBtn.appendChild(PlayIcon);
+        PlayBtn.appendChild(PlayLabel);
+        PlayBtn.addEventListener('click', () => this.ToggleReviewAutoPlay());
+
+        const NextBtn = document.createElement('button');
+        NextBtn.type = 'button';
+        NextBtn.className = 'HistoryButton';
+        NextBtn.disabled = this.ViewedFrameIndex >= MaxFrame;
+        NextBtn.setAttribute('aria-label', 'Next move');
+        const NextIcon = document.createElement('i');
+        NextIcon.setAttribute('data-lucide', 'chevron-right');
+        NextBtn.appendChild(NextIcon);
+        NextBtn.addEventListener('click', () => {
+            this.StopReviewAutoPlay();
+            this.SelectHistoryFrame(Math.min(MaxFrame, this.ViewedFrameIndex + One));
+        });
+
+        Controls.appendChild(PrevBtn);
+        Controls.appendChild(PlayBtn);
+        Controls.appendChild(NextBtn);
+        this.BoardReviewBarBox.appendChild(Controls);
+
+        const Summary = document.createElement('span');
+        Summary.className = 'BoardReviewMoveText';
+        if (MoveReview) {
+            const PlainMove = MoveReview.PlayedPlain || GameReviewEngine.DescribeSanMove(MoveReview.PlayedSan);
+            const Actor = MoveReview.HeaderLabel || (MoveReview.MoverIsWhite ? 'White' : 'Black');
+            Summary.textContent = `${Actor}: ${PlainMove} · ${MoveReview.Classification.Label}`;
+        } else {
+            Summary.textContent = 'Starting position — tap Play to listen';
+        }
+        this.BoardReviewBarBox.appendChild(Summary);
+        this.RefreshIcons();
+    }
+
+    // Synchronizes the live eval bar, coach explanation card, spoken TTS narration, and best-move arrow.
     SyncReviewForViewedFrame() {
         // Exits if no completed Game Review report is active.
         if (!this.ActiveReviewReport) {
             return;
+        }
+        if (this.ReviewAutoTimerId) {
+            clearTimeout(this.ReviewAutoTimerId);
+            this.ReviewAutoTimerId = null;
         }
         this.UpdateEvalBarForFrame(this.ViewedFrameIndex);
         this.StopReviewLineReplay();
@@ -3921,11 +4073,32 @@ class Controller {
         if (MoveReview && !MoveReview.AiCoachText) {
             this.RequestAiReviewExplanation(MoveReview);
         }
+        this.RenderBoardReviewBar();
         this.RenderGameReviewPanel();
         if (MoveReview && MoveReview.BestMoveUci && MoveReview.BestMoveUci.length >= Four) {
             this.Board.SetReviewArrow(MoveReview.BestMoveUci.slice(Zero, Two), MoveReview.BestMoveUci.slice(Two, Four));
         } else {
             this.Board.SetReviewArrow(null, null);
+        }
+
+        // Automatically speaks the current move's plain-English coach explanation via Web Speech API.
+        if (MoveReview && this.Feedback) {
+            const SourceState = this.ReviewingGame || this.State;
+            const BotElo = SourceState ? (SourceState.BotElo || DefaultBotElo) : DefaultBotElo;
+            const SpokenText = MoveReview.AiCoachText || MoveReview.CoachText;
+            const Spoken = this.Feedback.SpeakBotLine(SpokenText, BotElo, () => {
+                if (this.ReviewAutoPlaying) {
+                    this.ScheduleNextReviewAutoStep();
+                }
+            });
+            if (!Spoken && this.ReviewAutoPlaying) {
+                this.ReviewAutoTimerId = setTimeout(() => {
+                    this.ReviewAutoTimerId = null;
+                    this.ScheduleNextReviewAutoStep();
+                }, ReviewAutoFallbackMs);
+            }
+        } else if (this.ReviewAutoPlaying) {
+            this.ScheduleNextReviewAutoStep();
         }
     }
 
@@ -3988,6 +4161,19 @@ class Controller {
         Identity.appendChild(BotIcon);
         Identity.appendChild(TitleSpan);
         Header.appendChild(Identity);
+        if (this.ActiveReviewReport && !this.ReviewScanning) {
+            const HeaderPlayBtn = document.createElement('button');
+            HeaderPlayBtn.type = 'button';
+            HeaderPlayBtn.className = 'HistoryButton';
+            const HPlayIcon = document.createElement('i');
+            HPlayIcon.setAttribute('data-lucide', this.ReviewAutoPlaying ? 'pause' : 'play');
+            const HPlayLabel = document.createElement('span');
+            HPlayLabel.textContent = this.ReviewAutoPlaying ? 'Pause' : 'Play';
+            HeaderPlayBtn.appendChild(HPlayIcon);
+            HeaderPlayBtn.appendChild(HPlayLabel);
+            HeaderPlayBtn.addEventListener('click', () => this.ToggleReviewAutoPlay());
+            Header.appendChild(HeaderPlayBtn);
+        }
         Panel.appendChild(Header);
 
         // Displays a live Stockfish scan progress bar while analysis is running.
@@ -4048,7 +4234,8 @@ class Controller {
                     if (BestUci && BestUci.length >= Four) {
                         this.Board.SetReviewArrow(BestUci.slice(Zero, Two), BestUci.slice(Two, Four));
                     }
-                    this.RetryMistakeState.FeedbackText = `Best move was ${this.RetryMistakeState.BestMoveSan}. Play it on the board or exit retry.`;
+                    const BestPlain = GameReviewEngine.DescribeSanMove(this.RetryMistakeState.BestMoveSan);
+                    this.RetryMistakeState.FeedbackText = `Best move was ${BestPlain}. Play it on the board or exit retry.`;
                     this.RenderGameReviewPanel();
                 });
                 RetryBtns.appendChild(ShowBtn);
@@ -4067,7 +4254,8 @@ class Controller {
             MoveRow.className = 'ReviewCoachMoveRow';
             const MoveLabel = document.createElement('strong');
             const ActorTag = MoveReview.HeaderLabel || (MoveReview.MoverIsWhite ? 'White' : 'Black');
-            MoveLabel.textContent = `${ActorTag}: ${MoveReview.PlayedSan}`;
+            const PlainPlayed = MoveReview.PlayedPlain || GameReviewEngine.DescribeSanMove(MoveReview.PlayedSan);
+            MoveLabel.textContent = `${ActorTag}: ${PlainPlayed}`;
             const Pill = document.createElement('span');
             Pill.className = `ReviewClassPill ReviewClass_${MoveReview.Classification.Key}`;
             Pill.textContent = `${MoveReview.Classification.Label} ${MoveReview.Classification.Symbol}`;
@@ -5580,6 +5768,7 @@ class Controller {
 
         // Plays the wrong move on the board, animates the opponent's sharpest refutation, then rewinds cleanly.
         const TriedSan = this.ReviewEngine.UciToSan(BeforeFen, MoveUci);
+        const TriedPlain = GameReviewEngine.DescribeSanMove(TriedSan);
         this.Busy = true;
         this.Board.TriggerBoardShake();
         this.Feedback.PlayIllegal();
@@ -5589,7 +5778,7 @@ class Controller {
         this.GameControlsBox.classList.add('Hidden');
         this.MoveListBox.classList.add('Hidden');
         this.PostGameControlsBox.classList.add('Hidden');
-        this.LessonStepFeedback = `**Not quite** — \`${TriedSan}\` misses the key idea. Checking opponent's punishment...`;
+        this.LessonStepFeedback = `**Not quite** — ${TriedPlain} misses the key idea. Checking opponent's punishment...`;
         this.RenderLessonsPanel();
         this.Bot.AnalyzePositionAsync(WrongFen, (Analysis) => {
             if (this.LessonPhase !== 'walkthrough') {
@@ -5598,13 +5787,14 @@ class Controller {
             const RefutUci = Analysis && Analysis.BestMove && Analysis.BestMove.length >= Four ? Analysis.BestMove : '';
             if (RefutUci) {
                 const RefutSan = this.ReviewEngine.UciToSan(WrongFen, RefutUci);
+                const RefutPlain = GameReviewEngine.DescribeSanMove(RefutSan);
                 this.Game.ApplyBotMove(RefutUci);
                 this.Feedback.PlayCapture();
                 this.ApplyState(this.Game.GetState());
                 this.GameControlsBox.classList.add('Hidden');
                 this.MoveListBox.classList.add('Hidden');
                 this.PostGameControlsBox.classList.add('Hidden');
-                this.LessonStepFeedback = `**Why \`${TriedSan}\` fails:** Opponent punishes with \`${RefutSan}\`! Rewinding so you can try again...`;
+                this.LessonStepFeedback = `**Why ${TriedPlain} fails:** Opponent punishes with **${RefutPlain}**! Rewinding so you can try again...`;
                 this.RenderLessonsPanel();
             }
             this.ClearLessonAdvanceTimer();

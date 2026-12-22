@@ -242,15 +242,21 @@ class FeedbackManager {
         this.Vibrate(VibrateTapMs);
     }
 
-    // Speaks a bot dialogue line via the browser Web Speech API when sound is enabled.
-    SpeakBotLine(Text, BotElo) {
-        // Exits cleanly if muted, empty, or speechSynthesis is unavailable.
+    // Speaks a bot or coach dialogue line via Web Speech API and optionally invokes OnEnded when finished.
+    SpeakBotLine(Text, BotElo, OnEnded) {
+        // Exits cleanly if muted, empty, or speechSynthesis is unavailable, returning false when not spoken.
         if (this.Muted || !Text || typeof window === 'undefined' || !window.speechSynthesis || typeof SpeechSynthesisUtterance !== 'function') {
-            return;
+            return false;
         }
         try {
             window.speechSynthesis.cancel();
-            const CleanSpeech = String(Text).replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim();
+            const Humanized = (typeof GameReviewEngine === 'function' && typeof GameReviewEngine.HumanizeChessText === 'function')
+                ? GameReviewEngine.HumanizeChessText(Text)
+                : String(Text);
+            const CleanSpeech = String(Humanized).replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim();
+            if (!CleanSpeech) {
+                return false;
+            }
             const Utterance = new SpeechSynthesisUtterance(CleanSpeech);
             const Rating = Number(BotElo) || DefaultBotElo;
             if (Rating <= TtsChaoticMaxElo) {
@@ -263,9 +269,21 @@ class FeedbackManager {
                 Utterance.pitch = TtsPitchNeutral;
                 Utterance.rate = TtsRateNeutral;
             }
+            if (typeof OnEnded === 'function') {
+                let Fired = false;
+                const Done = () => {
+                    if (!Fired) {
+                        Fired = true;
+                        OnEnded();
+                    }
+                };
+                Utterance.onend = Done;
+                Utterance.onerror = Done;
+            }
             window.speechSynthesis.speak(Utterance);
+            return true;
         } catch (Error) {
-            // Ignores browser speech synthesis restrictions cleanly.
+            return false;
         }
     }
 
