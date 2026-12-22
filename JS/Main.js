@@ -353,9 +353,6 @@ class Controller {
         if (this.ReviewGameButton) {
             this.ReviewGameButton.addEventListener('click', () => this.StartGameReview());
         }
-        if (this.SidebarLogo) {
-            this.SidebarLogo.addEventListener('click', GuardedReturnToSetup);
-        }
         if (this.SidebarHomeButton) {
             this.SidebarHomeButton.addEventListener('click', GuardedReturnToSetup);
         }
