@@ -2334,6 +2334,49 @@
         grid-template-columns: var(--FullFr);
     }
 
+    .GamesArchivePanelCard {
+        min-height: auto;
+    }
+
+    .GamesArchiveToolbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: var(--RowGap);
+    }
+
+    .GamesSearchWrap,
+    .GamesArchiveModeSelect {
+        width: var(--FullPercent);
+        min-width: var(--Zero);
+    }
+
+    .GamesFilterPills {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(var(--Zero), var(--FullFr)));
+        gap: var(--CoordOffsetX);
+        width: var(--FullPercent);
+    }
+
+    .GamesFilterPills .PrimaryButton,
+    .GamesFilterPills .SecondaryButton {
+        width: var(--FullPercent);
+        padding: var(--MobileControlPadding) var(--CoordOffsetX);
+    }
+
+    .GameArchiveCard {
+        padding: var(--MobilePanelPadding);
+        gap: var(--RowGap);
+    }
+
+    .GameArchiveCardActions {
+        width: var(--FullPercent);
+    }
+
+    .GameArchiveCardActions .PrimaryButton,
+    .GameArchiveCardActions .DangerButton {
+        flex: var(--One);
+    }
+
     .AcademyLeftColumn {
         position: static;
     }

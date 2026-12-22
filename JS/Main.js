@@ -292,6 +292,7 @@ class Controller {
         this.GamesArchiveSmartIds = null;
         this.GamesArchiveSearchTimerId = null;
         this.GamesArchiveSearchRunId = Zero;
+        this.NamingGameIds = {};
         this.LessonsBox = document.getElementById('LessonsPanel');
         this.TournamentBox = document.getElementById('TournamentPanel');
         this.ToolsBox = document.getElementById('ToolsPanel');
@@ -2047,11 +2048,13 @@ class Controller {
             OpponentLabel = `${GetBotName(State.BotElo)} (${State.BotElo})`;
             ModeName = 'bot';
         }
+        const ExistingRecord = this.Store.GetGameById(this.ActiveGameId);
         const Record = {
             Id: this.ActiveGameId,
             CreatedAt: this.ActiveGameCreatedAt || Date.now(),
             UpdatedAt: Date.now(),
             Mode: ModeName,
+            AiTitle: (ExistingRecord && ExistingRecord.AiTitle) ? ExistingRecord.AiTitle : '',
             OpponentLabel: OpponentLabel,
             OpeningName: this.Openings.DetectOpening(State.SanHistory || []),
             PlayerColor: State.PlayerColor || 'w',
@@ -2083,6 +2086,9 @@ class Controller {
         const NextPlayStreak = this.StatsView ? this.StatsView.ComputeDailyStreakInfo(this.Store.LoadGames()) : null;
         if (PrevPlayStreak && NextPlayStreak && NextPlayStreak.Days > PrevPlayStreak.Days) {
             this.ShowStreakCelebration(PrevPlayStreak.Days, NextPlayStreak.Days, 'd', PrevPlayStreak.Status === 'frozen', 'Play Streak');
+        }
+        if (Record.GameOver && !Record.AiTitle && !this.NamingGameIds[Record.Id]) {
+            this.RequestAiGameTitle(Record);
         }
         this.RenderSavedGamesSidebar();
     }
@@ -2413,6 +2419,35 @@ class Controller {
         this.UpdateSidebarNavActive('settings');
     }
 
+    // Quietly asks the AI to generate a memorable short title for a finished game and saves it.
+    RequestAiGameTitle(Record) {
+        // Deduplicates per game ID and persists Record.AiTitle when the reply arrives.
+        if (!Record || !Record.Id || !this.AiCoach) {
+            return;
+        }
+        this.NamingGameIds[Record.Id] = true;
+        const TargetId = Record.Id;
+        this.AiCoach.NameCompletedGame({
+            Opponent: Record.OpponentLabel || 'Opponent',
+            PlayerSide: Record.PlayerColor === 'b' ? 'Black' : 'White',
+            Opening: Record.OpeningName || 'Standard',
+            Result: Record.Result || '',
+            Moves: Math.ceil((Record.History || []).length / Two),
+            Variant: Record.Variant || 'standard'
+        }).then((TitleText) => {
+            if (!TitleText) {
+                return;
+            }
+            const Latest = this.Store.GetGameById(TargetId);
+            if (!Latest) {
+                return;
+            }
+            Latest.AiTitle = TitleText;
+            this.Store.SaveGame(Latest);
+            this.RenderSavedGamesSidebar();
+        });
+    }
+
     // Schedules a silent semantic search over saved games without altering input focus.
     TriggerSmartGamesSearch(QueryText, Immediate) {
         // Debounces queries for natural-language matching and updates only the archive grid.
@@ -2433,7 +2468,7 @@ class Controller {
             const AllGames = this.Store.LoadGames();
             const Summaries = AllGames.map((Item) => ({
                 Id: Item.Id,
-                Opponent: Item.OpponentLabel || 'Saved Game',
+                Opponent: `${Item.AiTitle ? `${Item.AiTitle} — ` : ''}${Item.OpponentLabel || 'Saved Game'}`,
                 Mode: Item.Mode || (Item.IsMultiplayer ? 'multiplayer' : (Item.IsSandbox ? 'sandbox' : 'bot')),
                 Color: Item.PlayerColor === 'b' ? 'Black' : 'White',
                 Outcome: this.ClassifySavedOutcome(Item).Label,
@@ -2493,6 +2528,7 @@ class Controller {
         const Terms = CleanQuery.split(/\s+/).filter(Boolean);
         return Filtered.filter((Item) => {
             const Haystack = [
+                Item.AiTitle || '',
                 Item.OpponentLabel || '',
                 Item.OpeningName || '',
                 Item.Result || '',
@@ -2592,9 +2628,9 @@ class Controller {
         });
         SearchWrap.appendChild(SearchIcon);
         SearchWrap.appendChild(SearchInput);
+        Toolbar.appendChild(SearchWrap);
         Toolbar.appendChild(PillsRow);
         Toolbar.appendChild(ModeSelect);
-        Toolbar.appendChild(SearchWrap);
         Panel.appendChild(Toolbar);
 
         const ResultsBox = document.createElement('div');
@@ -2638,7 +2674,7 @@ class Controller {
             const Top = document.createElement('div');
             Top.className = 'GameArchiveCardTop';
             const Name = document.createElement('strong');
-            Name.textContent = Record.OpponentLabel || 'Saved Game';
+            Name.textContent = Record.AiTitle || Record.OpponentLabel || 'Saved Game';
             const Pill = document.createElement('span');
             Pill.className = `SavedGamePill ${Outcome.ClassName}`;
             Pill.textContent = Outcome.Label;
@@ -2650,8 +2686,9 @@ class Controller {
             const DateStr = this.Store.FormatTimestamp(Record.UpdatedAt || Record.CreatedAt);
             const Meta = document.createElement('div');
             Meta.className = 'LessonCourseMeta';
+            const OppPart = Record.AiTitle && Record.OpponentLabel ? `vs ${Record.OpponentLabel} · ` : '';
             const OpeningPart = Record.OpeningName ? `${Record.OpeningName} · ` : '';
-            Meta.textContent = `${OpeningPart}${MoveCount} moves${DateStr ? ` · ${DateStr}` : ''}`;
+            Meta.textContent = `${OppPart}${OpeningPart}${MoveCount} moves${DateStr ? ` · ${DateStr}` : ''}`;
             Card.appendChild(Meta);
 
             const Bottom = document.createElement('div');
@@ -3743,12 +3780,7 @@ class Controller {
                 return;
             }
             this.PuzzleSolved = true;
-            const PrevPuzzleStreak = this.Puzzles.Stats.Streak || Zero;
             this.Puzzles.RecordSolved(this.PuzzleHadMistake, this.ActivePuzzle.Rating);
-            const NextPuzzleStreak = this.Puzzles.Stats.Streak || Zero;
-            if (NextPuzzleStreak > PrevPuzzleStreak) {
-                this.ShowStreakCelebration(PrevPuzzleStreak, NextPuzzleStreak, '', false, 'Puzzle Streak');
-            }
             this.Status.SetMessage('Puzzle solved!');
             this.Status.Render(this.State);
             this.Board.SetMood('MoodVictory');
@@ -3850,23 +3882,9 @@ class Controller {
             StatsRow.appendChild(ScoreBadge);
             StatsRow.appendChild(StrikeBadge);
         } else {
-            const PuzzleStreak = this.Puzzles.Stats.Streak || Zero;
-            const StreakBadge = document.createElement('span');
-            StreakBadge.className = PuzzleStreak > Zero
-                ? 'Badge BadgeYourTurn InlineStreakBadge'
-                : 'Badge InlineStreakBadge StreakNoneBadge';
-            const StreakIcon = document.createElement('img');
-            StreakIcon.className = 'InlineStreakIcon';
-            StreakIcon.src = PuzzleStreak > Zero ? 'Assets/Icons/Streak.svg' : 'Assets/Icons/StreakNone.svg';
-            StreakIcon.alt = '';
-            const StreakText = document.createElement('span');
-            StreakText.textContent = `Streak: ${PuzzleStreak}`;
-            StreakBadge.appendChild(StreakIcon);
-            StreakBadge.appendChild(StreakText);
             const SolvedBadge = document.createElement('span');
-            SolvedBadge.className = 'Badge';
+            SolvedBadge.className = 'Badge BadgeYourTurn';
             SolvedBadge.textContent = `Solved: ${this.Puzzles.Stats.Solved}`;
-            StatsRow.appendChild(StreakBadge);
             StatsRow.appendChild(SolvedBadge);
         }
         Panel.appendChild(StatsRow);

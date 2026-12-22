@@ -136,6 +136,16 @@ class AiCoachClient {
         }
     }
 
+    // Generates a short, memorable 3-to-5 word title for a completed chess game.
+    async NameCompletedGame(Params) {
+        // Calls /api/Coach in name_game mode and returns a clean plain-text title or empty string.
+        const RawText = await this.PostCoachRequest(Object.assign({ Mode: 'name_game' }, Params));
+        if (!RawText) {
+            return '';
+        }
+        return RawText.replace(/["'`*#]+/g, '').replace(/[.!?]+$/g, '').trim().slice(Zero, 55);
+    }
+
     // Performs silent semantic search over saved game metadata and returns matching IDs or null on fallback.
     async SearchSavedGames(QueryText, GameSummaries) {
         // Calls /api/Coach in search_games mode and safely parses a JSON array of matching game IDs.

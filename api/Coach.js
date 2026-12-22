@@ -30,6 +30,16 @@ function BuildUserPrompt(Body) {
     const HistoryBlock = Body.PlayerHistoryDigest
         ? `\nStudent's recent games & habits (last 10 games):\n${String(Body.PlayerHistoryDigest).slice(0, 950)}\n`
         : '';
+    if (Mode === 'name_game') {
+        return `Create a short, memorable, dramatic title (3 to 5 words max) for this finished chess game.\n`
+            + `Opponent: ${Body.Opponent || 'Opponent'}\n`
+            + `Player side: ${Body.PlayerSide || 'White'}\n`
+            + `Opening: ${Body.Opening || 'Standard'}\n`
+            + `Result: ${Body.Result || ''}\n`
+            + `Total moves: ${Body.Moves || 0}\n`
+            + `Variant: ${Body.Variant || 'standard'}\n`
+            + 'Return ONLY the plain 3-to-5 word title text (no quotes, no punctuation at the end, no chess notation, no markdown). Example: The Italian Back-Rank Ambush';
+    }
     if (Mode === 'search_games') {
         const Query = String(Body.Query || '').trim().slice(0, MaxQuestionChars);
         const Catalog = String(Body.GamesCatalog || '').slice(0, 6500);
