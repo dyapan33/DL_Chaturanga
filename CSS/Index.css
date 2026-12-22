@@ -14,13 +14,15 @@
     display: flex;
     flex-direction: column;
     gap: var(--ColumnGap);
-    position: sticky;
+    position: fixed;
     top: var(--Zero);
+    left: var(--Zero);
     height: var(--FullHeight);
+    z-index: var(--DrawerBackdropZIndex);
     overflow-y: auto;
     overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
-    transition: margin-left var(--MediumTransition) var(--SpringCurve), transform var(--MediumTransition) var(--SpringCurve);
+    transition: transform var(--MediumTransition) var(--SpringCurve);
 }
 
 .AppSidebar > * {
@@ -28,7 +30,7 @@
 }
 
 .AppSidebar.SidebarCollapsed {
-    margin-left: calc(var(--SidebarWidth) * var(--NegativeOne));
+    transform: translateX(var(--NegativeFullPercent));
 }
 
 .SidebarHeader {
@@ -353,6 +355,13 @@
     align-items: flex-start;
     gap: var(--LayoutGap);
     padding: var(--TopBarPadX);
+    margin-left: var(--SidebarWidth);
+    width: calc(var(--FullPercent) - var(--SidebarWidth));
+    transition: margin-left var(--MediumTransition) var(--SpringCurve), width var(--MediumTransition) var(--SpringCurve);
+}
+
+.AppSidebar.SidebarCollapsed ~ .Layout {
+    margin-left: var(--Zero);
     width: var(--FullPercent);
 }
 
@@ -2059,6 +2068,7 @@
     .Layout {
         padding: var(--MobileMenuTopPad) var(--MobileGap) var(--MobilePanelPadding);
         gap: var(--MobileGap);
+        margin-left: var(--Zero);
         width: var(--FullPercent);
     }
 
