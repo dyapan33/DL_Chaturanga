@@ -4322,27 +4322,80 @@ a.DangerButton {
     }
 
     /* Mobile Stats & Achievements Wall */
-    .StatsHeroGrid {
+    .StatsHeroGrid,
+    .ReviewAccuracyGrid {
+        display: grid;
         grid-template-columns: repeat(2, minmax(var(--Zero), var(--FullFr)));
         gap: 7px;
+        width: var(--FullPercent);
+        box-sizing: border-box;
     }
 
     .StatsHeroGrid .ReviewAccuracyCard,
     .ReviewAccuracyGrid .ReviewAccuracyCard {
         padding: 9px;
+        width: var(--FullPercent);
         min-width: var(--Zero);
+        max-width: var(--FullPercent);
+        box-sizing: border-box;
     }
 
     .ReviewAccuracyValue {
         font-size: 19px;
+        overflow-wrap: anywhere;
+    }
+
+    .ReviewAccuracyLabel,
+    .ReviewAccuracySub {
+        overflow-wrap: anywhere;
+    }
+
+    .StatsSectionBox {
+        padding: 11px;
+        box-sizing: border-box;
+        overflow: hidden;
+    }
+
+    .StatsSectionBox svg {
+        width: var(--FullPercent);
+        max-width: var(--FullPercent);
+        height: auto;
+        display: block;
+    }
+
+    .StatsOpeningRow,
+    .MaterialSideLine,
+    .BotSpeechBubble,
+    .NameWithBadgesRow {
+        flex-wrap: wrap;
+        gap: 7px;
+        min-width: var(--Zero);
+        max-width: var(--FullPercent);
+        box-sizing: border-box;
+    }
+
+    .ClockBarRow {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(var(--Zero), var(--FullFr)));
+        gap: 7px;
+        width: var(--FullPercent);
+        box-sizing: border-box;
+    }
+
+    .BotPreviewInfo {
+        min-width: var(--Zero);
+        flex: var(--One);
+        overflow-wrap: anywhere;
     }
 
     .TrophyWallGrid {
+        display: grid;
         grid-template-columns: var(--FullFr);
         gap: 9px;
     }
 
     .StatsSectionBox .GamesFilterPills {
+        display: grid;
         grid-template-columns: repeat(3, minmax(var(--Zero), var(--FullFr)));
     }
 
