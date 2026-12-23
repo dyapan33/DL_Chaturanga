@@ -267,19 +267,178 @@ class StatsDashboardView {
         return WinStreak;
     }
 
-    // Computes estimated local Elo, W/L/D splits, daily streak, game win streak, recent form, and top openings.
+    // Reads the user's selected rating system ('elo', 'glicko1', or 'glicko2') from ValexChessSettings_v1.
+    GetActiveRatingSystem() {
+        const SettingsKey = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.Settings : 'ValexChessSettings_v1';
+        if (typeof localStorage === 'undefined' || typeof localStorage.getItem !== 'function') {
+            return 'elo';
+        }
+        try {
+            const Raw = localStorage.getItem(SettingsKey);
+            const Parsed = Raw ? JSON.parse(Raw) : null;
+            if (Parsed && (Parsed.RatingSystem === 'glicko1' || Parsed.RatingSystem === 'glicko2')) {
+                return Parsed.RatingSystem;
+            }
+        } catch (Error) {
+            // Defaults cleanly to standard Elo when settings are unavailable.
+        }
+        return 'elo';
+    }
+
+    // Updates a Glicko-1 { Rating, Rd } state after a single game against (OppRating, OppRd) with Score in {0, 0.5, 1}.
+    StepGlicko1(State, OppRating, OppRd, Score) {
+        const Q = Math.LN10 / 400;
+        const MinRd = 30;
+        const MaxRd = 350;
+        const CurR = Number(State.Rating) || StatsBaseElo;
+        const CurRd = Math.max(MinRd, Math.min(MaxRd, Number(State.Rd) || MaxRd));
+        const G = One / Math.sqrt(One + (Three * Q * Q * OppRd * OppRd) / (Math.PI * Math.PI));
+        const Exp = One / (One + Math.pow(StatsEloExpBase, (-G * (CurR - OppRating)) / StatsEloScale));
+        const D2Inv = Q * Q * G * G * Exp * (One - Exp);
+        const InvRd2 = One / (CurRd * CurRd);
+        const NextRd = Math.max(MinRd, Math.min(MaxRd, Math.sqrt(One / (InvRd2 + D2Inv))));
+        const NextR = Math.max(StatsMinElo, Math.round(CurR + (Q / (InvRd2 + D2Inv)) * G * (Score - Exp)));
+        return { Rating: NextR, Rd: NextRd, Vol: State.Vol || 0.06 };
+    }
+
+    // Updates a Glicko-2 { Rating, Rd, Vol } state after a single game using Mark Glickman's Illinois algorithm.
+    StepGlicko2(State, OppRating, OppRd, Score) {
+        const Scale = 173.7178;
+        const Tau = 0.5;
+        const Eps = 0.000001;
+        const MinRd = 30;
+        const MaxRd = 350;
+        const CurR = Number(State.Rating) || StatsBaseElo;
+        const CurRd = Math.max(MinRd, Math.min(MaxRd, Number(State.Rd) || MaxRd));
+        const Sigma = Number(State.Vol) || 0.06;
+
+        const Mu = (CurR - 1500) / Scale;
+        const Phi = CurRd / Scale;
+        const MuJ = (OppRating - 1500) / Scale;
+        const PhiJ = OppRd / Scale;
+
+        const G = One / Math.sqrt(One + (Three * PhiJ * PhiJ) / (Math.PI * Math.PI));
+        const E = One / (One + Math.exp(-G * (Mu - MuJ)));
+        const V = One / (G * G * E * (One - E));
+        const Delta = V * G * (Score - E);
+
+        const A0 = Math.log(Sigma * Sigma);
+        const F = (X) => {
+            const Ex = Math.exp(X);
+            const Num = Ex * (Delta * Delta - Phi * Phi - V - Ex);
+            const Den = (One + One) * Math.pow(Phi * Phi + V + Ex, One + One);
+            return (Num / Den) - ((X - A0) / (Tau * Tau));
+        };
+
+        let A = A0;
+        let B = Zero;
+        if (Delta * Delta > Phi * Phi + V) {
+            B = Math.log(Delta * Delta - Phi * Phi - V);
+        } else {
+            let K = One;
+            while (F(A0 - K * Tau) < Zero && K < 35) {
+                K += One;
+            }
+            B = A0 - K * Tau;
+        }
+        let Fa = F(A);
+        let Fb = F(B);
+        let Iter = Zero;
+        while (Math.abs(B - A) > Eps && Iter < 45) {
+            Iter += One;
+            const C = A + ((A - B) * Fa) / (Fb - Fa);
+            const Fc = F(C);
+            if (Fc * Fb <= Zero) {
+                A = B;
+                Fa = Fb;
+            } else {
+                Fa = Fa / (One + One);
+            }
+            B = C;
+            Fb = Fc;
+        }
+        const NextSigma = Math.exp(A / (One + One));
+        const PhiStar = Math.sqrt(Phi * Phi + NextSigma * NextSigma);
+        const NextPhi = One / Math.sqrt((One / (PhiStar * PhiStar)) + (One / V));
+        const NextMu = Mu + NextPhi * NextPhi * G * (Score - E);
+        const NextR = Math.max(StatsMinElo, Math.round(NextMu * Scale + 1500));
+        const NextRd = Math.max(MinRd, Math.min(MaxRd, NextPhi * Scale));
+        return { Rating: NextR, Rd: NextRd, Vol: NextSigma };
+    }
+
+    // Applies one game outcome to a rating tracker under the active RatingSystem ('elo', 'glicko1', or 'glicko2').
+    StepValexRating(State, OppElo, ActualScore, RatingSystem) {
+        const OppRd = 75;
+        if (RatingSystem === 'glicko1') {
+            return this.StepGlicko1(State, OppElo, OppRd, ActualScore);
+        }
+        if (RatingSystem === 'glicko2') {
+            return this.StepGlicko2(State, OppElo, OppRd, ActualScore);
+        }
+        const CurR = Number(State.Rating) || StatsBaseElo;
+        const Expected = One / (One + Math.pow(StatsEloExpBase, (OppElo - CurR) / StatsEloScale));
+        const NextR = Math.max(StatsMinElo, Math.round(CurR + StatsEloKFactor * (ActualScore - Expected)));
+        return { Rating: NextR, Rd: State.Rd || 350, Vol: State.Vol || 0.06 };
+    }
+
+    // Classifies a saved game record into 'bullet', 'blitz', 'rapid', or 'classical' (unlimited time).
+    ClassifyTimeControl(Record) {
+        const BaseSec = Number(Record && Record.TimeControlSeconds) || Zero;
+        const IncSec = Number(Record && Record.IncrementSeconds) || Zero;
+        if (BaseSec <= Zero) {
+            return 'classical';
+        }
+        const EstMoves = 40;
+        const EstTotal = BaseSec + (EstMoves * IncSec);
+        if (EstTotal < 180) {
+            return 'bullet';
+        }
+        if (EstTotal < 600) {
+            return 'blitz';
+        }
+        if (EstTotal < 1800) {
+            return 'rapid';
+        }
+        return 'classical';
+    }
+
+    // Builds an initial per-time-control rating tracker for Bullet, Blitz, Rapid, and Classical.
+    CreateTimeSplitTrackers() {
+        const MakeBucket = () => ({
+            ValexElo: StatsBaseElo,
+            ValexRd: 350,
+            ValexVol: 0.06,
+            ValexGames: Zero,
+            FideElo: FideBaseElo,
+            FideGames: Zero,
+            FideProvOppSum: Zero,
+            FideProvScoreSum: Zero,
+            FideReachedMaster: false
+        });
+        return {
+            bullet: MakeBucket(),
+            blitz: MakeBucket(),
+            rapid: MakeBucket(),
+            classical: MakeBucket()
+        };
+    }
+
+    // Computes estimated local Elo/Glicko, W/L/D splits, time-control splits, daily streak, game win streak, recent form, and top openings.
     ComputeStats(Games, PuzzleStats) {
         // Filters finished non-sandbox games in chronological order for rating progression.
         const Finished = (Games || [])
             .filter((Item) => Item && Item.GameOver && !Item.IsSandbox)
             .slice()
             .sort((A, B) => (A.CreatedAt || Zero) - (B.CreatedAt || Zero));
+        const RatingSystem = this.GetActiveRatingSystem();
+        let OverallState = { Rating: StatsBaseElo, Rd: 350, Vol: 0.06 };
         let Rating = StatsBaseElo;
         let FideRating = FideBaseElo;
         let FideGamesPlayed = Zero;
         let FideProvisionalOppSum = Zero;
         let FideProvisionalScoreSum = Zero;
         let FideReachedMaster = false;
+        const TimeSplits = this.CreateTimeSplitTrackers();
         let VoidedGamesCount = Zero;
         let Wins = Zero;
         let Losses = Zero;
@@ -308,10 +467,24 @@ class StatsDashboardView {
             if (GameTs > ResetTs && !IsFairPlayVoided) {
                 const ActualScore = Outcome === 'win' ? One : (Outcome === 'draw' ? StatsDrawScore : Zero);
                 const OppElo = Record.IsMultiplayer ? StatsMultiplayerElo : (Number(Record.BotElo) || DefaultBotElo);
-                const Expected = One / (One + Math.pow(StatsEloExpBase, (OppElo - Rating) / StatsEloScale));
-                Rating = Math.max(StatsMinElo, Math.round(Rating + StatsEloKFactor * (ActualScore - Expected)));
+                OverallState = this.StepValexRating(OverallState, OppElo, ActualScore, RatingSystem);
+                Rating = OverallState.Rating;
 
-                // Updates FIDE Elo only on qualifying standard games using Article 8.2 provisional Rp then K=40/20/10.
+                // Updates per-time-control rating bucket (Bullet, Blitz, Rapid, Classical) using the active RatingSystem.
+                const TcKey = this.ClassifyTimeControl(Record);
+                const Bucket = TimeSplits[TcKey] || TimeSplits.classical;
+                const NextBucket = this.StepValexRating(
+                    { Rating: Bucket.ValexElo, Rd: Bucket.ValexRd, Vol: Bucket.ValexVol },
+                    OppElo,
+                    ActualScore,
+                    RatingSystem
+                );
+                Bucket.ValexElo = NextBucket.Rating;
+                Bucket.ValexRd = NextBucket.Rd;
+                Bucket.ValexVol = NextBucket.Vol;
+                Bucket.ValexGames += One;
+
+                // Updates FIDE Elo (overall + per-time-control) on qualifying standard games.
                 if (this.IsFideQualifyingRecord(Record)) {
                     const RawFideOpp = Record.IsMultiplayer
                         ? (FideGamesPlayed >= FideProvisionalGames ? FideRating : StatsMultiplayerElo)
@@ -338,6 +511,29 @@ class StatsDashboardView {
                     }
                     if (FideRating >= FideMasterThreshold) {
                         FideReachedMaster = true;
+                    }
+
+                    Bucket.FideGames += One;
+                    if (Bucket.FideGames <= FideProvisionalGames) {
+                        Bucket.FideProvOppSum += FideOppElo;
+                        Bucket.FideProvScoreSum += ActualScore;
+                        const BAvgOpp = Bucket.FideProvOppSum / Bucket.FideGames;
+                        const BScoreRatio = Bucket.FideProvScoreSum / Bucket.FideGames;
+                        const BPerfOffset = this.ComputeFidePerformanceOffset(BScoreRatio);
+                        Bucket.FideElo = Math.max(StatsMinElo, Math.round(BAvgOpp + BPerfOffset));
+                    } else {
+                        const BCapped = Math.max(-FideDiffCap, Math.min(FideDiffCap, FideOppElo - Bucket.FideElo));
+                        const BExp = One / (One + Math.pow(StatsEloExpBase, BCapped / StatsEloScale));
+                        let BK = FideKStandard;
+                        if (Bucket.FideReachedMaster) {
+                            BK = FideKMaster;
+                        } else if (Bucket.FideGames <= FideNewGamesLimit && Bucket.FideElo < FideKNewCeiling) {
+                            BK = FideKNew;
+                        }
+                        Bucket.FideElo = Math.max(StatsMinElo, Math.round(Bucket.FideElo + BK * (ActualScore - BExp)));
+                    }
+                    if (Bucket.FideElo >= FideMasterThreshold) {
+                        Bucket.FideReachedMaster = true;
                     }
                 }
             }
@@ -384,9 +580,12 @@ class StatsDashboardView {
         const PuzzleSolved = PuzzleStats ? PuzzleStats.Solved : Zero;
         return {
             MergedElo: Rating,
+            RatingSystem: RatingSystem,
+            RatingRd: Math.round(OverallState.Rd),
             FideElo: FideRating,
             FideGamesPlayed: FideGamesPlayed,
             FideProvisional: FideGamesPlayed < FideProvisionalGames,
+            TimeSplits: TimeSplits,
             VoidedGamesCount: VoidedGamesCount,
             TotalGames: Total,
             Wins: Wins,
@@ -477,10 +676,14 @@ class StatsDashboardView {
             }, false));
         }
 
-        // Builds the 6 hero metric cards (Valex Elo, Elo FIDE Formula, Games, Streak, Puzzles, Rush).
+        // Builds the 6 hero metric cards (Valex Elo/Glicko, Elo FIDE Formula, Games, Streak, Puzzles, Rush).
         const HeroGrid = document.createElement('div');
         HeroGrid.className = 'StatsHeroGrid';
-        HeroGrid.appendChild(this.BuildMetricCard('Valex Elo', String(Data.MergedElo), '', 'StatsEloCard'));
+        const ValexLabel = Data.RatingSystem === 'glicko2'
+            ? 'Valex Rating (Glicko-2)'
+            : (Data.RatingSystem === 'glicko1' ? 'Valex Rating (Glicko-1)' : 'Valex Elo');
+        const ValexNote = Data.RatingSystem === 'elo' ? '' : `RD ±${Data.RatingRd}`;
+        HeroGrid.appendChild(this.BuildMetricCard(ValexLabel, String(Data.MergedElo), ValexNote, 'StatsEloCard'));
         const FideNote = Data.FideProvisional
             ? `Provisional (${Data.FideGamesPlayed}/${FideProvisionalGames}) · Unofficial`
             : 'Unofficial';
@@ -500,6 +703,35 @@ class StatsDashboardView {
         HeroGrid.appendChild(this.BuildMetricCard('Puzzles Solved', String(Data.PuzzleSolved), '', 'StatsArtCard', 'Assets/StatArt/PuzzlesSolved.svg'));
         HeroGrid.appendChild(this.BuildMetricCard('Best Rush', String(Data.BestRushScore), '', 'StatsArtCard', 'Assets/StatArt/BestRush.svg'));
         Panel.appendChild(HeroGrid);
+
+        // Renders per-time-control Elo breakdown (Bullet, Blitz, Rapid, Classical) for both Valex Elo and FIDE Formula.
+        if (Data.TimeSplits) {
+            const TcSection = document.createElement('div');
+            TcSection.className = 'StatsSectionBox';
+            const TcTitle = document.createElement('div');
+            TcTitle.className = 'StatsSectionTitle';
+            TcTitle.textContent = 'Elo by Time Control (Valex Elo · FIDE Formula)';
+            TcSection.appendChild(TcTitle);
+
+            const TcGrid = document.createElement('div');
+            TcGrid.className = 'StatsHeroGrid';
+            const TcDefs = [
+                { Key: 'bullet', Label: 'Bullet' },
+                { Key: 'blitz', Label: 'Blitz' },
+                { Key: 'rapid', Label: 'Rapid' },
+                { Key: 'classical', Label: 'Classical (Unlimited)' }
+            ];
+            for (let Idx = Zero; Idx < TcDefs.length; Idx += One) {
+                const Def = TcDefs[Idx];
+                const Bucket = Data.TimeSplits[Def.Key];
+                const ValexStr = Bucket && Bucket.ValexGames > Zero ? String(Bucket.ValexElo) : '—';
+                const FideStr = Bucket && Bucket.FideGames > Zero ? String(Bucket.FideElo) : '—';
+                const SubStr = `FIDE: ${FideStr} · ${Bucket ? Bucket.ValexGames : Zero}g`;
+                TcGrid.appendChild(this.BuildMetricCard(Def.Label, ValexStr, SubStr, 'StatsEloCard'));
+            }
+            TcSection.appendChild(TcGrid);
+            Panel.appendChild(TcSection);
+        }
 
         // Builds the Win/Draw/Loss summary and White vs Black split.
         const RecordBox = document.createElement('div');

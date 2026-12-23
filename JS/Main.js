@@ -2088,6 +2088,8 @@ class Controller {
             PlayerColor: State.PlayerColor || 'w',
             BotElo: State.BotElo || DefaultBotElo,
             Variant: State.Variant || 'standard',
+            TimeControlSeconds: this.TimeControlSeconds || Zero,
+            IncrementSeconds: this.IncrementSeconds || Zero,
             OddsPieces: State.OddsPieces || '',
             OddsTimes: State.OddsTimes || One,
             IsMultiplayer: Boolean(State.IsMultiplayer),
@@ -2577,6 +2579,63 @@ class Controller {
                     this.RenderSettingsPanel();
                 }, true));
             }
+
+            // Rating System Selector (Standard Elo, Glicko-1, or Glicko-2) with smooth in-place sliding pill.
+            const RatingCard = document.createElement('div');
+            RatingCard.className = 'SettingsCategoryCard';
+            RatingCard.style.marginBottom = '13px';
+            RatingCard.style.gap = '13px';
+            const RatingTitleWrap = document.createElement('div');
+            RatingTitleWrap.className = 'SettingsCategoryTitleWrap';
+            const RatingTitle = document.createElement('div');
+            RatingTitle.className = 'SettingsCategoryTitle';
+            RatingTitle.textContent = 'Rating System';
+            const RatingSub = document.createElement('div');
+            RatingSub.className = 'SettingsSectionSubtitle';
+            RatingSub.textContent = 'Choose how your local Valex Rating is calculated across overall stats and time-control splits.';
+            RatingTitleWrap.appendChild(RatingTitle);
+            RatingTitleWrap.appendChild(RatingSub);
+            RatingCard.appendChild(RatingTitleWrap);
+
+            const CurrentSystem = (this.Settings && this.Settings.State && this.Settings.State.RatingSystem) || 'elo';
+            const RatingTabs = document.createElement('div');
+            RatingTabs.className = 'SettingsTabsBar';
+            if (CurrentSystem === 'glicko1') {
+                RatingTabs.classList.add('SlideSecond');
+            } else if (CurrentSystem === 'glicko2') {
+                RatingTabs.classList.add('SlideThird');
+            }
+            const RatingOptions = [
+                { Value: 'elo', Label: 'Standard Elo', SlideClass: '' },
+                { Value: 'glicko1', Label: 'Glicko-1', SlideClass: 'SlideSecond' },
+                { Value: 'glicko2', Label: 'Glicko-2', SlideClass: 'SlideThird' }
+            ];
+            const RatingButtons = [];
+            for (let Idx = Zero; Idx < RatingOptions.length; Idx += One) {
+                const Opt = RatingOptions[Idx];
+                const RBtn = document.createElement('button');
+                RBtn.type = 'button';
+                RBtn.className = CurrentSystem === Opt.Value ? 'SettingsTabBtn ActiveSettingsTab' : 'SettingsTabBtn';
+                RBtn.textContent = Opt.Label;
+                RBtn.addEventListener('click', () => {
+                    if (!this.Settings || !this.Settings.State) {
+                        return;
+                    }
+                    this.Settings.State.RatingSystem = Opt.Value;
+                    this.Settings.SaveSettings();
+                    RatingTabs.classList.remove('SlideSecond', 'SlideThird');
+                    if (Opt.SlideClass) {
+                        RatingTabs.classList.add(Opt.SlideClass);
+                    }
+                    for (let BIdx = Zero; BIdx < RatingButtons.length; BIdx += One) {
+                        RatingButtons[BIdx].classList.toggle('ActiveSettingsTab', RatingButtons[BIdx] === RBtn);
+                    }
+                });
+                RatingButtons.push(RBtn);
+                RatingTabs.appendChild(RBtn);
+            }
+            RatingCard.appendChild(RatingTabs);
+            Panel.appendChild(RatingCard);
 
             const DrawerList = document.createElement('div');
             DrawerList.className = this.SettingsSlideDir === 'back' ? 'SettingsDrawerList SettingsPageBack' : 'SettingsDrawerList';

@@ -137,6 +137,7 @@ class SettingsManager {
             HasCustomBg: false,
             CustomBgType: '',
             CustomBgName: '',
+            RatingSystem: 'elo',
             CustomPigments: {}
         };
     }
@@ -157,6 +158,9 @@ class SettingsManager {
             const Merged = Object.assign(Defaults, Parsed || {});
             if (!Merged.CustomPigments || typeof Merged.CustomPigments !== 'object') {
                 Merged.CustomPigments = {};
+            }
+            if (Merged.RatingSystem !== 'elo' && Merged.RatingSystem !== 'glicko1' && Merged.RatingSystem !== 'glicko2') {
+                Merged.RatingSystem = 'elo';
             }
             return Merged;
         } catch (Error) {

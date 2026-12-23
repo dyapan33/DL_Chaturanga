@@ -242,6 +242,52 @@ class FeedbackManager {
         this.Vibrate(VibrateTapMs);
     }
 
+    // Resolves a unique voice profile (HF Qwen3-TTS speaker/style + browser Web Speech fallback) per bot.
+    GetBotVoiceProfile(BotElo) {
+        const Rating = Number(BotElo) || DefaultBotElo;
+        const BotName = typeof GetBotName === 'function' ? GetBotName(Rating) : '';
+        const RosterVoices = {
+            Ella: { Speaker: 'Sohee', StylePreset: 'Excited', Pitch: 1.25, Rate: 1.15, VoiceIdx: 1 },
+            Bramble: { Speaker: 'Aiden', StylePreset: 'Cheerful', Pitch: 1.15, Rate: 1.09, VoiceIdx: 3 },
+            Pippin: { Speaker: 'Ono_Anna', StylePreset: 'Excited', Pitch: 1.21, Rate: 1.13, VoiceIdx: 5 },
+            Clover: { Speaker: 'Vivian', StylePreset: 'Cheerful', Pitch: 1.19, Rate: 1.07, VoiceIdx: 1 },
+            Tumble: { Speaker: 'Dylan', StylePreset: 'Energetic', Pitch: 1.11, Rate: 1.11, VoiceIdx: 7 },
+            Barnaby: { Speaker: 'Uncle_Fu', StylePreset: 'Warm', Pitch: 0.85, Rate: 0.95, VoiceIdx: 0 },
+            Marigold: { Speaker: 'Serena', StylePreset: 'Warm', Pitch: 1.13, Rate: 1.01, VoiceIdx: 3 },
+            Zephyr: { Speaker: 'Ryan', StylePreset: 'Energetic', Pitch: 1.07, Rate: 1.09, VoiceIdx: 5 },
+            Juniper: { Speaker: 'Vivian', StylePreset: 'Warm', Pitch: 1.15, Rate: 1.03, VoiceIdx: 1 },
+            Caspian: { Speaker: 'Aiden', StylePreset: 'Natural', Pitch: 0.99, Rate: 1.01, VoiceIdx: 7 },
+            Rowan: { Speaker: 'Ryan', StylePreset: 'Warm', Pitch: 1.03, Rate: 1.01, VoiceIdx: 3 },
+            Sylvie: { Speaker: 'Serena', StylePreset: 'Cheerful', Pitch: 1.17, Rate: 1.05, VoiceIdx: 5 },
+            Gideon: { Speaker: 'Eric', StylePreset: 'Natural', Pitch: 0.93, Rate: 0.99, VoiceIdx: 0 },
+            Lyra: { Speaker: 'Ono_Anna', StylePreset: 'Calm', Pitch: 1.11, Rate: 0.99, VoiceIdx: 1 },
+            Dorian: { Speaker: 'Dylan', StylePreset: 'Natural', Pitch: 0.97, Rate: 1.01, VoiceIdx: 7 },
+            Astrid: { Speaker: 'Vivian', StylePreset: 'Calm', Pitch: 1.05, Rate: 0.97, VoiceIdx: 3 },
+            Lucian: { Speaker: 'Eric', StylePreset: 'Energetic', Pitch: 0.95, Rate: 1.03, VoiceIdx: 5 },
+            Thalia: { Speaker: 'Sohee', StylePreset: 'Warm', Pitch: 1.13, Rate: 1.01, VoiceIdx: 1 },
+            Alaric: { Speaker: 'Uncle_Fu', StylePreset: 'Dramatic', Pitch: 0.83, Rate: 0.93, VoiceIdx: 0 },
+            Vesper: { Speaker: 'Serena', StylePreset: 'Calm', Pitch: 1.01, Rate: 0.95, VoiceIdx: 7 },
+            Cassian: { Speaker: 'Ryan', StylePreset: 'Natural', Pitch: 0.97, Rate: 1.03, VoiceIdx: 3 },
+            Isolde: { Speaker: 'Vivian', StylePreset: 'Dramatic', Pitch: 1.03, Rate: 0.95, VoiceIdx: 5 },
+            Orion: { Speaker: 'Aiden', StylePreset: 'Energetic', Pitch: 0.95, Rate: 1.05, VoiceIdx: 1 },
+            Seraphina: { Speaker: 'Serena', StylePreset: 'Dramatic', Pitch: 1.07, Rate: 0.95, VoiceIdx: 3 },
+            Kaelen: { Speaker: 'Dylan', StylePreset: 'Dramatic', Pitch: 0.91, Rate: 0.97, VoiceIdx: 7 },
+            Valkyrie: { Speaker: 'Ono_Anna', StylePreset: 'Dramatic', Pitch: 0.99, Rate: 0.99, VoiceIdx: 5 },
+            Hyperion: { Speaker: 'Uncle_Fu', StylePreset: 'Dramatic', Pitch: 0.81, Rate: 0.91, VoiceIdx: 0 },
+            Chronos: { Speaker: 'Eric', StylePreset: 'Dramatic', Pitch: 0.79, Rate: 0.89, VoiceIdx: 0 }
+        };
+        if (BotName && RosterVoices[BotName]) {
+            return RosterVoices[BotName];
+        }
+        if (Rating <= TtsChaoticMaxElo) {
+            return { Speaker: 'Aiden', StylePreset: 'Cheerful', Pitch: TtsPitchChaotic, Rate: TtsRateChaotic, VoiceIdx: 1 };
+        }
+        if (Rating >= TtsMasterMinElo) {
+            return { Speaker: 'Eric', StylePreset: 'Dramatic', Pitch: TtsPitchMaster, Rate: TtsRateMaster, VoiceIdx: 0 };
+        }
+        return { Speaker: 'Ryan', StylePreset: 'Warm', Pitch: TtsPitchNeutral, Rate: TtsRateNeutral, VoiceIdx: 3 };
+    }
+
     // Speaks a bot or coach dialogue line via optional HF Space TTS (/api/Tts) with instant Web Speech fallback.
     SpeakBotLine(Text, BotElo, OnEnded) {
         // Exits cleanly if muted or empty.
@@ -257,24 +303,15 @@ class FeedbackManager {
             return false;
         }
 
-        const Rating = Number(BotElo) || DefaultBotElo;
+        const Profile = this.GetBotVoiceProfile(BotElo);
         const UseRemoteTts = typeof ValexIsAiCoachOptedIn === 'function' && ValexIsAiCoachOptedIn() && typeof fetch === 'function';
         if (UseRemoteTts) {
-            let Speaker = 'Ryan';
-            let StylePreset = 'Warm';
-            if (Rating <= TtsChaoticMaxElo) {
-                Speaker = 'Aiden';
-                StylePreset = 'Cheerful';
-            } else if (Rating >= TtsMasterMinElo) {
-                Speaker = 'Eric';
-                StylePreset = 'Dramatic';
-            }
             const Token = (this.SpeechToken || Zero) + One;
             this.SpeechToken = Token;
             fetch('/api/Tts', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ Text: CleanSpeech, Speaker: Speaker, StylePreset: StylePreset })
+                body: JSON.stringify({ Text: CleanSpeech, Speaker: Profile.Speaker, StylePreset: Profile.StylePreset })
             })
                 .then((Res) => (Res.ok ? Res.blob() : null))
                 .then((AudioBlob) => {
@@ -282,7 +319,7 @@ class FeedbackManager {
                         return;
                     }
                     if (!AudioBlob || AudioBlob.size === Zero) {
-                        this.SpeakWithBrowserSynthesis(CleanSpeech, Rating, OnEnded);
+                        this.SpeakWithBrowserSynthesis(CleanSpeech, Profile, OnEnded);
                         return;
                     }
                     const BlobUrl = URL.createObjectURL(AudioBlob);
@@ -306,40 +343,39 @@ class FeedbackManager {
                     Player.onended = Finish;
                     Player.onerror = () => {
                         Finish();
-                        this.SpeakWithBrowserSynthesis(CleanSpeech, Rating, OnEnded);
+                        this.SpeakWithBrowserSynthesis(CleanSpeech, Profile, OnEnded);
                     };
                     Player.play().catch(() => {
                         Finish();
-                        this.SpeakWithBrowserSynthesis(CleanSpeech, Rating, OnEnded);
+                        this.SpeakWithBrowserSynthesis(CleanSpeech, Profile, OnEnded);
                     });
                 })
                 .catch(() => {
                     if (!this.Muted && this.SpeechToken === Token) {
-                        this.SpeakWithBrowserSynthesis(CleanSpeech, Rating, OnEnded);
+                        this.SpeakWithBrowserSynthesis(CleanSpeech, Profile, OnEnded);
                     }
                 });
             return true;
         }
-        return this.SpeakWithBrowserSynthesis(CleanSpeech, Rating, OnEnded);
+        return this.SpeakWithBrowserSynthesis(CleanSpeech, Profile, OnEnded);
     }
 
-    // Speaks CleanSpeech using the browser's built-in Web Speech API as local fallback.
-    SpeakWithBrowserSynthesis(CleanSpeech, Rating, OnEnded) {
+    // Speaks CleanSpeech using the browser's built-in Web Speech API with per-bot voice selection and pitch/rate.
+    SpeakWithBrowserSynthesis(CleanSpeech, Profile, OnEnded) {
         if (!window.speechSynthesis || typeof SpeechSynthesisUtterance !== 'function') {
             return false;
         }
         try {
             window.speechSynthesis.cancel();
             const Utterance = new SpeechSynthesisUtterance(CleanSpeech);
-            if (Rating <= TtsChaoticMaxElo) {
-                Utterance.pitch = TtsPitchChaotic;
-                Utterance.rate = TtsRateChaotic;
-            } else if (Rating >= TtsMasterMinElo) {
-                Utterance.pitch = TtsPitchMaster;
-                Utterance.rate = TtsRateMaster;
-            } else {
-                Utterance.pitch = TtsPitchNeutral;
-                Utterance.rate = TtsRateNeutral;
+            Utterance.pitch = Profile.Pitch;
+            Utterance.rate = Profile.Rate;
+            if (typeof window.speechSynthesis.getVoices === 'function') {
+                const AllVoices = window.speechSynthesis.getVoices() || [];
+                const EnVoices = AllVoices.filter((V) => V && String(V.lang || '').toLowerCase().startsWith('en'));
+                if (EnVoices.length > Zero) {
+                    Utterance.voice = EnVoices[Profile.VoiceIdx % EnVoices.length];
+                }
             }
             if (typeof OnEnded === 'function') {
                 let Fired = false;
