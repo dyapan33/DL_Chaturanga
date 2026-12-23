@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80">
+    <defs>
+        <linearGradient id="BladeBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#BAE6FD"/>
+            <stop offset="45%" stop-color="#059BFA"/>
+            <stop offset="100%" stop-color="#1D4ED8"/>
+        </linearGradient>
+        <linearGradient id="SheenBlue" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
+            <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.85"/>
+            <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+            <animate attributeName="x1" values="-100%;150%" dur="2.5s" repeatCount="indefinite"/>
+            <animate attributeName="x2" values="0%;250%" dur="2.5s" repeatCount="indefinite"/>
+        </linearGradient>
+    </defs>
+    <circle cx="40" cy="40" r="35" fill="#059BFA" fill-opacity="0.13" stroke="#059BFA" stroke-width="2"/>
+    <path d="M48 27 L24 64" stroke="#9CA3AF" stroke-width="5.5" stroke-linecap="round"/>
+    <path d="M48 27 L24 64" stroke="#374151" stroke-width="2" stroke-linecap="round"/>
+    <path d="M51 20 C35 13 19 20 13 35 C24 27 36 25 46 28 Z" fill="url(#BladeBlue)" stroke="#BAE6FD" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M51 20 C35 13 19 20 13 35 C24 27 36 25 46 28 Z" fill="url(#SheenBlue)"/>
+    <path d="M48 19 L55 23 L50 30 L43 26 Z" fill="#4B5563" stroke="#D1D5DB" stroke-width="1.5" stroke-linejoin="round"/>
+</svg>

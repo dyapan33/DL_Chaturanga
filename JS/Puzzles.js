@@ -328,10 +328,34 @@ const PuzzleBank = [
 // Manages Elo-tiered local tactical puzzles, daily rotation, and streak statistics.
 class PuzzleManager {
     Initialize() {
-        // Loads persisted puzzle streak, solved count, selected tier, and tailored cache.
+        // Loads persisted puzzle streak, solved count, selected tier, and fetches Data/PuzzleBank.json.
         this.LastRandomKey = '';
         this.LastTailoredIndex = NegativeOne;
+        this.ExternalBank = null;
         this.Stats = this.LoadStats();
+        this.LoadExternalPuzzleBank();
+    }
+
+    // Loads the full tactical puzzle bank asynchronously from Data/PuzzleBank.json.
+    LoadExternalPuzzleBank() {
+        if (typeof fetch !== 'function') {
+            return;
+        }
+        fetch('Data/PuzzleBank.json')
+            .then((Res) => (Res.ok ? Res.json() : null))
+            .then((List) => {
+                if (Array.isArray(List) && List.length > Zero) {
+                    this.ExternalBank = List;
+                }
+            })
+            .catch(() => {
+                // Keeps built-in fallback PuzzleBank when offline or unavailable.
+            });
+    }
+
+    // Returns the loaded Data/PuzzleBank.json array or falls back to the built-in bank.
+    GetActiveBank() {
+        return Array.isArray(this.ExternalBank) && this.ExternalBank.length > Zero ? this.ExternalBank : PuzzleBank;
     }
 
     // Builds a fresh stats object with default Puzzle Elo and zeroed counters.
@@ -482,13 +506,14 @@ class PuzzleManager {
         return this.ApplyEloResult(PuzzleRating, false);
     }
 
-    // Returns the sorted list of unique puzzle themes available in PuzzleBank.
+    // Returns the sorted list of unique puzzle themes available in the active puzzle bank.
     GetAvailableThemes() {
-        // Collects distinct Theme strings from PuzzleBank and prepends 'all'.
+        // Collects distinct Theme strings from GetActiveBank and prepends 'all'.
+        const Bank = this.GetActiveBank();
         const Seen = {};
         const Themes = [];
-        for (let Index = Zero; Index < PuzzleBank.length; Index += One) {
-            const Theme = PuzzleBank[Index].Theme;
+        for (let Index = Zero; Index < Bank.length; Index += One) {
+            const Theme = Bank[Index].Theme;
             if (Theme && !Seen[Theme]) {
                 Seen[Theme] = true;
                 Themes.push(Theme);
@@ -509,19 +534,20 @@ class PuzzleManager {
     // Selects and parses either today's Daily Puzzle or a Random Puzzle for EloTier and Theme.
     FetchPuzzle(IsDaily, EloTier, ThemeFilter) {
         // Resolves Auto mode and applies both Elo tier and optional theme filtering.
+        const Bank = this.GetActiveBank();
         const RequestedTier = EloTier || this.Stats.EloTier || DefaultPuzzleEloTier;
         const TargetTier = RequestedTier === 'auto' ? this.ResolveAutoTier() : RequestedTier;
         const ActiveTheme = ThemeFilter || this.Stats.ThemeFilter || 'all';
-        let Pool = PuzzleBank.filter((Item) => Item.Tier === TargetTier);
+        let Pool = Bank.filter((Item) => Item.Tier === TargetTier);
         if (ActiveTheme !== 'all') {
             const TierAndTheme = Pool.filter((Item) => Item.Theme === ActiveTheme);
             if (TierAndTheme.length > Zero) {
                 Pool = TierAndTheme;
             } else {
-                Pool = PuzzleBank.filter((Item) => Item.Theme === ActiveTheme);
+                Pool = Bank.filter((Item) => Item.Theme === ActiveTheme);
             }
         }
-        const ActivePool = Pool.length > Zero ? Pool : PuzzleBank;
+        const ActivePool = Pool.length > Zero ? Pool : Bank;
         if (IsDaily) {
             const DayIndex = Math.floor(Date.now() / MsPerDay) % ActivePool.length;
             return this.ParsePuzzlePayload(ActivePool[DayIndex], true);
@@ -535,10 +561,29 @@ class PuzzleManager {
         return this.ParsePuzzlePayload(ActivePool[Pick], false);
     }
 
-    // Converts a local puzzle entry (FEN + PGN) into validated UCI solution moves.
+    // Converts a puzzle entry (FEN + UCI Moves array or PGN) into validated UCI solution moves.
     ParsePuzzlePayload(RawData, IsDaily) {
-        // Validates presence of FEN and PGN strings in the puzzle entry.
-        if (!RawData || typeof RawData.Fen !== 'string' || typeof RawData.Pgn !== 'string') {
+        // Validates presence of FEN and either UCI Moves array or PGN string.
+        if (!RawData || typeof RawData.Fen !== 'string') {
+            return null;
+        }
+        const HasMoves = Array.isArray(RawData.Moves) && RawData.Moves.length > Zero;
+        if (HasMoves) {
+            const Parts = RawData.Fen.trim().split(/\s+/);
+            const SideToMove = Parts[One] === 'b' ? 'b' : 'w';
+            return {
+                Title: String(RawData.Title || 'Tactical Puzzle').trim(),
+                Rating: Number(RawData.Rating) || DefaultBotElo,
+                ToDo: String(RawData.ToDo || 'Find the best winning move.').trim(),
+                Theme: String(RawData.Theme || 'Tactics').trim(),
+                Tier: String(RawData.Tier || DefaultPuzzleEloTier),
+                Fen: RawData.Fen.trim(),
+                SideToMove: SideToMove,
+                SolutionUci: RawData.Moves.slice(),
+                IsDaily: Boolean(IsDaily)
+            };
+        }
+        if (typeof RawData.Pgn !== 'string') {
             return null;
         }
         const SanTokens = this.ExtractSanTokensFromPgn(RawData.Pgn);

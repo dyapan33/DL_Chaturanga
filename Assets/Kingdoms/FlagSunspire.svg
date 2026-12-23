@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 48" width="64" height="48">
+    <defs>
+        <linearGradient id="SunspireBg" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#F59E0B"/>
+            <stop offset="100%" stop-color="#92400E"/>
+        </linearGradient>
+    </defs>
+    <rect x="2" y="2" width="4" height="44" rx="2" fill="#FDE68A"/>
+    <circle cx="4" cy="3" r="2.5" fill="#F59E0B"/>
+    <path d="M6 6 H60 L51 22 L60 38 H6 Z" fill="url(#SunspireBg)" stroke="#FCD34D" stroke-width="1.5"/>
+    <circle cx="29" cy="22" r="6" fill="#FEF3C7"/>
+    <path d="M29 11 V14 M29 30 V33 M18 22 H21 M37 22 H40 M21 14 L23 16 M35 28 L37 30 M37 14 L35 16 M23 28 L21 30" stroke="#FEF3C7" stroke-width="2" stroke-linecap="round"/>
+</svg>

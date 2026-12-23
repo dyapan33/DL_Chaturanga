@@ -1,5 +1,5 @@
 // Defines cache name and core static assets for offline PWA support.
-const ValexCacheName = 'ValexChessPwa_v237';
+const ValexCacheName = 'ValexChessPwa_v257';
 const ValexCoreAssets = [
     '/',
     '/Index.html',
@@ -14,6 +14,14 @@ const ValexCoreAssets = [
     '/Legal.html',
     '/Manifest.json',
     '/Assets/Logo/ValexLogo.svg',
+    '/Assets/Kingdoms/FlagVerdant.svg',
+    '/Assets/Kingdoms/FlagAzure.svg',
+    '/Assets/Kingdoms/FlagSunspire.svg',
+    '/Assets/Kingdoms/FlagCrimson.svg',
+    '/Assets/Trophies/ScytheGreen.svg',
+    '/Assets/Trophies/ScytheBlue.svg',
+    '/Assets/Trophies/ScytheGold.svg',
+    '/Assets/Trophies/ScytheRed.svg',
     '/CSS/Style.css',
     '/CSS/Index.css',
     '/CSS/Site.css',
@@ -29,6 +37,7 @@ const ValexCoreAssets = [
     '/JS/Tournament.js',
     '/JS/Physics.js',
     '/JS/Feedback.js',
+    '/JS/BotAvatarAnimator.js',
     '/JS/Puzzles.js',
     '/JS/Openings.js',
     '/JS/FairPlay.js',

@@ -81,6 +81,59 @@ const AcademyRanks = [
     { MinXp: 2050, Name: 'Master' },
     { MinXp: 3000, Name: 'Grandmaster' }
 ];
+const StandaloneBasicsCourse = {
+    Id: 'standalone_basics',
+    BandLabel: 'Starter Guide',
+    Title: 'Chess Basics',
+    CoachName: 'Ella',
+    CoachElo: 1,
+    UnlockElo: Zero,
+    Lessons: [
+        {
+            Id: 'basics_piece_movement',
+            Title: 'Chess Basics: How Pieces Move & Why the Center Matters',
+            Category: 'Opening',
+            Summary: 'Optional standalone starter lesson (outside the Elo bands): learn how every piece moves, why central squares multiply your power, and how castling protects your king.',
+            Briefing: 'Welcome! Every piece moves in its own way — and pieces placed near the middle of the board control far more squares than pieces stuck on the edge. Step through these 5 quick interactive moves to master the basics.',
+            DrillFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+            DrillGoal: 'Play 3 sensible opening moves controlling the center and developing your knights or bishops.',
+            DrillElo: 350,
+            Steps: [
+                {
+                    Fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+                    Prompt: 'Pawns march straight forward (1 or 2 squares on their first move) and capture diagonally. Push your King\'s pawn two squares forward into the center!',
+                    ExpectedMoves: ['e2e4'],
+                    CoachNote: 'Awesome! A central pawn stakes out space in the middle of the board and immediately opens diagonal roads for your Queen and light-squared Bishop.'
+                },
+                {
+                    Fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+                    Prompt: 'Knights move in an L-shape (two squares one way, one square to the side) and are the ONLY pieces that can jump over others. Leap your kingside Knight toward the center — remember, a knight on the rim is dim, while a central knight controls up to 8 squares!',
+                    ExpectedMoves: ['g1f3'],
+                    CoachNote: 'Spot on! Your Knight now attacks Black\'s central pawn and controls key middle squares, whereas moving it to the edge would cut its reach in half.'
+                },
+                {
+                    Fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3',
+                    Prompt: 'Bishops glide diagonally any number of open squares. Bring your light-squared Bishop out toward the center so it eyes Black\'s vulnerable pawn near the King!',
+                    ExpectedMoves: ['f1c4', 'f1b5'],
+                    CoachNote: 'Great! Active Bishops slicing through the center create long-range threats across the whole board.'
+                },
+                {
+                    Fen: 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4',
+                    Prompt: 'Your King is the most important piece — keep it safe! When the squares between your King and Rook are clear and neither has moved, you can Castle by sliding your King two squares toward the kingside Rook.',
+                    ExpectedMoves: ['e1g1'],
+                    CoachNote: 'Brilliant! Castling tucks your King behind a shield of pawns AND brings your Rook toward the central files in one single turn.'
+                },
+                {
+                    Fen: '4k3/8/8/8/8/8/4Q3/4R1K1 w - - 0 1',
+                    Prompt: 'Rooks slide straight along files and ranks, and the Queen combines the powers of both a Rook and a Bishop! Slide your Queen straight up to deliver a clean checkmate right in front of the Black King (protected by your Rook).',
+                    ExpectedMoves: ['e2e7', 'e2e8'],
+                    CoachNote: 'Checkmate! Remember the golden rules: control the center, develop Knights and Bishops early, castle your King to safety, and coordinate your heavy pieces!'
+                }
+            ]
+        }
+    ]
+};
+
 const TopicMasteryLabels = [
     'Opening',
     'Playing Styles',
@@ -659,10 +712,10 @@ class LessonManager {
         return Due.slice(Zero, MaxDueReviewItems);
     }
 
-    // Checks whether LessonId is unlocked (AI lessons, Elo/Test-Out band starts, or linear completion).
+    // Checks whether LessonId is unlocked (standalone basics, AI lessons, Elo/Test-Out band starts, or linear completion).
     IsLessonUnlocked(LessonId, CurrentElo) {
-        // Unlocks AI lessons immediately, band starters via Elo/Test-Out, and subsequent lessons linearly.
-        if (String(LessonId || '').startsWith('ai_')) {
+        // Unlocks standalone basics and AI lessons immediately, band starters via Elo/Test-Out, and subsequent lessons linearly.
+        if (LessonId === 'basics_piece_movement' || String(LessonId || '').startsWith('ai_')) {
             return true;
         }
         const Entry = this.FindLessonEntry(LessonId);
@@ -760,9 +813,21 @@ class LessonManager {
         return (this.Profile && this.Profile.StarsByLesson) ? (this.Profile.StarsByLesson[LessonId] || Zero) : Zero;
     }
 
+    // Returns the standalone Chess Basics entry (outside all Elo bands).
+    GetStandaloneBasicsEntry() {
+        const Lesson = StandaloneBasicsCourse.Lessons[Zero];
+        if (!Lesson.Movie || Lesson.Movie.length === Zero) {
+            Lesson.Movie = this.SynthesizeBoardMovie(Lesson, StandaloneBasicsCourse);
+        }
+        return { Course: StandaloneBasicsCourse, Lesson: Lesson, CourseIndex: NegativeOne, LessonIndex: Zero };
+    }
+
     // Returns the course and lesson entry matching LessonId.
     FindLessonEntry(LessonId) {
-        // Searches FlatLessons for LessonId.
+        // Checks standalone basics first, then searches FlatLessons for LessonId.
+        if (LessonId === 'basics_piece_movement') {
+            return this.GetStandaloneBasicsEntry();
+        }
         return this.FlatLessons.find((Item) => Item.Lesson.Id === LessonId) || null;
     }
 

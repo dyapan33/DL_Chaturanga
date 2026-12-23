@@ -71,6 +71,11 @@ function GetBotName(EloRating) {
     return EllaBotName;
 }
 
+// Returns the cartoon portrait SVG path for the bot matching EloRating.
+function GetBotAvatarPath(EloRating) {
+    return `Assets/Bots/${GetBotName(EloRating)}.svg`;
+}
+
 // Defines file and rank lookup tables for board coordinates.
 const FileLetters = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 const DisplayFileLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];

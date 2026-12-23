@@ -316,10 +316,118 @@ class BotSelectorView {
         return Button;
     }
 
-    // Appends the Elo, material odds, move multiplier, time control, and Start Game button.
+    // Appends the Kingdom campaign strip, Elo, material odds, move multiplier, time control, and Start Game button.
     AppendBotControls(Panel) {
+        // Builds the Kingdom Flags campaign strip when ValexKingdoms is available.
+        const SavedGamesRaw = (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function')
+            ? localStorage.getItem(typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.Games : 'ValexChessGames_v1')
+            : '';
+        let SavedGames = [];
+        try {
+            SavedGames = SavedGamesRaw ? JSON.parse(SavedGamesRaw) : [];
+        } catch (Error) {
+            SavedGames = [];
+        }
+        const KingdomState = typeof ComputeValexKingdomProgress === 'function' ? ComputeValexKingdomProgress(SavedGames) : null;
+
         // Creates the Elo, material odds, move-count, and time control selector rows.
-        const EloRow = this.BuildEloRow();
+        const EloRow = this.BuildEloRow(KingdomState ? KingdomState.DefeatedSet : null);
+        // Creates the live animated Bot Preview Card synced with EloRow.Select and Kingdom pills.
+        const PreviewCard = document.createElement('div');
+        PreviewCard.className = 'BotPreviewCard';
+        const PreviewAvatar = document.createElement('div');
+        PreviewAvatar.className = 'BotPreviewAvatar';
+        const PreviewInfo = document.createElement('div');
+        PreviewInfo.className = 'BotPreviewInfo';
+        const PreviewName = document.createElement('div');
+        PreviewName.className = 'BotPreviewName';
+        const PreviewMeta = document.createElement('div');
+        PreviewMeta.className = 'BotPreviewMeta';
+        PreviewInfo.appendChild(PreviewName);
+        PreviewInfo.appendChild(PreviewMeta);
+        PreviewCard.appendChild(PreviewAvatar);
+        PreviewCard.appendChild(PreviewInfo);
+
+        const RefreshBotPreview = (SelectedElo) => {
+            const EloNum = Number(SelectedElo) || DefaultBotElo;
+            const BotName = typeof GetBotName === 'function' ? GetBotName(EloNum) : 'Bot';
+            const Trait = typeof GetBotPersonality === 'function' ? GetBotPersonality(EloNum).Trait : '';
+            const Kingdom = typeof GetKingdomForBotElo === 'function' ? GetKingdomForBotElo(EloNum) : null;
+            PreviewName.textContent = `${BotName} (${EloNum} Elo)`;
+            PreviewMeta.innerHTML = '';
+            if (Kingdom) {
+                const KFlag = document.createElement('img');
+                KFlag.className = 'OpponentKingdomFlag';
+                KFlag.src = Kingdom.FlagSrc;
+                KFlag.alt = Kingdom.Name;
+                PreviewMeta.appendChild(KFlag);
+                const KText = document.createElement('span');
+                KText.textContent = `${Kingdom.Name}${Trait ? ` · ${Trait}` : ''}`;
+                PreviewMeta.appendChild(KText);
+            } else if (Trait) {
+                PreviewMeta.textContent = Trait;
+            }
+            if (typeof window !== 'undefined' && window.ValexBotAvatarAnimator && typeof window.ValexBotAvatarAnimator.Mount === 'function') {
+                window.ValexBotAvatarAnimator.Mount(PreviewAvatar, EloNum, false);
+            } else if (typeof GetBotAvatarPath === 'function') {
+                PreviewAvatar.innerHTML = '';
+                const Img = document.createElement('img');
+                Img.src = GetBotAvatarPath(EloNum);
+                Img.alt = BotName;
+                PreviewAvatar.appendChild(Img);
+            }
+        };
+
+        if (KingdomState && Array.isArray(KingdomState.Kingdoms)) {
+            const Strip = document.createElement('div');
+            Strip.className = 'KingdomStrip';
+            for (let Idx = Zero; Idx < KingdomState.Kingdoms.length; Idx += One) {
+                const K = KingdomState.Kingdoms[Idx];
+                const Pill = document.createElement('button');
+                Pill.type = 'button';
+                Pill.className = K.Cleared ? 'KingdomPill KingdomCleared' : 'KingdomPill';
+                Pill.title = `${K.Name} (${K.EloLabel}) — Beat all 7 bots to earn ${K.SlayerName}`;
+                const FlagImg = document.createElement('img');
+                FlagImg.className = 'KingdomFlagImg';
+                FlagImg.src = K.FlagSrc;
+                FlagImg.alt = K.Name;
+                const Meta = document.createElement('div');
+                Meta.className = 'KingdomPillMeta';
+                const KName = document.createElement('span');
+                KName.className = 'KingdomPillName';
+                KName.textContent = K.Name;
+                const KProg = document.createElement('span');
+                KProg.className = 'KingdomPillProg';
+                KProg.textContent = K.Cleared ? `${K.SlayerName} ✓` : `${K.DefeatedCount}/${K.TotalCount} defeated`;
+                Meta.appendChild(KName);
+                Meta.appendChild(KProg);
+                Pill.appendChild(FlagImg);
+                Pill.appendChild(Meta);
+                if (K.Cleared) {
+                    const ScytheImg = document.createElement('img');
+                    ScytheImg.className = 'KingdomScytheMini';
+                    ScytheImg.src = K.ScytheSrc;
+                    ScytheImg.alt = K.SlayerName;
+                    Pill.appendChild(ScytheImg);
+                }
+                Pill.addEventListener('click', () => {
+                    const NextElo = K.Elos.find((E) => !KingdomState.DefeatedSet.has(E)) || K.Elos[Zero];
+                    if (EloRow && EloRow.Select) {
+                        EloRow.Select.value = String(NextElo);
+                        RefreshBotPreview(NextElo);
+                    }
+                });
+                Strip.appendChild(Pill);
+            }
+            Panel.appendChild(Strip);
+        }
+        if (EloRow && EloRow.Select) {
+            EloRow.Select.addEventListener('change', () => {
+                RefreshBotPreview(EloRow.Select.value);
+            });
+            Panel.appendChild(PreviewCard);
+            RefreshBotPreview(EloRow.Select.value);
+        }
         const OddsRow = this.BuildOddsRow();
         const TimesRow = this.BuildTimesRow();
         const TimeControlRow = this.BuildTimeControlRow();
@@ -565,7 +673,7 @@ class BotSelectorView {
                 RulesNote.className = 'HistoryStatus';
                 RulesNote.textContent = 'Fair Play: No external engines, no sandbagging, and safe display names only (no player chat). ';
                 const RulesLink = document.createElement('a');
-                RulesLink.href = 'Terms.html';
+                RulesLink.href = 'Terms.html#fair-play-anti-cheat--multiplayer-conduct-rules';
                 RulesLink.target = '_blank';
                 RulesLink.rel = 'noopener noreferrer';
                 RulesLink.textContent = 'Read Fair Play & Conduct Rules';
@@ -884,7 +992,7 @@ class BotSelectorView {
     }
 
     // Constructs the bot selection dropdown row from Ella (1 Elo) to Chronos (2700 Elo).
-    BuildEloRow() {
+    BuildEloRow(DefeatedSet) {
         // Creates the row container, label, and select element.
         const Row = document.createElement('div');
         Row.className = 'SelectorRow';
@@ -895,15 +1003,17 @@ class BotSelectorView {
         // Adds the 1 Elo bot ("Ella") as the first option.
         const EllaOption = document.createElement('option');
         EllaOption.value = String(EllaBotElo);
-        EllaOption.textContent = `${EllaBotName} (${EllaBotElo} Elo)`;
+        const EllaMark = DefeatedSet && DefeatedSet.has(EllaBotElo) ? ' ✓' : '';
+        EllaOption.textContent = `${EllaBotName} (${EllaBotElo} Elo)${EllaMark}`;
         Select.appendChild(EllaOption);
 
         // Populates named bot options for each Elo step and selects the default bot.
         for (let Elo = BotFirstElo; Elo <= BotLastElo; Elo += BotEloStep) {
             const Option = document.createElement('option');
             const BotName = GetBotName(Elo);
+            const DoneMark = DefeatedSet && DefeatedSet.has(Elo) ? ' ✓' : '';
             Option.value = String(Elo);
-            Option.textContent = `${BotName} (${Elo} Elo)`;
+            Option.textContent = `${BotName} (${Elo} Elo)${DoneMark}`;
             if (Elo === DefaultBotElo) {
                 Option.selected = true;
             }

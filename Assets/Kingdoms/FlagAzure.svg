@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 48" width="64" height="48">
+    <defs>
+        <linearGradient id="AzureBg" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#059BFA"/>
+            <stop offset="100%" stop-color="#1E3A8A"/>
+        </linearGradient>
+    </defs>
+    <rect x="2" y="2" width="4" height="44" rx="2" fill="#E5E7EB"/>
+    <circle cx="4" cy="3" r="2.5" fill="#93C5FD"/>
+    <path d="M6 6 H60 L51 22 L60 38 H6 Z" fill="url(#AzureBg)" stroke="#38BDF8" stroke-width="1.5"/>
+    <path d="M8 31 Q18 27 28 31 T48 31" fill="none" stroke="#BAE6FD" stroke-width="2" stroke-linecap="round"/>
+    <polygon points="29,11 31.5,17.5 38,20 31.5,22.5 29,29 26.5,22.5 20,20 26.5,17.5" fill="#F0F9FF"/>
+</svg>

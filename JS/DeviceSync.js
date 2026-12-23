@@ -123,6 +123,7 @@ class DeviceSyncManager {
             Academy: 'ValexChessAcademy_v1',
             DailyStreak: 'ValexChessDailyStreak_v1',
             Gamify: 'ValexChessGamify_v1',
+            PuzzleStats: 'ValexChessPuzzleStats_v1',
             SyncPair: 'ValexChessSyncPair_v1'
         };
 
@@ -231,11 +232,32 @@ class DeviceSyncManager {
             Winner.CustomisedCount = Math.max(Number(Winner.CustomisedCount) || SyncZero, Number(Other.CustomisedCount) || SyncZero);
             const UnionArr = (A, B) => Array.from(new Set([...(Array.isArray(A) ? A : []), ...(Array.isArray(B) ? B : [])]));
             Winner.UnlockedIds = UnionArr(Winner.UnlockedIds, Other.UnlockedIds);
+            Winner.PinnedBadges = UnionArr(Winner.PinnedBadges, Other.PinnedBadges).slice(SyncZero, 3);
             Winner.RewardedGameIds = UnionArr(Winner.RewardedGameIds, Other.RewardedGameIds);
             Winner.RewardedReviewIds = UnionArr(Winner.RewardedReviewIds, Other.RewardedReviewIds);
             MergedStore[Keys.Gamify] = JSON.stringify(Winner);
         } else if (RemoteGamify) {
             MergedStore[Keys.Gamify] = JSON.stringify(RemoteGamify);
+        }
+
+        // 5. Combines Puzzle Stats (higher solved count, higher Best Rush, and union of solved puzzle IDs) for trophy accuracy.
+        const LocalPuzzles = this.SafeParseJson(LocalStore[Keys.PuzzleStats], null);
+        const RemotePuzzles = this.SafeParseJson(RemoteStore[Keys.PuzzleStats], null);
+        if (LocalPuzzles && RemotePuzzles) {
+            const MergedPuzzles = Object.assign({}, LocalPuzzles);
+            MergedPuzzles.SolvedCount = Math.max(Number(LocalPuzzles.SolvedCount) || SyncZero, Number(RemotePuzzles.SolvedCount) || SyncZero);
+            MergedPuzzles.BestRushScore = Math.max(Number(LocalPuzzles.BestRushScore) || SyncZero, Number(RemotePuzzles.BestRushScore) || SyncZero);
+            MergedPuzzles.CurrentStreak = Math.max(Number(LocalPuzzles.CurrentStreak) || SyncZero, Number(RemotePuzzles.CurrentStreak) || SyncZero);
+            MergedPuzzles.BestStreak = Math.max(Number(LocalPuzzles.BestStreak) || SyncZero, Number(RemotePuzzles.BestStreak) || SyncZero);
+            if (Array.isArray(LocalPuzzles.SolvedIds) || Array.isArray(RemotePuzzles.SolvedIds)) {
+                MergedPuzzles.SolvedIds = Array.from(new Set([
+                    ...(Array.isArray(LocalPuzzles.SolvedIds) ? LocalPuzzles.SolvedIds : []),
+                    ...(Array.isArray(RemotePuzzles.SolvedIds) ? RemotePuzzles.SolvedIds : [])
+                ]));
+            }
+            MergedStore[Keys.PuzzleStats] = JSON.stringify(MergedPuzzles);
+        } else if (RemotePuzzles) {
+            MergedStore[Keys.PuzzleStats] = JSON.stringify(RemotePuzzles);
         }
 
         // Ensures SyncPair stays device-local and is never overwritten by the remote device's role.

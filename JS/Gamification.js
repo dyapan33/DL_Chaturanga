@@ -155,6 +155,112 @@ const GamifySignatureThemes = [
         }
     }
 ];
+const ValexKingdoms = [
+    {
+        Id: 'verdant',
+        Name: 'Verdant Vale',
+        EloLabel: '1 – 600 Elo',
+        SlayerName: 'Verdant Slayer',
+        FlagSrc: 'Assets/Kingdoms/FlagVerdant.svg',
+        ScytheSrc: 'Assets/Trophies/ScytheGreen.svg',
+        AccentHex: '#10B981',
+        MetricKey: 'VerdantDefeated',
+        Elos: [1, 100, 200, 300, 400, 500, 600]
+    },
+    {
+        Id: 'azure',
+        Name: 'Azure Reach',
+        EloLabel: '700 – 1300 Elo',
+        SlayerName: 'Azure Slayer',
+        FlagSrc: 'Assets/Kingdoms/FlagAzure.svg',
+        ScytheSrc: 'Assets/Trophies/ScytheBlue.svg',
+        AccentHex: '#059BFA',
+        MetricKey: 'AzureDefeated',
+        Elos: [700, 800, 900, 1000, 1100, 1200, 1300]
+    },
+    {
+        Id: 'sunspire',
+        Name: 'Sunspire Citadel',
+        EloLabel: '1400 – 2000 Elo',
+        SlayerName: 'Sunspire Slayer',
+        FlagSrc: 'Assets/Kingdoms/FlagSunspire.svg',
+        ScytheSrc: 'Assets/Trophies/ScytheGold.svg',
+        AccentHex: '#F59E0B',
+        MetricKey: 'SunspireDefeated',
+        Elos: [1400, 1500, 1600, 1700, 1800, 1900, 2000]
+    },
+    {
+        Id: 'crimson',
+        Name: 'Crimson Dominion',
+        EloLabel: '2100 – 2700 Elo',
+        SlayerName: 'Dominion Slayer',
+        FlagSrc: 'Assets/Kingdoms/FlagCrimson.svg',
+        ScytheSrc: 'Assets/Trophies/ScytheRed.svg',
+        AccentHex: '#EF4444',
+        MetricKey: 'CrimsonDefeated',
+        Elos: [2100, 2200, 2300, 2400, 2500, 2600, 2700]
+    }
+];
+
+// Returns the Kingdom metadata matching the given bot Elo rating.
+function GetKingdomForBotElo(BotElo) {
+    const Rating = Number(BotElo) || DefaultBotElo;
+    for (let Idx = Zero; Idx < ValexKingdoms.length; Idx += One) {
+        if (ValexKingdoms[Idx].Elos.includes(Rating)) {
+            return ValexKingdoms[Idx];
+        }
+    }
+    if (Rating <= 600) {
+        return ValexKingdoms[Zero];
+    }
+    if (Rating <= 1300) {
+        return ValexKingdoms[One];
+    }
+    if (Rating <= 2000) {
+        return ValexKingdoms[One + One];
+    }
+    return ValexKingdoms[Three];
+}
+
+// Computes defeated bot Elos and per-kingdom completion progress from saved games.
+function ComputeValexKingdomProgress(Games) {
+    const DefeatedSet = new Set();
+    const List = Array.isArray(Games) ? Games : [];
+    for (let Idx = Zero; Idx < List.length; Idx += One) {
+        const Rec = List[Idx];
+        if (!Rec || !Rec.GameOver || Rec.IsSandbox || Rec.IsMultiplayer) {
+            continue;
+        }
+        const Lower = String(Rec.Result || '').toLowerCase();
+        const Side = Rec.PlayerColor === 'b' ? 'black' : 'white';
+        const IsWin = Lower.includes('you win') || Lower.includes(`${Side} wins`);
+        if (IsWin && Rec.BotElo) {
+            DefeatedSet.add(Number(Rec.BotElo));
+        }
+    }
+    const Metrics = {
+        VerdantDefeated: Zero,
+        AzureDefeated: Zero,
+        SunspireDefeated: Zero,
+        CrimsonDefeated: Zero
+    };
+    const Kingdoms = ValexKingdoms.map((K) => {
+        let Count = Zero;
+        for (let EIdx = Zero; EIdx < K.Elos.length; EIdx += One) {
+            if (DefeatedSet.has(K.Elos[EIdx])) {
+                Count += One;
+            }
+        }
+        Metrics[K.MetricKey] = Count;
+        return Object.assign({}, K, {
+            DefeatedCount: Count,
+            TotalCount: K.Elos.length,
+            Cleared: Count >= K.Elos.length
+        });
+    });
+    return { DefeatedSet: DefeatedSet, Kingdoms: Kingdoms, Metrics: Metrics };
+}
+
 const GamifyAchievements = [
     { Id: 'first_victory', Name: 'First Victory', Badge: 'Victor', Desc: 'Win your first non-sandbox game.', Icon: 'trophy', Rarity: 'common', Xp: 75, Target: One, Metric: 'Wins' },
     { Id: 'checkmate_artist', Name: 'Checkmate Artist', Badge: 'Checkmate', Desc: 'Deliver 5 checkmates in games.', Icon: 'crown', Rarity: 'rare', Xp: 150, Target: Five, Metric: 'Checkmates' },
@@ -171,7 +277,11 @@ const GamifyAchievements = [
     { Id: 'zero_to_hero', Name: 'Zero to Hero', Badge: 'Grandmaster', Desc: 'Complete 40 Academy lessons.', Icon: 'award', Rarity: 'legendary', Xp: 450, Target: 40, Metric: 'LessonsCompleted' },
     { Id: 'streak_keeper', Name: 'Streak Keeper', Badge: '7d Streak', Desc: 'Reach a 7-day Daily Streak.', Icon: 'calendar', Rarity: 'epic', Xp: 225, Target: Seven, Metric: 'BestDailyStreak' },
     { Id: 'tournament_champ', Name: 'Tournament Champion', Badge: 'Champion', Desc: 'Win a multiplayer tournament.', Icon: 'medal', Rarity: 'legendary', Xp: 400, Target: One, Metric: 'TournamentWins' },
-    { Id: 'pigment_alchemist', Name: 'Pigment Alchemist', Badge: 'Alchemist', Desc: 'Customise your theme, board, or pieces.', Icon: 'palette', Rarity: 'common', Xp: 75, Target: One, Metric: 'CustomisedCount' }
+    { Id: 'pigment_alchemist', Name: 'Pigment Alchemist', Badge: 'Alchemist', Desc: 'Customise your theme, board, or pieces.', Icon: 'palette', Rarity: 'common', Xp: 75, Target: One, Metric: 'CustomisedCount' },
+    { Id: 'verdant_slayer', Name: 'Verdant Slayer', Badge: 'Verdant Slayer', Desc: 'Defeat all 7 bots in the Verdant Vale kingdom (1–600 Elo).', Icon: 'swords', Rarity: 'rare', Xp: 225, Target: Seven, Metric: 'VerdantDefeated', CustomArt: 'Assets/Trophies/ScytheGreen.svg' },
+    { Id: 'azure_slayer', Name: 'Azure Slayer', Badge: 'Azure Slayer', Desc: 'Defeat all 7 bots in the Azure Reach kingdom (700–1300 Elo).', Icon: 'swords', Rarity: 'epic', Xp: 300, Target: Seven, Metric: 'AzureDefeated', CustomArt: 'Assets/Trophies/ScytheBlue.svg' },
+    { Id: 'sunspire_slayer', Name: 'Sunspire Slayer', Badge: 'Sunspire Slayer', Desc: 'Defeat all 7 bots in the Sunspire Citadel kingdom (1400–2000 Elo).', Icon: 'swords', Rarity: 'epic', Xp: 400, Target: Seven, Metric: 'SunspireDefeated', CustomArt: 'Assets/Trophies/ScytheGold.svg' },
+    { Id: 'dominion_slayer', Name: 'Dominion Slayer', Badge: 'Dominion Slayer', Desc: 'Defeat all 7 bots in the Crimson Dominion kingdom (2100–2700 Elo).', Icon: 'swords', Rarity: 'legendary', Xp: 550, Target: Seven, Metric: 'CrimsonDefeated', CustomArt: 'Assets/Trophies/ScytheRed.svg' }
 ];
 
 // Manages unified Valex XP, Levels, Ranks, Achievements, Pinned Name Badges, Titles, and Unlockable Signature Themes.
@@ -348,7 +458,11 @@ class ValexGamification {
             LessonsCompleted: Number(Safe.LessonsCompleted) || Zero,
             BestDailyStreak: this.State.BestDailyStreak || Zero,
             TournamentWins: this.State.TournamentWins || Zero,
-            CustomisedCount: this.State.CustomisedCount || Zero
+            CustomisedCount: this.State.CustomisedCount || Zero,
+            VerdantDefeated: Number(Safe.VerdantDefeated) || Zero,
+            AzureDefeated: Number(Safe.AzureDefeated) || Zero,
+            SunspireDefeated: Number(Safe.SunspireDefeated) || Zero,
+            CrimsonDefeated: Number(Safe.CrimsonDefeated) || Zero
         };
 
         const NewlyUnlocked = [];
@@ -389,7 +503,11 @@ class ValexGamification {
             LessonsCompleted: Number(Safe.LessonsCompleted) || Zero,
             BestDailyStreak: Math.max(this.State.BestDailyStreak || Zero, Number(Safe.DailyStreak) || Zero),
             TournamentWins: this.State.TournamentWins || Zero,
-            CustomisedCount: this.State.CustomisedCount || Zero
+            CustomisedCount: this.State.CustomisedCount || Zero,
+            VerdantDefeated: Number(Safe.VerdantDefeated) || Zero,
+            AzureDefeated: Number(Safe.AzureDefeated) || Zero,
+            SunspireDefeated: Number(Safe.SunspireDefeated) || Zero,
+            CrimsonDefeated: Number(Safe.CrimsonDefeated) || Zero
         };
         const PercentScale = 100;
         return GamifyAchievements.map((Ach) => {

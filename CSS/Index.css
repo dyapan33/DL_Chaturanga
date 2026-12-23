@@ -1286,20 +1286,63 @@
     text-decoration: none;
 }
 
+a.PrimaryButton,
+a.SecondaryButton,
+a.DangerButton {
+    text-decoration: none;
+}
+
+.HistoryStatus a,
+.HistoryStatus a:visited,
+.SettingsBgStatus a,
+.SettingsBgStatus a:visited {
+    color: var(--Accent);
+    font-weight: var(--CoordWeight);
+    text-decoration: underline;
+}
+
+.HistoryStatus a:hover,
+.SettingsBgStatus a:hover {
+    color: var(--AccentHover);
+}
+
 .PrivacyWarningNote,
 .FairPlayDisclosureBox {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
     font-size: var(--SmallFontSize);
     color: var(--MutedText);
     background: var(--SurfaceElevated);
     border: var(--ControlBorderWidth) solid var(--PanelBorder);
     border-left: var(--OutlineWidth) solid var(--OverColor);
     border-radius: var(--ControlRadius);
-    padding: var(--RowGap) var(--ControlPadding);
-    line-height: 1.45;
+    padding: 13px 15px;
+    margin-bottom: var(--RowMarginBottom);
+    line-height: 1.55;
 }
 
 .FairPlayDisclosureBox {
     border-left-color: var(--Accent);
+}
+
+.FairPlayDisclosureBox .SettingsBgActions,
+.PrivacyWarningNote .SettingsBgActions,
+.FairPlayDisclosureBox > div,
+.PrivacyWarningNote > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 9px;
+}
+
+.SettingsSection {
+    gap: 11px;
+}
+
+.SettingsBgActions,
+.SettingsLegalFooter {
+    gap: 9px;
 }
 
 .AiGuidanceNote {
@@ -3564,6 +3607,175 @@
 
 .SkillTreeBranch .LessonRowLocked::before {
     background: var(--PanelBorder);
+}
+
+/* Kingdoms Campaign Strip & Opponent Banner Flag */
+.KingdomStrip {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+    margin-bottom: var(--RowMarginBottom);
+}
+
+.KingdomPill {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 9px;
+    border-radius: var(--ControlRadius);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    background: var(--SurfaceElevated);
+    color: var(--PanelText);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.KingdomPill:hover {
+    border-color: var(--Accent);
+    transform: translateY(-1px);
+}
+
+.KingdomPill.KingdomCleared {
+    border-color: var(--Accent);
+}
+
+.KingdomFlagImg {
+    width: 31px;
+    height: 23px;
+    object-fit: contain;
+    flex-shrink: var(--Zero);
+}
+
+.KingdomPillMeta {
+    display: flex;
+    flex-direction: column;
+    min-width: var(--Zero);
+    flex: var(--One);
+}
+
+.KingdomPillName {
+    font-size: 13px;
+    font-weight: var(--CoordWeight);
+    color: var(--PanelText);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.KingdomPillProg {
+    font-size: 11px;
+    color: var(--MutedText);
+}
+
+.KingdomScytheMini {
+    width: 25px;
+    height: 25px;
+    object-fit: contain;
+    flex-shrink: var(--Zero);
+}
+
+.OpponentKingdomWrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.OpponentKingdomFlag {
+    width: 25px;
+    height: 19px;
+    object-fit: contain;
+    flex-shrink: var(--Zero);
+}
+
+/* Animated Cartoon Bot Portraits */
+.BotPreviewCard {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 11px 13px;
+    margin-bottom: var(--RowMarginBottom);
+    border-radius: var(--ControlRadius);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    background: var(--SurfaceElevated);
+}
+
+.BotPreviewAvatar {
+    width: 65px;
+    height: 65px;
+    flex-shrink: var(--Zero);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.BotPreviewAvatar svg,
+.BotPreviewAvatar img,
+.OpponentBotAvatar svg,
+.OpponentBotAvatar img {
+    width: var(--FullPercent);
+    height: var(--FullPercent);
+    display: block;
+}
+
+.BotPreviewInfo {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: var(--Zero);
+}
+
+.BotPreviewName {
+    font-size: 15px;
+    font-weight: var(--CoordWeight);
+    color: var(--PanelText);
+}
+
+.BotPreviewMeta {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    color: var(--MutedText);
+}
+
+.OpponentBotAvatar {
+    width: 45px;
+    height: 45px;
+    flex-shrink: var(--Zero);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.ArchiveTitleWrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-width: var(--Zero);
+}
+
+.ArchiveBotAvatar {
+    width: 35px;
+    height: 35px;
+    flex-shrink: var(--Zero);
+    display: block;
+}
+
+.BotHeadGroup {
+    transition: transform 0.1s ease;
+}
+
+.BotPupilGroup {
+    transition: transform 0.15s ease;
+}
+
+.BotEyelidGroup {
+    transition: opacity 0.07s ease;
+}
+
+.BotMouthTalk {
+    transition: transform 0.09s ease;
 }
 
 @media (max-width: 950px) {

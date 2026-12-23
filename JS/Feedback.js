@@ -242,50 +242,89 @@ class FeedbackManager {
         this.Vibrate(VibrateTapMs);
     }
 
-    // Resolves a unique voice profile (HF Qwen3-TTS speaker/style + browser Web Speech fallback) per bot.
+    // Broadcasts bot talking state so live SVG portraits animate mouth and eyes in sync with speech.
+    EmitSpeechState(IsTalking) {
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+            window.dispatchEvent(new CustomEvent('ValexBotSpeechState', { detail: { Talking: Boolean(IsTalking) } }));
+        }
+    }
+
+    // Resolves a gender-matched voice profile (HF Qwen3-TTS speaker/style + browser Web Speech fallback) per bot.
     GetBotVoiceProfile(BotElo) {
         const Rating = Number(BotElo) || DefaultBotElo;
         const BotName = typeof GetBotName === 'function' ? GetBotName(Rating) : '';
         const RosterVoices = {
-            Ella: { Speaker: 'Sohee', StylePreset: 'Excited', Pitch: 1.25, Rate: 1.15, VoiceIdx: 1 },
-            Bramble: { Speaker: 'Aiden', StylePreset: 'Cheerful', Pitch: 1.15, Rate: 1.09, VoiceIdx: 3 },
-            Pippin: { Speaker: 'Ono_Anna', StylePreset: 'Excited', Pitch: 1.21, Rate: 1.13, VoiceIdx: 5 },
-            Clover: { Speaker: 'Vivian', StylePreset: 'Cheerful', Pitch: 1.19, Rate: 1.07, VoiceIdx: 1 },
-            Tumble: { Speaker: 'Dylan', StylePreset: 'Energetic', Pitch: 1.11, Rate: 1.11, VoiceIdx: 7 },
-            Barnaby: { Speaker: 'Uncle_Fu', StylePreset: 'Warm', Pitch: 0.85, Rate: 0.95, VoiceIdx: 0 },
-            Marigold: { Speaker: 'Serena', StylePreset: 'Warm', Pitch: 1.13, Rate: 1.01, VoiceIdx: 3 },
-            Zephyr: { Speaker: 'Ryan', StylePreset: 'Energetic', Pitch: 1.07, Rate: 1.09, VoiceIdx: 5 },
-            Juniper: { Speaker: 'Vivian', StylePreset: 'Warm', Pitch: 1.15, Rate: 1.03, VoiceIdx: 1 },
-            Caspian: { Speaker: 'Aiden', StylePreset: 'Natural', Pitch: 0.99, Rate: 1.01, VoiceIdx: 7 },
-            Rowan: { Speaker: 'Ryan', StylePreset: 'Warm', Pitch: 1.03, Rate: 1.01, VoiceIdx: 3 },
-            Sylvie: { Speaker: 'Serena', StylePreset: 'Cheerful', Pitch: 1.17, Rate: 1.05, VoiceIdx: 5 },
-            Gideon: { Speaker: 'Eric', StylePreset: 'Natural', Pitch: 0.93, Rate: 0.99, VoiceIdx: 0 },
-            Lyra: { Speaker: 'Ono_Anna', StylePreset: 'Calm', Pitch: 1.11, Rate: 0.99, VoiceIdx: 1 },
-            Dorian: { Speaker: 'Dylan', StylePreset: 'Natural', Pitch: 0.97, Rate: 1.01, VoiceIdx: 7 },
-            Astrid: { Speaker: 'Vivian', StylePreset: 'Calm', Pitch: 1.05, Rate: 0.97, VoiceIdx: 3 },
-            Lucian: { Speaker: 'Eric', StylePreset: 'Energetic', Pitch: 0.95, Rate: 1.03, VoiceIdx: 5 },
-            Thalia: { Speaker: 'Sohee', StylePreset: 'Warm', Pitch: 1.13, Rate: 1.01, VoiceIdx: 1 },
-            Alaric: { Speaker: 'Uncle_Fu', StylePreset: 'Dramatic', Pitch: 0.83, Rate: 0.93, VoiceIdx: 0 },
-            Vesper: { Speaker: 'Serena', StylePreset: 'Calm', Pitch: 1.01, Rate: 0.95, VoiceIdx: 7 },
-            Cassian: { Speaker: 'Ryan', StylePreset: 'Natural', Pitch: 0.97, Rate: 1.03, VoiceIdx: 3 },
-            Isolde: { Speaker: 'Vivian', StylePreset: 'Dramatic', Pitch: 1.03, Rate: 0.95, VoiceIdx: 5 },
-            Orion: { Speaker: 'Aiden', StylePreset: 'Energetic', Pitch: 0.95, Rate: 1.05, VoiceIdx: 1 },
-            Seraphina: { Speaker: 'Serena', StylePreset: 'Dramatic', Pitch: 1.07, Rate: 0.95, VoiceIdx: 3 },
-            Kaelen: { Speaker: 'Dylan', StylePreset: 'Dramatic', Pitch: 0.91, Rate: 0.97, VoiceIdx: 7 },
-            Valkyrie: { Speaker: 'Ono_Anna', StylePreset: 'Dramatic', Pitch: 0.99, Rate: 0.99, VoiceIdx: 5 },
-            Hyperion: { Speaker: 'Uncle_Fu', StylePreset: 'Dramatic', Pitch: 0.81, Rate: 0.91, VoiceIdx: 0 },
-            Chronos: { Speaker: 'Eric', StylePreset: 'Dramatic', Pitch: 0.79, Rate: 0.89, VoiceIdx: 0 }
+            Ella: { Gender: 'f', Speaker: 'Sohee', StylePreset: 'Excited', Pitch: 1.25, Rate: 1.09, VoiceIdx: 0 },
+            Bramble: { Gender: 'm', Speaker: 'Aiden', StylePreset: 'Cheerful', Pitch: 1.09, Rate: 1.07, VoiceIdx: 0 },
+            Pippin: { Gender: 'm', Speaker: 'Dylan', StylePreset: 'Excited', Pitch: 1.15, Rate: 1.11, VoiceIdx: 1 },
+            Clover: { Gender: 'f', Speaker: 'Vivian', StylePreset: 'Cheerful', Pitch: 1.19, Rate: 1.05, VoiceIdx: 1 },
+            Tumble: { Gender: 'm', Speaker: 'Ryan', StylePreset: 'Energetic', Pitch: 1.07, Rate: 1.09, VoiceIdx: 2 },
+            Barnaby: { Gender: 'm', Speaker: 'Uncle_Fu', StylePreset: 'Warm', Pitch: 0.85, Rate: 0.95, VoiceIdx: 0 },
+            Marigold: { Gender: 'f', Speaker: 'Serena', StylePreset: 'Warm', Pitch: 1.13, Rate: 1.01, VoiceIdx: 2 },
+            Zephyr: { Gender: 'm', Speaker: 'Ryan', StylePreset: 'Energetic', Pitch: 1.05, Rate: 1.07, VoiceIdx: 1 },
+            Juniper: { Gender: 'f', Speaker: 'Vivian', StylePreset: 'Warm', Pitch: 1.15, Rate: 1.03, VoiceIdx: 0 },
+            Caspian: { Gender: 'm', Speaker: 'Aiden', StylePreset: 'Natural', Pitch: 0.99, Rate: 1.01, VoiceIdx: 2 },
+            Rowan: { Gender: 'm', Speaker: 'Dylan', StylePreset: 'Warm', Pitch: 1.01, Rate: 1.01, VoiceIdx: 0 },
+            Sylvie: { Gender: 'f', Speaker: 'Serena', StylePreset: 'Cheerful', Pitch: 1.17, Rate: 1.05, VoiceIdx: 1 },
+            Gideon: { Gender: 'm', Speaker: 'Eric', StylePreset: 'Natural', Pitch: 0.93, Rate: 0.99, VoiceIdx: 1 },
+            Lyra: { Gender: 'f', Speaker: 'Ono_Anna', StylePreset: 'Calm', Pitch: 1.11, Rate: 0.99, VoiceIdx: 2 },
+            Dorian: { Gender: 'm', Speaker: 'Dylan', StylePreset: 'Natural', Pitch: 0.97, Rate: 1.01, VoiceIdx: 2 },
+            Astrid: { Gender: 'f', Speaker: 'Vivian', StylePreset: 'Calm', Pitch: 1.05, Rate: 0.97, VoiceIdx: 0 },
+            Lucian: { Gender: 'm', Speaker: 'Eric', StylePreset: 'Energetic', Pitch: 0.95, Rate: 1.03, VoiceIdx: 0 },
+            Thalia: { Gender: 'f', Speaker: 'Sohee', StylePreset: 'Warm', Pitch: 1.09, Rate: 0.99, VoiceIdx: 1 },
+            Alaric: { Gender: 'm', Speaker: 'Uncle_Fu', StylePreset: 'Dramatic', Pitch: 0.85, Rate: 0.93, VoiceIdx: 1 },
+            Vesper: { Gender: 'f', Speaker: 'Serena', StylePreset: 'Calm', Pitch: 1.01, Rate: 0.95, VoiceIdx: 2 },
+            Cassian: { Gender: 'm', Speaker: 'Ryan', StylePreset: 'Natural', Pitch: 0.97, Rate: 1.01, VoiceIdx: 2 },
+            Isolde: { Gender: 'f', Speaker: 'Vivian', StylePreset: 'Dramatic', Pitch: 1.01, Rate: 0.95, VoiceIdx: 0 },
+            Orion: { Gender: 'm', Speaker: 'Aiden', StylePreset: 'Energetic', Pitch: 0.95, Rate: 1.03, VoiceIdx: 0 },
+            Seraphina: { Gender: 'f', Speaker: 'Serena', StylePreset: 'Dramatic', Pitch: 1.03, Rate: 0.95, VoiceIdx: 1 },
+            Kaelen: { Gender: 'm', Speaker: 'Dylan', StylePreset: 'Dramatic', Pitch: 0.91, Rate: 0.97, VoiceIdx: 1 },
+            Valkyrie: { Gender: 'f', Speaker: 'Ono_Anna', StylePreset: 'Dramatic', Pitch: 0.99, Rate: 0.97, VoiceIdx: 2 },
+            Hyperion: { Gender: 'm', Speaker: 'Uncle_Fu', StylePreset: 'Dramatic', Pitch: 0.83, Rate: 0.91, VoiceIdx: 2 },
+            Chronos: { Gender: 'f', Speaker: 'Vivian', StylePreset: 'Calm', Pitch: 0.93, Rate: 0.87, VoiceIdx: 0 }
         };
         if (BotName && RosterVoices[BotName]) {
             return RosterVoices[BotName];
         }
         if (Rating <= TtsChaoticMaxElo) {
-            return { Speaker: 'Aiden', StylePreset: 'Cheerful', Pitch: TtsPitchChaotic, Rate: TtsRateChaotic, VoiceIdx: 1 };
+            return { Gender: 'f', Speaker: 'Sohee', StylePreset: 'Cheerful', Pitch: TtsPitchChaotic, Rate: TtsRateChaotic, VoiceIdx: 0 };
         }
         if (Rating >= TtsMasterMinElo) {
-            return { Speaker: 'Eric', StylePreset: 'Dramatic', Pitch: TtsPitchMaster, Rate: TtsRateMaster, VoiceIdx: 0 };
+            return { Gender: 'f', Speaker: 'Vivian', StylePreset: 'Calm', Pitch: 0.95, Rate: TtsRateMaster, VoiceIdx: 0 };
         }
-        return { Speaker: 'Ryan', StylePreset: 'Warm', Pitch: TtsPitchNeutral, Rate: TtsRateNeutral, VoiceIdx: 3 };
+        return { Gender: 'm', Speaker: 'Ryan', StylePreset: 'Warm', Pitch: TtsPitchNeutral, Rate: TtsRateNeutral, VoiceIdx: 0 };
+    }
+
+    // Normalises elongated interjections and slang so TTS speaks them naturally instead of phonetically.
+    NormalizeSpeechPronunciation(Text) {
+        let Clean = String(Text || '').replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim();
+        Clean = Clean.replace(/\bNoo+\b/gi, 'No...');
+        Clean = Clean.replace(/\bWhoa+\b/gi, 'Whoa');
+        Clean = Clean.replace(/\bOoh+\b/gi, 'Oh');
+        Clean = Clean.replace(/\bGG\b/gi, 'Good game');
+        Clean = Clean.replace(/([a-zA-Z])\1{2,}/g, '$1');
+        return Clean;
+    }
+
+    // Picks an English SpeechSynthesisVoice matching Gender ('f' or 'm') cleanly across Windows, macOS, and iOS.
+    PickBrowserVoiceByGender(Gender, VoiceIdx) {
+        if (!window.speechSynthesis || typeof window.speechSynthesis.getVoices !== 'function') {
+            return null;
+        }
+        const AllVoices = window.speechSynthesis.getVoices() || [];
+        const EnVoices = AllVoices.filter((V) => V && String(V.lang || '').toLowerCase().startsWith('en'));
+        if (EnVoices.length === Zero) {
+            return null;
+        }
+        const FemaleHints = ['zira', 'hazel', 'sonia', 'libby', 'aria', 'jenny', 'samantha', 'victoria', 'karen', 'moira', 'tessa', 'fiona', 'susan', 'eva', 'katy', 'emma', 'amy', 'female', 'google uk english female', 'google us english'];
+        const MaleHints = ['david', 'george', 'mark', 'ryan', 'guy', 'daniel', 'alex', 'oliver', 'james', 'arthur', 'fred', 'male', 'google uk english male'];
+        const TargetHints = Gender === 'f' ? FemaleHints : MaleHints;
+        const Matched = EnVoices.filter((V) => {
+            const Lower = String(V.name || '').toLowerCase();
+            return TargetHints.some((Hint) => Lower.includes(Hint));
+        });
+        const Pool = Matched.length > Zero ? Matched : EnVoices;
+        return Pool[(Number(VoiceIdx) || Zero) % Pool.length];
     }
 
     // Speaks a bot or coach dialogue line via optional HF Space TTS (/api/Tts) with instant Web Speech fallback.
@@ -298,7 +337,7 @@ class FeedbackManager {
         const Humanized = (typeof GameReviewEngine === 'function' && typeof GameReviewEngine.HumanizeChessText === 'function')
             ? GameReviewEngine.HumanizeChessText(Text)
             : String(Text);
-        const CleanSpeech = String(Humanized).replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim();
+        const CleanSpeech = this.NormalizeSpeechPronunciation(Humanized);
         if (!CleanSpeech) {
             return false;
         }
@@ -339,6 +378,10 @@ class FeedbackManager {
                             Fired = true;
                             OnEnded();
                         }
+                        this.EmitSpeechState(false);
+                    };
+                    Player.onplay = () => {
+                        this.EmitSpeechState(true);
                     };
                     Player.onended = Finish;
                     Player.onerror = () => {
@@ -370,24 +413,23 @@ class FeedbackManager {
             const Utterance = new SpeechSynthesisUtterance(CleanSpeech);
             Utterance.pitch = Profile.Pitch;
             Utterance.rate = Profile.Rate;
-            if (typeof window.speechSynthesis.getVoices === 'function') {
-                const AllVoices = window.speechSynthesis.getVoices() || [];
-                const EnVoices = AllVoices.filter((V) => V && String(V.lang || '').toLowerCase().startsWith('en'));
-                if (EnVoices.length > Zero) {
-                    Utterance.voice = EnVoices[Profile.VoiceIdx % EnVoices.length];
+            const ChosenVoice = this.PickBrowserVoiceByGender(Profile.Gender, Profile.VoiceIdx);
+            if (ChosenVoice) {
+                Utterance.voice = ChosenVoice;
+            }
+            let Fired = false;
+            const Done = () => {
+                this.EmitSpeechState(false);
+                if (!Fired && typeof OnEnded === 'function') {
+                    Fired = true;
+                    OnEnded();
                 }
-            }
-            if (typeof OnEnded === 'function') {
-                let Fired = false;
-                const Done = () => {
-                    if (!Fired) {
-                        Fired = true;
-                        OnEnded();
-                    }
-                };
-                Utterance.onend = Done;
-                Utterance.onerror = Done;
-            }
+            };
+            Utterance.onstart = () => {
+                this.EmitSpeechState(true);
+            };
+            Utterance.onend = Done;
+            Utterance.onerror = Done;
             window.speechSynthesis.speak(Utterance);
             return true;
         } catch (Error) {
@@ -398,6 +440,7 @@ class FeedbackManager {
     // Cancels any active remote audio playback and browser speechSynthesis utterance immediately.
     StopSpeech() {
         this.SpeechToken = (this.SpeechToken || Zero) + One;
+        this.EmitSpeechState(false);
         if (this.ActiveTtsAudio) {
             try {
                 this.ActiveTtsAudio.pause();

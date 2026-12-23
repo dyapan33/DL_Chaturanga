@@ -2712,14 +2712,16 @@ class Controller {
             ));
             Panel.appendChild(DrawerList);
 
-            // Adds direct standalone legal links right on the Settings hub.
+            // Adds direct standalone legal links + GitHub Report Bug / Suggest Feature buttons at the bottom of Settings.
             const LegalFooter = document.createElement('div');
             LegalFooter.className = 'SettingsLegalFooter';
             const LegalLinks = [
-                { Href: 'Terms.html#fair-play-anti-cheat--multiplayer-conduct-rules', Label: 'Fair Play' },
-                { Href: 'Privacy.html', Label: 'Privacy Policy' },
-                { Href: 'Terms.html', Label: 'Terms & Conditions' },
-                { Href: 'Legal.html', Label: 'Legal Drawer' }
+                { Href: 'Terms.html#fair-play-anti-cheat--multiplayer-conduct-rules', Label: 'Fair Play', Icon: 'external-link' },
+                { Href: 'Privacy.html', Label: 'Privacy Policy', Icon: 'external-link' },
+                { Href: 'Terms.html', Label: 'Terms & Conditions', Icon: 'external-link' },
+                { Href: 'Legal.html', Label: 'Legal Drawer', Icon: 'external-link' },
+                { Href: 'https://github.com/dyapan33/DL_Chaturanga/issues/new?labels=bug&title=Bug%20Report%3A%20', Label: 'Report Bug', Icon: 'bug' },
+                { Href: 'https://github.com/dyapan33/DL_Chaturanga/issues/new?labels=enhancement&title=Feature%20Request%3A%20', Label: 'Suggest a Feature', Icon: 'lightbulb' }
             ];
             for (let Index = Zero; Index < LegalLinks.length; Index += One) {
                 const Lnk = document.createElement('a');
@@ -2729,7 +2731,7 @@ class Controller {
                 Lnk.target = '_blank';
                 Lnk.rel = 'noopener noreferrer';
                 const LnkIcon = document.createElement('i');
-                LnkIcon.setAttribute('data-lucide', 'external-link');
+                LnkIcon.setAttribute('data-lucide', LegalLinks[Index].Icon || 'external-link');
                 const LnkTxt = document.createElement('span');
                 LnkTxt.textContent = LegalLinks[Index].Label;
                 Lnk.appendChild(LnkIcon);
@@ -2821,8 +2823,8 @@ class Controller {
                     ArtBox.className = 'TrophyArtBox';
                     const RarityCap = Ach.Rarity.charAt(Zero).toUpperCase() + Ach.Rarity.slice(One);
                     const TrophyImg = document.createElement('img');
-                    TrophyImg.src = `Assets/Trophies/Trophy${RarityCap}.svg`;
-                    TrophyImg.alt = Ach.Rarity;
+                    TrophyImg.src = Ach.CustomArt ? Ach.CustomArt : `Assets/Trophies/Trophy${RarityCap}.svg`;
+                    TrophyImg.alt = Ach.Name || Ach.Rarity;
                     ArtBox.appendChild(TrophyImg);
 
                     const Body = document.createElement('div');
@@ -4807,12 +4809,22 @@ class Controller {
             Card.className = 'GameArchiveCard';
             const Top = document.createElement('div');
             Top.className = 'GameArchiveCardTop';
+            const TitleWrap = document.createElement('div');
+            TitleWrap.className = 'ArchiveTitleWrap';
+            if (!Record.IsMultiplayer && !Record.IsSandbox && typeof GetBotAvatarPath === 'function') {
+                const AvImg = document.createElement('img');
+                AvImg.className = 'ArchiveBotAvatar';
+                AvImg.src = GetBotAvatarPath(Record.BotElo);
+                AvImg.alt = GetBotName(Record.BotElo);
+                TitleWrap.appendChild(AvImg);
+            }
             const Name = document.createElement('strong');
             Name.textContent = Record.AiTitle || Record.OpponentLabel || 'Saved Game';
+            TitleWrap.appendChild(Name);
             const Pill = document.createElement('span');
             Pill.className = `SavedGamePill ${Outcome.ClassName}`;
             Pill.textContent = Outcome.Label;
-            Top.appendChild(Name);
+            Top.appendChild(TitleWrap);
             Top.appendChild(Pill);
             Card.appendChild(Top);
 
@@ -5098,17 +5110,47 @@ class Controller {
         } else {
             const BotName = GetBotName(State.BotElo);
             const Personality = GetBotPersonality(State.BotElo);
+            const Kingdom = typeof GetKingdomForBotElo === 'function' ? GetKingdomForBotElo(State.BotElo) : null;
             NameSpan.textContent = `${BotName} (${State.BotElo} Elo)`;
             const TraitBadge = document.createElement('span');
             TraitBadge.className = 'BotTraitBadge';
             TraitBadge.textContent = Personality.Trait;
-            Left.appendChild(Icon);
+            const BotAvatarHost = document.createElement('div');
+            BotAvatarHost.className = 'OpponentBotAvatar';
+            Left.appendChild(BotAvatarHost);
             Left.appendChild(Prefix);
             Card.appendChild(Left);
-            Card.appendChild(NameSpan);
+            if (typeof window !== 'undefined' && window.ValexBotAvatarAnimator && typeof window.ValexBotAvatarAnimator.Mount === 'function') {
+                window.ValexBotAvatarAnimator.Mount(BotAvatarHost, State.BotElo, true);
+            } else if (typeof GetBotAvatarPath === 'function') {
+                const FallbackImg = document.createElement('img');
+                FallbackImg.src = GetBotAvatarPath(State.BotElo);
+                FallbackImg.alt = BotName;
+                BotAvatarHost.appendChild(FallbackImg);
+            }
+            if (Kingdom) {
+                const FlagWrap = document.createElement('span');
+                FlagWrap.className = 'OpponentKingdomWrap';
+                const FlagImg = document.createElement('img');
+                FlagImg.className = 'OpponentKingdomFlag';
+                FlagImg.src = Kingdom.FlagSrc;
+                FlagImg.alt = Kingdom.Name;
+                FlagImg.title = `${Kingdom.Name} (${Kingdom.EloLabel})`;
+                FlagWrap.appendChild(FlagImg);
+                FlagWrap.appendChild(NameSpan);
+                Card.appendChild(FlagWrap);
+            } else {
+                Card.appendChild(NameSpan);
+            }
             Panel.appendChild(Card);
             const TraitRow = document.createElement('div');
             TraitRow.className = 'ReviewMetaLine OpponentTraitRow';
+            if (Kingdom) {
+                const KBadge = document.createElement('span');
+                KBadge.className = 'BotTraitBadge';
+                KBadge.textContent = Kingdom.Name;
+                TraitRow.appendChild(KBadge);
+            }
             TraitRow.appendChild(TraitBadge);
             if (State.Variant === 'threecheck') {
                 const CheckBadge = document.createElement('span');
@@ -5139,9 +5181,19 @@ class Controller {
             }
         }
         if (State.IsMultiplayer) {
-            Left.appendChild(Icon);
+            const BotAvatarHost = document.createElement('div');
+            BotAvatarHost.className = 'OpponentBotAvatar';
+            Left.appendChild(BotAvatarHost);
             Left.appendChild(Prefix);
             Card.appendChild(Left);
+            if (typeof window !== 'undefined' && window.ValexBotAvatarAnimator && typeof window.ValexBotAvatarAnimator.Mount === 'function') {
+                window.ValexBotAvatarAnimator.Mount(BotAvatarHost, State.BotElo, true);
+            } else if (typeof GetBotAvatarPath === 'function') {
+                const FallbackImg = document.createElement('img');
+                FallbackImg.src = GetBotAvatarPath(State.BotElo);
+                FallbackImg.alt = BotName;
+                BotAvatarHost.appendChild(FallbackImg);
+            }
             Card.appendChild(NameSpan);
             Panel.appendChild(Card);
             const FpEval = this.FairPlay ? this.FairPlay.LastEvaluation : null;
@@ -7223,6 +7275,9 @@ class Controller {
                 }
             }
         }
+        const KingdomProg = typeof ComputeValexKingdomProgress === 'function'
+            ? ComputeValexKingdomProgress(AllGames).Metrics
+            : { VerdantDefeated: Zero, AzureDefeated: Zero, SunspireDefeated: Zero, CrimsonDefeated: Zero };
         return {
             Wins: StatsData.Wins || Zero,
             GamesPlayed: StatsData.GamesPlayed || Zero,
@@ -7232,7 +7287,11 @@ class Controller {
             PuzzlesSolved: SavedPuzzleStats ? (SavedPuzzleStats.Solved || Zero) : Zero,
             BestRush: SavedPuzzleStats ? (SavedPuzzleStats.BestRushScore || Zero) : Zero,
             ReviewsCount: Insights.ReviewsCount || Zero,
-            LessonsCompleted: (LessonProg.CompletedIds || []).length
+            LessonsCompleted: (LessonProg.CompletedIds || []).length,
+            VerdantDefeated: KingdomProg.VerdantDefeated || Zero,
+            AzureDefeated: KingdomProg.AzureDefeated || Zero,
+            SunspireDefeated: KingdomProg.SunspireDefeated || Zero,
+            CrimsonDefeated: KingdomProg.CrimsonDefeated || Zero
         };
     }
 
@@ -9266,6 +9325,34 @@ class Controller {
                 MasteryBox.appendChild(MasteryGrid);
             }
             LeftCol.appendChild(MasteryBox);
+
+            // Renders the standalone Chess Basics starter lesson above all 4 Elo bands.
+            const BasicsEntry = this.Lessons && typeof this.Lessons.GetStandaloneBasicsEntry === 'function'
+                ? this.Lessons.GetStandaloneBasicsEntry()
+                : null;
+            if (BasicsEntry) {
+                const BasicsCard = document.createElement('div');
+                BasicsCard.className = 'LessonCourseCard';
+                const BasicsHead = document.createElement('div');
+                BasicsHead.className = 'LessonCourseHeader';
+                const BTitle = document.createElement('strong');
+                BTitle.textContent = BasicsEntry.Lesson.Title;
+                const BStartBtn = document.createElement('button');
+                BStartBtn.type = 'button';
+                BStartBtn.className = 'PrimaryButton';
+                BStartBtn.textContent = this.Lessons.IsLessonCompleted(BasicsEntry.Lesson.Id) ? 'Replay Basics' : 'Start Basics';
+                BStartBtn.addEventListener('click', () => {
+                    this.StartLessonWalkthrough(BasicsEntry.Lesson.Id);
+                });
+                BasicsHead.appendChild(BTitle);
+                BasicsHead.appendChild(BStartBtn);
+                const BDesc = document.createElement('div');
+                BDesc.className = 'LessonCourseMeta';
+                BDesc.textContent = BasicsEntry.Lesson.Summary;
+                BasicsCard.appendChild(BasicsHead);
+                BasicsCard.appendChild(BDesc);
+                RightCol.appendChild(BasicsCard);
+            }
 
             // Renders all Academy Courses and Skill Tree branches on the right column.
             const CurrentElo = ComputedStats.MergedElo;
