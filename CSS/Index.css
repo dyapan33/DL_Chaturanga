@@ -3612,8 +3612,10 @@ a.DangerButton {
 /* Kingdoms Campaign Strip & Opponent Banner Flag */
 .KingdomStrip {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(var(--Zero), var(--FullFr)) minmax(var(--Zero), var(--FullFr));
     gap: 7px;
+    width: var(--FullPercent);
+    box-sizing: border-box;
     margin-bottom: var(--RowMarginBottom);
 }
 
@@ -3621,6 +3623,11 @@ a.DangerButton {
     display: flex;
     align-items: center;
     gap: 9px;
+    width: var(--FullPercent);
+    min-width: var(--Zero);
+    max-width: var(--FullPercent);
+    box-sizing: border-box;
+    overflow: hidden;
     padding: 7px 9px;
     border-radius: var(--ControlRadius);
     border: var(--ControlBorderWidth) solid var(--PanelBorder);
@@ -3666,6 +3673,9 @@ a.DangerButton {
 .KingdomPillProg {
     font-size: 11px;
     color: var(--MutedText);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .KingdomScytheMini {
@@ -3818,6 +3828,21 @@ a.DangerButton {
         height: auto;
         object-fit: contain;
         display: block;
+    }
+
+    .KingdomStrip {
+        grid-template-columns: var(--FullFr);
+    }
+
+    .BotPreviewCard {
+        min-width: var(--Zero);
+        max-width: var(--FullPercent);
+        box-sizing: border-box;
+    }
+
+    .OpponentKingdomWrap {
+        flex-wrap: wrap;
+        min-width: var(--Zero);
     }
 
     .AppShell {

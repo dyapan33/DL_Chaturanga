@@ -983,9 +983,8 @@ class Controller {
                 return;
             }
         }
-        this.RenderOpponentBanner(this.State);
+        this.UpdateClocksInPlace(this.State);
         this.UpdateEmotiveMood(this.State);
-        this.RefreshIcons();
     }
 
     // Adds the configured increment seconds to the side that just completed a move.
@@ -2678,7 +2677,8 @@ class Controller {
             };
 
             const UnlockedAchCount = this.Gamify ? this.Gamify.State.UnlockedIds.length : Zero;
-            const TotalAchCount = typeof GamifyAchievements !== 'undefined' ? GamifyAchievements.length : 16;
+            const FallbackAchTotal = 20;
+            const TotalAchCount = typeof GamifyAchievements !== 'undefined' ? GamifyAchievements.length : FallbackAchTotal;
             DrawerList.appendChild(MakeDrawerRow(
                 'palette',
                 'Preferences in Pigments',
@@ -5319,10 +5319,11 @@ class Controller {
         Row.className = 'ClockBarRow';
         const WhiteActive = !State.GameOver && State.Turn === 'w';
         const BlackActive = !State.GameOver && State.Turn === 'b';
-        const WhiteBadge = this.BuildSingleClockBadge('White', this.WhiteClockSeconds, WhiteActive);
-        const BlackBadge = this.BuildSingleClockBadge('Black', this.BlackClockSeconds, BlackActive);
-        Row.appendChild(WhiteBadge);
-        Row.appendChild(BlackBadge);
+        const WhiteEntry = this.BuildSingleClockBadge('White', this.WhiteClockSeconds, WhiteActive);
+        const BlackEntry = this.BuildSingleClockBadge('Black', this.BlackClockSeconds, BlackActive);
+        this.ClockBadges = { White: WhiteEntry, Black: BlackEntry };
+        Row.appendChild(WhiteEntry.Badge);
+        Row.appendChild(BlackEntry.Badge);
         return Row;
     }
 
@@ -5344,7 +5345,24 @@ class Controller {
         TimeSpan.textContent = this.FormatClockTime(RemainingSeconds);
         Badge.appendChild(LabelSpan);
         Badge.appendChild(TimeSpan);
-        return Badge;
+        return { Badge, TimeSpan };
+    }
+
+    // Updates the live chess clock text and badge classes in-place without rebuilding the banner DOM.
+    UpdateClocksInPlace(State) {
+        // Updates existing White and Black clock spans so the avatar and board never reflow on each tick.
+        if (!this.ClockBadges || !this.ClockBadges.White || !this.ClockBadges.Black || !this.ClockBadges.White.Badge.isConnected) {
+            this.RenderOpponentBanner(State);
+            return;
+        }
+        const WhiteActive = !State.GameOver && State.Turn === 'w';
+        const BlackActive = !State.GameOver && State.Turn === 'b';
+        this.ClockBadges.White.TimeSpan.textContent = this.FormatClockTime(this.WhiteClockSeconds);
+        this.ClockBadges.White.Badge.classList.toggle('ActiveClockBadge', WhiteActive);
+        this.ClockBadges.White.Badge.classList.toggle('LowTimeClockBadge', this.WhiteClockSeconds <= LowClockWarningSeconds);
+        this.ClockBadges.Black.TimeSpan.textContent = this.FormatClockTime(this.BlackClockSeconds);
+        this.ClockBadges.Black.Badge.classList.toggle('ActiveClockBadge', BlackActive);
+        this.ClockBadges.Black.Badge.classList.toggle('LowTimeClockBadge', this.BlackClockSeconds <= LowClockWarningSeconds);
     }
 
     // Builds the captured pieces and material lead (+N) display for White and Black.
@@ -5463,9 +5481,10 @@ class Controller {
             }
         }
 
-        // Applies the computed mood to the board panel and ambient page backdrop.
+        // Applies the computed mood to the board panel and ambient page backdrop only when it changes.
         this.Board.SetMood(NextMood);
-        if (typeof document !== 'undefined' && document.body && document.body.classList) {
+        if (NextMood !== this.LastBodyMood && typeof document !== 'undefined' && document.body && document.body.classList) {
+            this.LastBodyMood = NextMood;
             document.body.classList.remove('MoodCheck', 'MoodVictory', 'MoodUrgent', 'MoodDraw');
             if (NextMood === 'MoodCheck' || NextMood === 'MoodVictory' || NextMood === 'MoodUrgent' || NextMood === 'MoodDraw') {
                 document.body.classList.add(NextMood);

@@ -237,11 +237,11 @@
     --LogoFontSize: calc(var(--BaseFontSize) * 1.9);
     --CoordFontSize: calc(var(--BaseFontSize) * 0.77);
     --IconSize: calc(var(--BaseFontSize) * 1.15);
-    --BrandIconSize: calc(var(--BaseFontSize) * 1.6);
+    --BrandIconSize: calc(var(--BaseFontSize) * 1.65);
     --SideIconSize: calc(var(--BaseFontSize) * 1.9);
     --CapturedIconSize: calc(var(--BaseFontSize) * 1.3);
     --BaseRadius: 13px;
-    --PanelRadius: calc(var(--BaseRadius) * 1.6);
+    --PanelRadius: calc(var(--BaseRadius) * 1.55);
     --ControlRadius: var(--BaseRadius);
     --ButtonRadius: var(--BaseRadius);
     --BoardRadius: calc(var(--BaseRadius) * 1.15);

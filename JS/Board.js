@@ -87,9 +87,12 @@ class BoardView {
 
     // Updates the ambient emotive mood class on the board container panel.
     SetMood(MoodClass) {
-        // Stores the active mood class and applies it to PanelElement if mounted.
+        // Stores the active mood class and applies it to PanelElement only when changed.
         const NextMood = MoodClass || '';
         const PreviousMood = this.BoardMood;
+        if (NextMood === PreviousMood) {
+            return;
+        }
         this.BoardMood = NextMood;
         if (this.PanelElement) {
             if (PreviousMood) {
