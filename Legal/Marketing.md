@@ -1,6 +1,6 @@
 # Valex Chess — Approved Marketing Copy & Fair Trading Guidelines
 
-**Scope:** UK-Only Service · **License:** BSD 3-Clause (see [LICENSE](LICENSE)) · **Last Updated:** 22nd December, 2026
+**Scope:** UK-Only Service · **License:** BSD 3-Clause (see [LICENSE](../LICENSE)) · **Last Updated:** 23rd December, 2026
 
 This document sets out accurate, substantiated, plain-English descriptions for Valex Chess so all store listings, README copy, and promotional material comply with UK consumer protection and fair trading rules (including the Digital Markets, Competition and Consumers Act 2024 / Consumer Protection from Unfair Trading Regulations).
 

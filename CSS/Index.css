@@ -3597,7 +3597,7 @@
         --StatsFormPillSize: 19px;
         --BandArtHeight: 65px;
         --PromoImageSize: 35px;
-        --MobileMenuTopPad: 57px;
+        --MobileMenuTopPad: calc(env(safe-area-inset-top, 0px) + 69px);
     }
 
     /* Shell, Floating Menu Button & Slide-Over Navigation Drawer */
@@ -3621,8 +3621,8 @@
         width: 41px;
         height: 41px;
         padding: var(--Zero);
-        top: 9px;
-        left: 9px;
+        top: calc(env(safe-area-inset-top, 0px) + 15px);
+        left: calc(env(safe-area-inset-left, 0px) + 11px);
         border-radius: var(--ControlRadius);
     }
 
@@ -3643,6 +3643,7 @@
     .AppSidebar {
         position: fixed;
         top: var(--Zero);
+        padding-top: calc(env(safe-area-inset-top, 0px) + 15px);
         left: var(--Zero);
         width: 285px;
         max-width: var(--DrawerMaxWidth);

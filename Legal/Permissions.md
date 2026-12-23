@@ -1,6 +1,6 @@
 # Web Permissions & Browser APIs — Valex Chess
 
-**Last Updated:** 22nd December, 2026 · **Scope:** UK-Only Service · **Contact:** `support@dletten.com`
+**Last Updated:** 23rd December, 2026 · **Scope:** UK-Only Service · **Contact:** `support@dletten.com`
 
 Valex Chess requests **no invasive hardware permissions**. All sensitive browser permissions are explicitly disabled at the HTTP header level via `Permissions-Policy` in [vercel.json](../vercel.json).
 

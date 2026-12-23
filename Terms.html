@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="referrer" content="no-referrer">
+    <meta name="robots" content="noindex, nofollow">
     <title>Terms &amp; Conditions — Valex Chess</title>
     <link rel="icon" type="image/svg+xml" href="Assets/Logo/ValexLogo.svg">
     <link rel="stylesheet" href="CSS/Style.css">
@@ -40,7 +41,9 @@
                         Target.textContent = 'Could not load Legal/TermsAndConditions.md.';
                         return;
                     }
-                    if (typeof window.markdownit === 'function') {
+                    if (typeof window.ValexRenderMarkdownWithAnchors === 'function') {
+                        window.ValexRenderMarkdownWithAnchors(Target, MdText);
+                    } else if (typeof window.markdownit === 'function') {
                         const Md = window.markdownit({ html: true, linkify: true, breaks: true });
                         Target.innerHTML = Md.render(MdText);
                     } else {

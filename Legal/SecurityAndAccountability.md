@@ -1,7 +1,7 @@
 # Information Security Policy, Records Management & Accountability File
 
 **Service:** Valex Chess (`https://valexchess.dletten.com/`) · **Scope:** UK-Only Service · **Document Version:** `1.0`  
-**Named Approver:** D Letten (Publisher & Security Owner) · **Last Reviewed:** 22nd December, 2026 · **Next Scheduled Review:** 22nd December, 2027 · **Full ROPA & Data Flow Map:** [Ropa.md](Ropa.md)
+**Named Approver:** D Letten (Publisher & Security Owner) · **Last Reviewed:** 23rd December, 2026 · **Next Scheduled Review:** 23rd December, 2027 · **Full ROPA & Data Flow Map:** [Ropa.md](Ropa.md)
 
 ---
 
@@ -28,7 +28,7 @@
 
 ## 2. Written Information Security Policy
 1. **Least Data & Local-First Architecture:** Valex Chess operates with zero user accounts, zero central player database, zero analytics, and zero ads. User game history, preferences, and custom assets remain strictly on-device (`localStorage` / `IndexedDB`).
-2. **Secret & Key Hygiene:** API keys (`OPENROUTER_API_KEY`) and model configuration (`DEFAULT_MODEL`, optional `AI_BASE_URL`) are stored exclusively in server-side Vercel environment variables and are never committed to source control or exposed to frontend code.
+2. **Secret & Key Hygiene:** API keys (`OPENROUTER_API_KEY`, `HF_TOKEN`) and model/space configuration (`DEFAULT_MODEL`, optional `AI_BASE_URL`, optional `HF_TTS_SPACE_URL`) are stored exclusively in server-side Vercel environment variables and are never committed to source control or exposed to frontend code.
 3. **Transport & Browser Security Controls:** Enforced globally via `vercel.json`:
    - `Strict-Transport-Security` (2-year HSTS with `includeSubDomains; preload`)
    - `Content-Security-Policy` (restricting script, style, media, worker, and connect origins; `object-src 'none'`; `frame-ancestors 'none'`)

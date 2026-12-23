@@ -1,16 +1,17 @@
 // Shared Cookie Consent Banner and Privacy Policy / Terms & Conditions Acceptance Banner with change-date detection.
 (function InitValexLegalBanners() {
+    const MatchGroupIndex = 1;
     const DefaultPolicyDates = Object.freeze({
-        CookiePolicy: '22nd December, 2026',
-        PrivacyPolicy: '22nd December, 2026',
-        TermsAndConditions: '22nd December, 2026'
+        CookiePolicy: '23rd December, 2026',
+        PrivacyPolicy: '23rd December, 2026',
+        TermsAndConditions: '23rd December, 2026'
     });
 
     // Extracts a clean change-date string from markdown policy text using a regex pattern.
     function ExtractDateFromMarkdown(MdText, Pattern, FallbackDate) {
         const Match = String(MdText || '').match(Pattern);
-        if (Match && Match[1]) {
-            return Match[1].replace(/\*/g, '').trim();
+        if (Match && Match[MatchGroupIndex]) {
+            return Match[MatchGroupIndex].replace(/\*/g, '').trim();
         }
         return FallbackDate;
     }
@@ -34,12 +35,12 @@
                 const PrivacyMd = await PrivacyRes.text();
                 Dates.PrivacyPolicy = ExtractDateFromMarkdown(
                     PrivacyMd,
-                    /\*{0,2}Last updated\s+([^*\r\n]+)\*{0,2}/i,
+                    /\*{0,3}Last updated\s+([^*\r\n]+)\*{0,3}/i,
                     Dates.PrivacyPolicy
                 );
                 Dates.CookiePolicy = ExtractDateFromMarkdown(
                     PrivacyMd,
-                    /\*{0,2}Cookie Policy Last Updated:\s*([^*\r\n]+)\*{0,2}/i,
+                    /\*{0,3}Cookie Policy Last Updated:\s*([^*\r\n]+)\*{0,3}/i,
                     Dates.CookiePolicy
                 );
             }
@@ -47,7 +48,7 @@
                 const TermsMd = await TermsRes.text();
                 Dates.TermsAndConditions = ExtractDateFromMarkdown(
                     TermsMd,
-                    /\*{0,2}Last updated\s+([^*\r\n]+)\*{0,2}/i,
+                    /\*{0,3}Last updated\s+([^*\r\n]+)\*{0,3}/i,
                     Dates.TermsAndConditions
                 );
             }
@@ -73,6 +74,9 @@
             BannerEl.removeAttribute('aria-modal');
             if (document.body) {
                 document.body.style.overflow = '';
+            }
+            if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+                window.dispatchEvent(new CustomEvent('ValexBannersCleared'));
             }
         }
     }

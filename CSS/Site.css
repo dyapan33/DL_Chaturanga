@@ -30,6 +30,7 @@ a.DangerButton {
     width: var(--FullPercent);
     background: var(--PanelBack);
     border-bottom: var(--ControlBorderWidth) solid var(--PanelBorder);
+    padding-top: env(safe-area-inset-top, 0px);
 }
 
 .SiteNavbarInner {
@@ -52,22 +53,59 @@ a.DangerButton {
     color: var(--PanelText);
     font-weight: var(--CoordWeight);
     font-size: 19px;
+    transition: transform 0.25s cubic-bezier(0.25, 0.85, 0.35, 1), color 0.25s ease;
+}
+
+.SiteBrand:hover {
+    color: var(--Accent);
+    transform: translateY(-1px);
 }
 
 .SiteBrandLogo {
     width: 31px;
     height: 31px;
     display: block;
+    transition: transform 0.35s cubic-bezier(0.25, 0.85, 0.35, 1);
+}
+
+.SiteBrand:hover .SiteBrandLogo {
+    transform: rotate(-5deg) scale(1.07);
+}
+
+.SiteNavMenuToggle {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 41px;
+    height: 41px;
+    padding: var(--Zero);
+    border-radius: var(--ControlRadius);
+    border: 1px solid var(--PanelBorder);
+    background: var(--SurfaceElevated);
+    color: var(--PanelText);
+    cursor: pointer;
+    transition: border-color 0.25s ease, color 0.25s ease;
+}
+
+.SiteNavMenuToggle:hover {
+    border-color: var(--Accent);
+    color: var(--Accent);
+}
+
+.SiteNavMenuToggle svg {
+    width: 21px;
+    height: 21px;
 }
 
 .SiteNavLinks {
     display: flex;
     align-items: center;
-    gap: 21px;
+    gap: 25px;
     flex-wrap: wrap;
 }
 
 .SiteNavLink {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 5px;
@@ -78,7 +116,21 @@ a.DangerButton {
     text-decoration: none;
     font-size: 15px;
     font-weight: var(--CoordWeight);
-    transition: color 0.15s ease;
+    transition: color 0.25s ease, transform 0.25s ease;
+}
+
+.SiteNavLink::after {
+    content: "";
+    position: absolute;
+    left: var(--Zero);
+    right: var(--Zero);
+    bottom: -3px;
+    height: 3px;
+    border-radius: 3px;
+    background: var(--Accent);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.25s cubic-bezier(0.25, 0.85, 0.35, 1);
 }
 
 .SiteNavLink svg {
@@ -88,32 +140,63 @@ a.DangerButton {
 
 .SiteNavLink:hover {
     color: var(--PanelText);
+    transform: translateY(-1px);
+}
+
+.SiteNavLink:hover::after,
+.SiteNavLink.ActiveSiteNav::after {
+    transform: scaleX(1);
 }
 
 .SiteNavLink.ActiveSiteNav {
     color: var(--Accent);
 }
 
+@keyframes EmotiveRise {
+    0% {
+        opacity: var(--Zero);
+        transform: translateY(15px);
+    }
+    100% {
+        opacity: var(--One);
+        transform: translateY(var(--Zero));
+    }
+}
+
+@keyframes EmotivePulse {
+    0%, 100% {
+        opacity: var(--One);
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.45;
+        transform: scale(0.85);
+    }
+}
+
 .SiteMain {
     flex: var(--One);
     width: var(--FullPercent);
     margin: var(--Zero);
-    padding: 29px 35px 45px;
+    padding: 25px 35px 55px;
     box-sizing: border-box;
+    animation: EmotiveRise 0.55s cubic-bezier(0.25, 0.85, 0.35, 1) both;
 }
 
+/* Borderless, background-free Hero */
 .HomeHeroCard {
-    background: var(--PanelBack);
-    border: var(--ControlBorderWidth) solid var(--PanelBorder);
-    border-radius: var(--PanelRadius);
-    padding: 45px 45px;
-    min-height: 455px;
+    background: none;
+    border: none;
+    border-radius: var(--Zero);
+    box-shadow: none;
+    padding: 45px 15px 55px;
+    min-height: 475px;
     box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 45px;
-    margin-bottom: 25px;
+    gap: 49px;
+    margin-bottom: 15px;
 }
 
 .HomeHeroContent {
@@ -122,32 +205,144 @@ a.DangerButton {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 17px;
+    gap: 21px;
+}
+
+.HomeHeroBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 13px;
+    border-radius: 999px;
+    border: 1px solid var(--PanelBorder);
+    background: rgba(5, 155, 250, 0.1);
+    color: var(--Accent);
+    font-size: var(--SmallFontSize);
+    font-weight: var(--CoordWeight);
+}
+
+.HomeHeroBadge svg {
+    width: 15px;
+    height: 15px;
+}
+
+.HomeHeroTitle {
+    margin: var(--Zero);
+    font-size: clamp(31px, 4.5vw, 51px);
+    line-height: 1.1;
+    letter-spacing: -0.5px;
+    color: var(--PanelText);
+}
+
+.HomeHeroAccent {
+    color: var(--Accent);
+}
+
+.HeroWordMask {
+    display: inline-block;
+    overflow: hidden;
+    vertical-align: bottom;
+    padding-bottom: 7px;
+    margin-bottom: -7px;
+}
+
+.HeroWordSlide {
+    display: inline-block;
+    opacity: var(--Zero);
+    transform: translateY(115%);
+    transition: transform 0.55s cubic-bezier(0.25, 0.85, 0.35, 1), opacity 0.45s ease;
+}
+
+.HeroWordSlide.HeroWordRevealed {
+    opacity: var(--One);
+    transform: translateY(var(--Zero));
+}
+
+.HomeHeroSubtitle {
+    margin: var(--Zero);
+    max-width: 655px;
+    font-size: 17px;
+    line-height: 1.65;
+    color: var(--MutedText);
+}
+
+.HomeHeroActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 13px;
+    margin-top: 7px;
+}
+
+.EmotiveCtaPrimary,
+.EmotiveCtaSecondary {
+    padding: 13px 23px;
+    font-size: 15px;
+    transition: transform 0.25s cubic-bezier(0.25, 0.85, 0.35, 1), box-shadow 0.25s ease, background 0.25s ease;
+}
+
+.EmotiveCtaPrimary:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 11px 29px rgba(5, 155, 250, 0.35);
+}
+
+.EmotiveCtaSecondary:hover {
+    transform: translateY(-3px);
 }
 
 .HomeHeroVisual {
+    position: relative;
     flex-shrink: var(--Zero);
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
+.HeroBoardShowcase {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 13px;
+}
+
 .HeroBoardFrame {
     position: relative;
-    width: 395px;
-    height: 395px;
+    z-index: var(--One);
+    width: 405px;
+    height: 405px;
     border-radius: var(--ControlRadius);
     overflow: hidden;
-    border: 3px solid var(--PanelBorder);
-    box-shadow: 0 11px 29px rgba(0, 0, 0, 0.35);
+    border: 1px solid var(--PanelBorder);
+    box-shadow: 0 19px 45px rgba(0, 0, 0, 0.35);
+    transition: transform 0.35s cubic-bezier(0.25, 0.85, 0.35, 1), box-shadow 0.35s ease;
+}
+
+.HeroBoardFrame:hover {
+    transform: translateY(-5px) scale(1.01);
+    box-shadow: 0 25px 55px rgba(5, 155, 250, 0.25);
+}
+
+.HeroBoardCaption {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: var(--SmallFontSize);
+    color: var(--MutedText);
+}
+
+.HeroLiveDot {
+    width: 7px;
+    height: 7px;
+    border-radius: var(--HalfPercent);
+    background: var(--Accent);
+    animation: EmotivePulse 1.9s ease-in-out infinite;
 }
 
 .HeroBoardGrid {
     width: var(--FullPercent);
     height: var(--FullPercent);
     display: grid;
-    grid-template-columns: repeat(8, 1fr);
-    grid-template-rows: repeat(8, 1fr);
+    grid-template-columns: 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr;
+    grid-template-rows: 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr;
 }
 
 .HeroBoardSq {
@@ -190,73 +385,58 @@ a.DangerButton {
     opacity: var(--Zero);
 }
 
-.HomeHeroBadge {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 5px 11px;
-    border-radius: 999px;
-    border: var(--ControlBorderWidth) solid var(--PanelBorder);
-    background: var(--SurfaceElevated);
-    color: var(--Accent);
-    font-size: var(--SmallFontSize);
-    font-weight: var(--CoordWeight);
-}
-
-.HomeHeroTitle {
-    margin: var(--Zero);
-    font-size: clamp(27px, 4.5vw, 43px);
-    line-height: 1.15;
-    color: var(--PanelText);
-}
-
-.HomeHeroSubtitle {
-    margin: var(--Zero);
-    max-width: 685px;
-    font-size: 15px;
-    line-height: 1.55;
-    color: var(--MutedText);
-}
-
-.HomeHeroActions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 11px;
-    margin-top: 5px;
-}
-
+/* Borderless 4-Column Feature Row separated strictly by vertical dividers */
 .HomeFeatureGrid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 17px;
+    grid-template-columns: 1fr 1fr 1fr 1fr;
+    gap: var(--Zero);
+    margin: 25px var(--Zero);
 }
 
 .HomeFeatureCard {
-    background: var(--PanelBack);
-    border: var(--ControlBorderWidth) solid var(--PanelBorder);
-    border-radius: var(--PanelRadius);
-    padding: 35px 21px;
-    min-height: 235px;
+    background: none;
+    border: none;
+    border-right: 1px solid var(--PanelBorder);
+    border-radius: var(--Zero);
+    box-shadow: none;
+    padding: 65px 29px;
+    min-height: 435px;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     text-align: center;
-    gap: 15px;
+    gap: 19px;
+    transition: transform 0.25s cubic-bezier(0.25, 0.85, 0.35, 1);
+}
+
+.HomeFeatureCard:last-child {
+    border-right: none;
+}
+
+.HomeFeatureCard:hover {
+    transform: translateY(-3px);
 }
 
 .HomeFeatureIconCircle {
-    width: 51px;
-    height: 51px;
+    width: 55px;
+    height: 55px;
     border-radius: var(--HalfPercent);
     border: 1px solid var(--Accent);
-    background: rgba(5, 155, 250, 0.25);
+    background: rgba(5, 155, 250, 0.15);
     color: var(--Accent);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: var(--Zero);
+    transition: transform 0.3s cubic-bezier(0.25, 0.85, 0.35, 1), box-shadow 0.3s ease, background 0.3s ease;
+}
+
+.HomeFeatureCard:hover .HomeFeatureIconCircle {
+    transform: scale(1.09);
+    background: rgba(5, 155, 250, 0.25);
+    box-shadow: 0 0 21px rgba(5, 155, 250, 0.35);
 }
 
 .HomeFeatureIconCircle svg {
@@ -279,23 +459,517 @@ a.DangerButton {
     color: var(--MutedText);
 }
 
-@media (max-width: 1055px) {
-    .HomeHeroCard {
-        flex-direction: column;
-        align-items: stretch;
-        min-height: auto;
-    }
-
-    .HeroBoardFrame {
-        width: 315px;
-        height: 315px;
-    }
-
-    .HomeFeatureGrid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
+/* Borderless Metrics Strip with Dividers */
+.HomeMetricsStrip {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1fr;
+    border-bottom: 1px solid var(--PanelBorder);
 }
 
+.HomeMetricItem {
+    padding: 35px 19px;
+    text-align: center;
+    border-right: 1px solid var(--PanelBorder);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+}
+
+.HomeMetricItem:last-child {
+    border-right: none;
+}
+
+.HomeMetricValue {
+    font-size: clamp(27px, 3.5vw, 39px);
+    font-weight: var(--CoordWeight);
+    color: var(--Accent);
+    line-height: 1.1;
+}
+
+.HomeMetricLabel {
+    font-size: var(--SmallFontSize);
+    color: var(--MutedText);
+}
+
+/* Scroll-Reveal Choreography (Strictly scoped to Index.html) */
+.HomePageBody .ScrollReveal {
+    opacity: var(--Zero);
+    transform: translateY(35px);
+    transition: opacity 0.75s cubic-bezier(0.15, 0.85, 0.25, 1), transform 0.75s cubic-bezier(0.15, 0.85, 0.25, 1);
+    will-change: opacity, transform;
+}
+
+.HomePageBody .ScrollReveal.ScrollRevealed {
+    opacity: var(--One);
+    transform: translateY(var(--Zero));
+}
+
+/* Section Wrapper & Horizontal Section Dividers */
+.HomeSplitFlow {
+    position: relative;
+}
+
+.HomeChapterEyebrow {
+    display: inline-block;
+    font-size: var(--SmallFontSize);
+    font-weight: var(--CoordWeight);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--Accent);
+}
+
+.HomeSectionTitle {
+    margin: var(--Zero);
+    font-size: clamp(23px, 3vw, 35px);
+    line-height: 1.15;
+    color: var(--PanelText);
+}
+
+.HomeSectionLead {
+    margin: var(--Zero);
+    font-size: 15px;
+    line-height: 1.65;
+    color: var(--MutedText);
+    max-width: 595px;
+}
+
+.HomeSectionHeaderCenter {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 11px;
+    margin-bottom: 35px;
+}
+
+/* Section 1: Interactive Live Preview Strip */
+.HomeInteractiveStrip {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 35px;
+    padding: 65px var(--Zero);
+    border-top: 1px solid var(--PanelBorder);
+}
+
+.HomeInteractiveCol {
+    padding: 25px 45px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 17px;
+}
+
+.HomeInteractiveColRight {
+    align-items: center;
+    text-align: center;
+}
+
+.PigmentControlGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.PigmentControlLabel {
+    font-size: var(--SmallFontSize);
+    font-weight: var(--CoordWeight);
+    color: var(--MutedText);
+}
+
+.PigmentSwatchRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 11px;
+}
+
+.PigmentSwatchBtn {
+    width: 35px;
+    height: 35px;
+    border-radius: var(--HalfPercent);
+    border: 1px solid var(--PanelBorder);
+    cursor: pointer;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.PigmentSwatchBtn:hover {
+    transform: scale(1.15);
+}
+
+.PigmentSwatchBtn.ActivePigmentSwatch {
+    box-shadow: 0 0 0 3px var(--CanvasBg), 0 0 0 5px var(--PanelText);
+    transform: scale(1.1);
+}
+
+.BoardPaletteRow,
+.PigmentActionRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+    align-items: center;
+}
+
+.BoardPalettePill {
+    padding: 7px 15px;
+    border-radius: 999px;
+    border: 1px solid var(--PanelBorder);
+    background: transparent;
+    color: var(--PanelText);
+    font-size: 13px;
+    font-weight: var(--CoordWeight);
+    cursor: pointer;
+    transition: border-color 0.25s ease, color 0.25s ease, background 0.25s ease;
+}
+
+.BoardPalettePill:hover,
+.BoardPalettePill.ActivePalettePill {
+    border-color: var(--Accent);
+    color: var(--Accent);
+    background: rgba(5, 155, 250, 0.15);
+}
+
+.MiniPuzzleFrame {
+    position: relative;
+    width: 235px;
+    height: 235px;
+    border-radius: var(--ControlRadius);
+    overflow: hidden;
+    border: 1px solid var(--PanelBorder);
+    box-shadow: 0 13px 31px rgba(0, 0, 0, 0.35);
+}
+
+.MiniPuzzleGrid {
+    width: var(--FullPercent);
+    height: var(--FullPercent);
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1fr;
+    grid-template-rows: 1fr 1fr 1fr 1fr;
+}
+
+.MiniPuzzleSq {
+    border: none;
+    padding: var(--Zero);
+    cursor: pointer;
+    width: var(--FullPercent);
+    height: var(--FullPercent);
+    transition: box-shadow 0.2s ease;
+}
+
+.MiniSqSelected {
+    box-shadow: inset 0 0 0 99px var(--SelectedColor);
+}
+
+.MiniSqHint {
+    box-shadow: inset 0 0 0 5px var(--Accent);
+}
+
+.MiniSqCheckmate {
+    background: var(--KingCheckBg) !important;
+}
+
+.MiniPuzzlePieceLayer {
+    position: absolute;
+    inset: var(--Zero);
+    pointer-events: none;
+}
+
+.MiniPuzzlePiece {
+    position: absolute;
+    top: var(--Zero);
+    left: var(--Zero);
+    width: 25%;
+    height: 25%;
+    padding: 5px;
+    box-sizing: border-box;
+    object-fit: contain;
+    transition: transform 0.45s cubic-bezier(0.25, 0.85, 0.35, 1);
+}
+
+.MiniPuzzleStatus {
+    margin: var(--Zero);
+    font-size: 13px;
+    color: var(--MutedText);
+    max-width: 335px;
+}
+
+.MiniPuzzleStatus.MiniPuzzleSolvedText {
+    color: var(--Accent);
+    font-weight: var(--CoordWeight);
+}
+
+/* Section 2: Alternating Feature Deep-Dives */
+.HomeDeepDiveSection {
+    display: flex;
+    flex-direction: column;
+    gap: 75px;
+    padding: 65px var(--Zero);
+    border-top: 1px solid var(--PanelBorder);
+}
+
+.HomeDeepDiveRow {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: var(--Zero);
+}
+
+.HomeDeepDiveText,
+.HomeDeepDiveVisual {
+    padding: 15px 45px;
+    box-sizing: border-box;
+}
+
+.HomeDeepDiveReverse .HomeDeepDiveText {
+    order: 3;
+}
+
+.HomeDeepDiveReverse .HomeDeepDiveVisual {
+    order: 1;
+}
+
+.HomeDeepDiveText {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 15px;
+}
+
+.HomeEmblemShowcase {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 19px;
+}
+
+.ShowcaseEmblem {
+    width: 69px;
+    height: 69px;
+    object-fit: contain;
+    transition: transform 0.3s cubic-bezier(0.25, 0.85, 0.35, 1);
+}
+
+.ShowcaseEmblemHero {
+    width: 95px;
+    height: 95px;
+}
+
+.ShowcaseEmblem:hover {
+    transform: translateY(-5px) scale(1.09);
+}
+
+.HomePigmentPillCloud {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 11px;
+}
+
+.HomeCapabilityPill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 11px 17px;
+    border-radius: 999px;
+    border: 1px solid var(--PanelBorder);
+    color: var(--PanelText);
+    font-size: 13px;
+    font-weight: var(--CoordWeight);
+    transition: border-color 0.25s ease, transform 0.25s ease;
+}
+
+.HomeCapabilityPill svg {
+    width: 15px;
+    height: 15px;
+    color: var(--Accent);
+}
+
+.HomeCapabilityPill:hover {
+    border-color: var(--Accent);
+    transform: translateY(-3px);
+}
+
+.HomeSafetyPillars {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: var(--Zero);
+}
+
+.HomeSafetyPillar {
+    padding: 19px 15px;
+    border-right: 1px solid var(--PanelBorder);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 9px;
+    font-size: 13px;
+    color: var(--MutedText);
+}
+
+.HomeSafetyPillar:last-child {
+    border-right: none;
+}
+
+.HomeSafetyPillar svg {
+    width: 23px;
+    height: 23px;
+    color: var(--Accent);
+}
+
+.HomeSafetyPillar strong {
+    color: var(--PanelText);
+    font-size: 15px;
+}
+
+/* Section 3: Bot & Elo Band Showcase (Pure Canvas) */
+.HomeEloShowcase {
+    padding: 65px 15px;
+    border-top: 1px solid var(--PanelBorder);
+}
+
+.HomeEloBandGrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 19px;
+    margin-bottom: 39px;
+}
+
+.HomeEloBandImg {
+    width: var(--FullPercent);
+    height: auto;
+    display: block;
+    border-radius: var(--ControlRadius);
+    border: 1px solid var(--PanelBorder);
+    transition: transform 0.3s cubic-bezier(0.25, 0.85, 0.35, 1), border-color 0.3s ease;
+}
+
+.HomeEloBandImg:hover {
+    transform: translateY(-3px);
+    border-color: var(--Accent);
+}
+
+.HomeBotStrip {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1fr;
+    gap: var(--Zero);
+}
+
+.HomeBotTier {
+    padding: 25px 19px;
+    border-right: 1px solid var(--PanelBorder);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 9px;
+}
+
+.HomeBotTier:last-child {
+    border-right: none;
+}
+
+.HomeBotEloTag {
+    font-size: var(--SmallFontSize);
+    font-weight: var(--CoordWeight);
+    color: var(--Accent);
+}
+
+.HomeBotName {
+    font-size: 17px;
+    color: var(--PanelText);
+}
+
+.HomeBotQuote {
+    margin: var(--Zero);
+    font-size: 13px;
+    font-style: italic;
+    line-height: 1.5;
+    color: var(--MutedText);
+}
+
+/* Section 4: Plain-English FAQ Accordion (Pure Canvas) */
+.HomeFaqSection {
+    padding: 65px 15px 55px;
+    border-top: 1px solid var(--PanelBorder);
+}
+
+.HomeFaqList {
+    display: flex;
+    flex-direction: column;
+    max-width: 855px;
+    margin: var(--Zero) auto;
+}
+
+.HomeFaqItem {
+    border-bottom: 1px solid var(--PanelBorder);
+    padding: 19px var(--Zero);
+}
+
+.HomeFaqQuestion {
+    list-style: none;
+    cursor: pointer;
+    font-size: 17px;
+    font-weight: var(--CoordWeight);
+    color: var(--PanelText);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    transition: color 0.2s ease;
+}
+
+.HomeFaqQuestion::-webkit-details-marker {
+    display: none;
+}
+
+.HomeFaqQuestion::after {
+    content: "+";
+    font-size: 21px;
+    color: var(--Accent);
+    transition: transform 0.25s ease;
+}
+
+.HomeFaqItem[open] .HomeFaqQuestion::after {
+    transform: rotate(45deg);
+}
+
+.HomeFaqQuestion:hover {
+    color: var(--Accent);
+}
+
+.HomeFaqAnswer {
+    margin: 13px var(--Zero) var(--Zero);
+    font-size: 15px;
+    line-height: 1.65;
+    color: var(--MutedText);
+}
+
+/* Closing Emotive CTA */
+.HomeClosingSection {
+    padding: 65px 15px 25px;
+    border-top: 1px solid var(--PanelBorder);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 15px;
+}
+
+.HomeClosingTitle {
+    margin: var(--Zero);
+    font-size: clamp(23px, 3vw, 35px);
+    color: var(--PanelText);
+}
+
+.HomeClosingSubtitle {
+    margin: var(--Zero);
+    font-size: 15px;
+    color: var(--MutedText);
+    max-width: 515px;
+}
+
+/* Legal Drawer */
 .LegalDrawerList {
     display: flex;
     flex-direction: column;
@@ -308,19 +982,20 @@ a.DangerButton {
     align-items: center;
     justify-content: space-between;
     gap: 13px;
-    padding: 13px 15px;
+    padding: 15px 17px;
     border-radius: var(--ControlRadius);
     border: var(--ControlBorderWidth) solid var(--PanelBorder);
     background: var(--SurfaceElevated);
     color: var(--PanelText);
     text-align: left;
     cursor: pointer;
-    transition: background 0.15s ease, border-color 0.15s ease;
+    transition: background 0.25s ease, border-color 0.25s ease, transform 0.25s cubic-bezier(0.25, 0.85, 0.35, 1);
 }
 
 .LegalDrawerItem:hover {
     background: var(--SecondaryHover);
     border-color: var(--Accent);
+    transform: translateX(3px);
 }
 
 .LegalDrawerItemLeft {
@@ -361,6 +1036,12 @@ a.DangerButton {
     height: 19px;
     color: var(--MutedText);
     flex-shrink: var(--Zero);
+    transition: transform 0.25s cubic-bezier(0.25, 0.85, 0.35, 1), color 0.25s ease;
+}
+
+.LegalDrawerItem:hover .LegalDrawerChevron {
+    transform: translateX(5px);
+    color: var(--Accent);
 }
 
 .LegalViewerTopBar {
@@ -372,47 +1053,69 @@ a.DangerButton {
     margin-bottom: 15px;
 }
 
+/* Footer */
 .SiteFooter {
     width: var(--FullPercent);
     background: var(--PanelBack);
     border-top: var(--ControlBorderWidth) solid var(--PanelBorder);
     margin-top: auto;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .SiteFooterInner {
     width: var(--FullPercent);
     box-sizing: border-box;
     margin: var(--Zero);
-    padding: 19px 35px;
+    padding: 23px 35px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 15px;
+    gap: 19px;
     flex-wrap: wrap;
+}
+
+.SiteFooterBrand {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.SiteFooterBrandRow {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    text-decoration: none;
+    color: var(--PanelText);
+}
+
+.SiteFooterLogo {
+    width: 25px;
+    height: 25px;
+    display: block;
 }
 
 .SiteFooterTitle {
     font-weight: var(--CoordWeight);
-    font-size: 15px;
+    font-size: 17px;
     color: var(--PanelText);
 }
 
 .SiteFooterMeta {
     font-size: var(--SmallFontSize);
     color: var(--MutedText);
-    margin-top: 3px;
 }
 
 .SiteFooterLinks {
     display: flex;
     flex-wrap: wrap;
-    gap: 13px;
+    gap: 15px;
     font-size: var(--SmallFontSize);
 }
 
 .SiteFooterLinks a {
     color: var(--MutedText);
     text-decoration: none;
+    transition: color 0.2s ease;
 }
 
 .SiteFooterLinks a:hover {
@@ -420,31 +1123,225 @@ a.DangerButton {
     text-decoration: underline;
 }
 
-@media (max-width: 750px) {
-    .SiteNavbarInner {
-        padding: 9px 13px;
-    }
-
-    .SiteNavLink {
-        padding: 5px var(--Zero);
-        font-size: 13px;
-    }
-
-    .SiteMain {
-        padding: 17px 13px 29px;
-    }
-
+@media (max-width: 1055px) {
     .HomeHeroCard {
-        padding: 21px 17px;
-        gap: 21px;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        min-height: auto;
+        padding: 35px 15px 45px;
+        gap: 35px;
+    }
+
+    .HomeHeroContent {
+        align-items: center;
+    }
+
+    .HomeHeroActions {
+        justify-content: center;
     }
 
     .HeroBoardFrame {
-        width: 265px;
-        height: 265px;
+        width: 335px;
+        height: 335px;
+    }
+
+    .HomeFeatureGrid,
+    .HomeMetricsStrip,
+    .HomeBotStrip {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .HomeSplitFlow::before {
+        display: none;
+    }
+
+    .HomeDeepDiveText,
+    .HomeDeepDiveVisual {
+        padding: 11px 11px;
+    }
+
+    .HomeInteractiveStrip,
+    .HomeDeepDiveRow,
+    .HomeSafetyPillars {
+        grid-template-columns: 1fr;
+        gap: 29px;
+    }
+
+    .HomeInteractiveCol,
+    .HomeSafetyPillar {
+        border-right: none;
+        padding: 19px 11px;
+        align-items: center;
+        text-align: center;
+    }
+
+    .HomeDeepDiveReverse .HomeDeepDiveText,
+    .HomeDeepDiveReverse .HomeDeepDiveVisual {
+        order: var(--Zero);
+    }
+
+    .HomeDeepDiveText {
+        align-items: center;
+        text-align: center;
+    }
+
+    .HomeBotTier {
+        border-right: none;
+        border-bottom: 1px solid var(--PanelBorder);
+    }
+
+    .HomeBotTier:last-child {
+        border-bottom: none;
+    }
+
+    .HomeFeatureCard,
+    .HomeMetricItem {
+        border-right: none;
+        border-bottom: 1px solid var(--PanelBorder);
+    }
+
+    .HomeFeatureCard:nth-child(odd),
+    .HomeMetricItem:nth-child(odd) {
+        border-right: 1px solid var(--PanelBorder);
+    }
+
+    .HomeFeatureCard:nth-last-child(-n+2),
+    .HomeMetricItem:nth-last-child(-n+2) {
+        border-bottom: none;
+    }
+}
+
+@media (max-width: 750px) {
+    .SiteNavbarInner {
+        padding: 11px 15px;
+    }
+
+    .SiteNavMenuToggle {
+        display: inline-flex;
+    }
+
+    .SiteNavLinks {
+        display: none;
+        width: var(--FullPercent);
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 11px;
+        padding: 13px var(--Zero) 5px;
+        border-top: 1px solid var(--PanelBorder);
+    }
+
+    .SiteNavLinks.SiteNavOpen {
+        display: flex;
+        animation: EmotiveRise 0.25s ease both;
+    }
+
+    .SiteNavLink {
+        width: var(--FullPercent);
+        padding: 7px var(--Zero);
+        font-size: 15px;
+    }
+
+    .SiteMain {
+        padding: 15px 15px 39px;
+    }
+
+    .HomeHeroCard {
+        padding: 25px 5px 39px;
+        gap: 29px;
+    }
+
+    .HomeHeroTitle {
+        font-size: 31px;
+    }
+
+    .HomeHeroSubtitle {
+        font-size: 15px;
+    }
+
+    .HomeHeroActions {
+        width: var(--FullPercent);
+        flex-direction: column;
+    }
+
+    .HomeHeroActions .PrimaryButton,
+    .HomeHeroActions .SecondaryButton {
+        width: var(--FullPercent);
+        justify-content: center;
+    }
+
+    .HeroBoardFrame {
+        width: min(315px, 85vw);
+        height: min(315px, 85vw);
     }
 
     .HomeFeatureGrid {
         grid-template-columns: 1fr;
+    }
+
+    .HomeFeatureCard {
+        border-right: none !important;
+        border-bottom: 1px solid var(--PanelBorder) !important;
+        min-height: 195px;
+        padding: 31px 11px;
+    }
+
+    .HomeFeatureCard:last-child {
+        border-bottom: none !important;
+    }
+
+    .HomeEloBandGrid,
+    .HomeBotStrip {
+        grid-template-columns: 1fr;
+    }
+
+    .HomeInteractiveStrip,
+    .HomeDeepDiveSection,
+    .HomeEloShowcase,
+    .HomeFaqSection {
+        padding: 35px 5px;
+    }
+
+    .HomeDeepDiveSection {
+        gap: 45px;
+    }
+
+    .ShowcaseEmblem {
+        width: 55px;
+        height: 55px;
+    }
+
+    .ShowcaseEmblemHero {
+        width: 75px;
+        height: 75px;
+    }
+
+    .HomeMetricsStrip {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .HomeMetricItem {
+        padding: 25px 11px;
+    }
+
+    .HomeClosingSection {
+        padding: 39px 11px 11px;
+    }
+
+    .SiteFooterInner {
+        padding: 29px 19px;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 19px;
+    }
+
+    .SiteFooterBrand {
+        align-items: center;
+    }
+
+    .SiteFooterLinks {
+        justify-content: center;
+        gap: 13px 19px;
     }
 }

@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="referrer" content="no-referrer">
     <meta name="theme-color" content="#059BFA">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta property="og:title" content="Valex Chess — Zero Sign-Up, Local-First Chess">
     <meta property="og:description" content="Play chess against 1–2700 Elo bots, friends, random public opponents, puzzles, and a 40-lesson Academy — zero sign-up, zero ads.">
     <meta property="og:image" content="Assets/Logo/ValexLogo.svg">
@@ -16,33 +18,39 @@
     <link rel="stylesheet" href="CSS/Site.css">
     <script src="https://unpkg.com/lucide@latest"></script>
 </head>
-<body class="SitePageBody">
+<body class="SitePageBody HomePageBody">
     <div id="SiteNavbar"></div>
 
     <main class="SiteMain">
         <section class="HomeHeroCard">
             <div class="HomeHeroContent">
                 <div class="HomeHeroBadge">
-                    <i data-lucide="shield-check"></i>
-                    <span>Zero Sign-Up · Zero Ads · Local-First UK Chess Platform</span>
+                    <i data-lucide="sparkles"></i>
+                    <span>Zero Sign-Up · Zero Ads · Built for Focus</span>
                 </div>
-                <h1 class="HomeHeroTitle">Play chess on your terms, right in your browser.</h1>
+                <h1 class="HomeHeroTitle">Chess that feels alive — <span id="HomeHeroAccentWords" class="HomeHeroAccent"><span class="HeroWordMask"><span class="HeroWordSlide">sharp,</span></span> <span class="HeroWordMask"><span class="HeroWordSlide">personal,</span></span> <span class="HeroWordMask"><span class="HeroWordSlide">and</span></span> <span class="HeroWordMask"><span class="HeroWordSlide">yours.</span></span></span></h1>
                 <p class="HomeHeroSubtitle">
-                    Valex Chess runs locally on your device with no accounts, no tracking cookies, and no paywalls. Play bots from 1 to 2700 Elo, train across a 40-lesson Academy, solve puzzles, or challenge friends and random opponents in peer-to-peer multiplayer.
+                    Sit down and play in seconds with no accounts, no pop-up clutter, and no tracking cookies. Challenge expressive bots from 1 to 2700 Elo, grow through a 40-lesson Academy, solve puzzles, or face friends and random opponents in peer-to-peer multiplayer.
                 </p>
                 <div class="HomeHeroActions">
-                    <a class="PrimaryButton" href="Play.html">
+                    <a class="PrimaryButton EmotiveCtaPrimary" href="Play.html">
                         <i data-lucide="play"></i>
                         <span>Play Valex Chess</span>
                     </a>
-                    <a class="SecondaryButton" href="Legal.html">
+                    <a class="SecondaryButton EmotiveCtaSecondary" href="Legal.html">
                         <i data-lucide="folder-open"></i>
                         <span>Open Legal Drawer</span>
                     </a>
                 </div>
             </div>
             <div class="HomeHeroVisual" aria-hidden="true">
-                <div id="HomeHeroBoard" class="HeroBoardFrame"></div>
+                <div class="HeroBoardShowcase">
+                    <div id="HomeHeroBoard" class="HeroBoardFrame"></div>
+                    <div class="HeroBoardCaption">
+                        <span class="HeroLiveDot"></span>
+                        <span>Live Miniature · Opera Game (1858)</span>
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -76,6 +84,201 @@
                 <p class="HomeFeatureText">Your games and custom themes stay on your device. The optional AI Coach is off by default with dual-layer PII redaction and zero server prompt logging.</p>
             </article>
         </section>
+
+        <div class="HomeSplitFlow">
+        <section id="HomeInteractiveStrip" class="HomeInteractiveStrip" aria-label="Interactive feature preview">
+            <div class="HomeInteractiveCol">
+                <span class="HomeChapterEyebrow">Try It Live</span>
+                <h2 class="HomeSectionTitle">Preferences in Pigments</h2>
+                <p class="HomeSectionLead">Pick an accent colour, switch the board palette, or preview Light and Dark mode right here — your saved game settings stay untouched.</p>
+                <div class="PigmentControlGroup">
+                    <span class="PigmentControlLabel">Accent Pigment</span>
+                    <div id="HomePigmentSwatches" class="PigmentSwatchRow"></div>
+                </div>
+                <div class="PigmentControlGroup">
+                    <span class="PigmentControlLabel">Board Palette</span>
+                    <div id="HomeBoardPalettes" class="BoardPaletteRow"></div>
+                </div>
+                <div class="PigmentActionRow">
+                    <button id="HomeThemePreviewBtn" class="SecondaryButton" type="button">
+                        <i data-lucide="sun-moon"></i>
+                        <span>Toggle Light / Dark</span>
+                    </button>
+                    <button id="HomePigmentResetBtn" class="SecondaryButton" type="button">
+                        <i data-lucide="rotate-ccw"></i>
+                        <span>Reset Preview</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="HomeInteractiveCol HomeInteractiveColRight">
+                <span class="HomeChapterEyebrow">Quick Warm-Up</span>
+                <h2 class="HomeSectionTitle">Spot the Mate in 1</h2>
+                <div id="HomeMiniPuzzleBoard" class="MiniPuzzleFrame"></div>
+                <p id="HomeMiniPuzzleStatus" class="MiniPuzzleStatus">White to move — tap the White Rook, then deliver back-rank checkmate!</p>
+                <div class="PigmentActionRow">
+                    <button id="HomeMiniPuzzleReset" class="SecondaryButton Hidden" type="button">
+                        <i data-lucide="rotate-ccw"></i>
+                        <span>Replay Puzzle</span>
+                    </button>
+                    <a class="PrimaryButton EmotiveCtaPrimary" href="Play.html">
+                        <i data-lucide="puzzle"></i>
+                        <span>Open Puzzles</span>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <section class="HomeDeepDiveSection" aria-label="Feature deep dives">
+            <div class="HomeDeepDiveRow">
+                <div class="HomeDeepDiveText">
+                    <span class="HomeChapterEyebrow">Structured Progression</span>
+                    <h2 class="HomeSectionTitle">40-Lesson Academy, Emblems &amp; Trophies</h2>
+                    <p class="HomeSectionLead">Work through 40 interactive lessons with plain-English move descriptions, earn XP flasks, open victory chests, keep daily streaks with a free 1-day freeze, and unlock 9 Academy Rank Emblems and 5 trophy tiers.</p>
+                    <a class="SecondaryButton EmotiveCtaSecondary" href="Play.html">
+                        <i data-lucide="graduation-cap"></i>
+                        <span>Explore the Academy</span>
+                    </a>
+                </div>
+                <div class="HomeDeepDiveVisual HomeEmblemShowcase" aria-hidden="true">
+                    <img class="ShowcaseEmblem" src="Assets/AcademyRankEmblems/Novice.svg" alt="">
+                    <img class="ShowcaseEmblem" src="Assets/AcademyRankEmblems/ClubPlayer.svg" alt="">
+                    <img class="ShowcaseEmblem ShowcaseEmblemHero" src="Assets/AcademyRankEmblems/ValexLegend.svg" alt="">
+                    <img class="ShowcaseEmblem" src="Assets/Trophies/ChampionTrophy.svg" alt="">
+                    <img class="ShowcaseEmblem" src="Assets/Icons/XpFlask.svg" alt="">
+                    <img class="ShowcaseEmblem" src="Assets/Icons/Streak.svg" alt="">
+                </div>
+            </div>
+
+            <div class="HomeDeepDiveRow HomeDeepDiveReverse">
+                <div class="HomeDeepDiveText">
+                    <span class="HomeChapterEyebrow">Make It Yours</span>
+                    <h2 class="HomeSectionTitle">Custom Pieces, Typography &amp; Glassmorphism</h2>
+                    <p class="HomeSectionLead">Upload your own SVG/PNG icon for every chess piece, fine-tune every CSS colour variable, scale font and icon sizes, adjust border radius, or set an image or video background with frosted glassmorphism across the entire app.</p>
+                    <a class="SecondaryButton EmotiveCtaSecondary" href="Play.html">
+                        <i data-lucide="palette"></i>
+                        <span>Open Settings Studio</span>
+                    </a>
+                </div>
+                <div class="HomeDeepDiveVisual HomePigmentPillCloud" aria-hidden="true">
+                    <span class="HomeCapabilityPill"><i data-lucide="upload"></i><span>Custom Piece Uploads</span></span>
+                    <span class="HomeCapabilityPill"><i data-lucide="sliders"></i><span>Every Colour Variable</span></span>
+                    <span class="HomeCapabilityPill"><i data-lucide="type"></i><span>Font &amp; Radius Sliders</span></span>
+                    <span class="HomeCapabilityPill"><i data-lucide="sparkles"></i><span>Image &amp; Video Glassmorphism</span></span>
+                    <span class="HomeCapabilityPill"><i data-lucide="download"></i><span>Theme &amp; Data Backup Export</span></span>
+                </div>
+            </div>
+
+            <div class="HomeDeepDiveRow">
+                <div class="HomeDeepDiveText">
+                    <span class="HomeChapterEyebrow">Safe By Design</span>
+                    <h2 class="HomeSectionTitle">Fair Play &amp; Child-Safe Multiplayer</h2>
+                    <p class="HomeSectionLead">Live multiplayer automatically locks analysis tools in other tabs, sanitises display names, removes player-to-player chat completely, and includes an under-13 friendly Report &amp; Block flow with instant exit.</p>
+                    <div class="HomeHeroActions">
+                        <a class="SecondaryButton EmotiveCtaSecondary" href="Terms.html#fair-play-anti-cheat--multiplayer-conduct-rules">
+                            <i data-lucide="scale"></i>
+                            <span>Read Fair Play Rules</span>
+                        </a>
+                        <a class="SecondaryButton EmotiveCtaSecondary" href="Legal.html">
+                            <i data-lucide="shield-check"></i>
+                            <span>Legal Drawer</span>
+                        </a>
+                    </div>
+                </div>
+                <div class="HomeDeepDiveVisual HomeSafetyPillars">
+                    <div class="HomeSafetyPillar">
+                        <i data-lucide="shield-alert"></i>
+                        <strong>Multi-Tab Analysis Lock</strong>
+                        <span>Blocks Analysis Board &amp; Opening Explorer during live games.</span>
+                    </div>
+                    <div class="HomeSafetyPillar">
+                        <i data-lucide="message-square-off"></i>
+                        <strong>Zero Player Chat</strong>
+                        <span>Only chess moves and sanitised display names are exchanged.</span>
+                    </div>
+                    <div class="HomeSafetyPillar">
+                        <i data-lucide="user-x"></i>
+                        <strong>Instant Local Block</strong>
+                        <span>Mask &amp; skip blocked players permanently with 1 click.</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+        </div>
+
+        <section id="HomeEloShowcase" class="HomeEloShowcase" aria-label="Bot progression and Elo bands">
+            <div class="HomeSectionHeaderCenter">
+                <span class="HomeChapterEyebrow">1 to 2700 Elo</span>
+                <h2 class="HomeSectionTitle">Four Academy Bands &amp; Expressive Bots</h2>
+                <p class="HomeSectionLead">Start against Ella (1 Elo) and climb through reactive bot personalities all the way to Chronos (2700 Elo).</p>
+            </div>
+            <div class="HomeEloBandGrid">
+                <img class="HomeEloBandImg" src="Assets/EloArt/Band1.svg" alt="Beginner Elo Band">
+                <img class="HomeEloBandImg" src="Assets/EloArt/Band2.svg" alt="Intermediate Elo Band">
+                <img class="HomeEloBandImg" src="Assets/EloArt/Band3.svg" alt="Advanced Elo Band">
+                <img class="HomeEloBandImg" src="Assets/EloArt/Band4.svg" alt="Master Elo Band">
+            </div>
+            <div class="HomeBotStrip">
+                <div class="HomeBotTier">
+                    <span class="HomeBotEloTag">1 – 400 Elo · Chaotic</span>
+                    <strong class="HomeBotName">Ella &amp; Beginners</strong>
+                    <p class="HomeBotQuote">"Wait, which way does the horse move again? Let us play!"</p>
+                </div>
+                <div class="HomeBotTier">
+                    <span class="HomeBotEloTag">500 – 1400 Elo · Curious &amp; Tactical</span>
+                    <strong class="HomeBotName">Club Challengers</strong>
+                    <p class="HomeBotQuote">"Keep your pieces guarded — I love a good tactic."</p>
+                </div>
+                <div class="HomeBotTier">
+                    <span class="HomeBotEloTag">1500 – 2300 Elo · Aggressive &amp; Positional</span>
+                    <strong class="HomeBotName">Tournament Fighters</strong>
+                    <p class="HomeBotQuote">"Clean check. Respect. Let us see how you handle pressure."</p>
+                </div>
+                <div class="HomeBotTier">
+                    <span class="HomeBotEloTag">2700 Elo · Master</span>
+                    <strong class="HomeBotName">Chronos</strong>
+                    <p class="HomeBotQuote">Full-strength browser calculation with optional material odds.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="HomeFaqSection" class="HomeFaqSection" aria-label="Frequently asked questions">
+            <div class="HomeSectionHeaderCenter">
+                <span class="HomeChapterEyebrow">Plain-English Answers</span>
+                <h2 class="HomeSectionTitle">Why Valex Chess?</h2>
+            </div>
+            <div class="HomeFaqList">
+                <details class="HomeFaqItem">
+                    <summary class="HomeFaqQuestion">Why is there no sign-up or account?</summary>
+                    <p class="HomeFaqAnswer">Accounts force you to hand over an email address and password just to play chess. Valex Chess runs locally in your browser so you can start playing in seconds with zero personal data collected.</p>
+                </details>
+                <details class="HomeFaqItem">
+                    <summary class="HomeFaqQuestion">Where are my games, Elo, and custom themes saved?</summary>
+                    <p class="HomeFaqAnswer">Everything stays on your own device in browser storage (localStorage &amp; IndexedDB) when you accept storage. You can export a full JSON backup or erase everything in one click under Settings → Data Management.</p>
+                </details>
+                <details class="HomeFaqItem">
+                    <summary class="HomeFaqQuestion">How does Fair Play &amp; Anti-Cheat work?</summary>
+                    <p class="HomeFaqAnswer">During live multiplayer and tournament games, Valex Chess locks Analysis Board and Opening Explorer in other tabs, seals saved records against tampering, and checks multiple independent signals before voiding a flagged match's rating.</p>
+                </details>
+                <details class="HomeFaqItem">
+                    <summary class="HomeFaqQuestion">Do I have to use the AI Coach?</summary>
+                    <p class="HomeFaqAnswer">No — the AI Coach is completely off by default. Bots, puzzles, lessons, multiplayer, tournaments, and move evaluations all work without it. If you opt in, prompts pass through dual-layer personal-data redaction and are never logged on our servers.</p>
+                </details>
+                <details class="HomeFaqItem">
+                    <summary class="HomeFaqQuestion">Is Valex Chess really 100% free and open source?</summary>
+                    <p class="HomeFaqAnswer">Yes. Valex Chess has zero subscriptions, zero ads, and zero paid loot boxes, and is published under the BSD 3-Clause open-source licence. You can inspect every policy and licence in the Legal Drawer.</p>
+                </details>
+            </div>
+        </section>
+
+        <section class="HomeClosingSection">
+            <h2 class="HomeClosingTitle">Ready for your first move?</h2>
+            <p class="HomeClosingSubtitle">Open the board instantly — no account required, no distractions, just chess.</p>
+            <a class="PrimaryButton EmotiveCtaPrimary" href="Play.html">
+                <i data-lucide="swords"></i>
+                <span>Start Playing Now</span>
+            </a>
+        </section>
     </main>
 
     <div id="SiteFooter"></div>
@@ -85,6 +288,7 @@
     <script src="JS/SiteChrome.js"></script>
     <script src="JS/LegalBanners.js"></script>
     <script src="JS/HomeBoardAnim.js"></script>
+    <script src="JS/HomeInteractions.js"></script>
     <script>
         window.addEventListener('DOMContentLoaded', () => {
             if (typeof window.ValexRunLegalBanners === 'function') {

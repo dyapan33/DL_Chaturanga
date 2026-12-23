@@ -1,3 +1,9 @@
 User-agent: *
-Allow: /
-Disallow: /api/
+Allow: /$
+Allow: /Index.html
+Allow: /Legal.html
+Allow: /Legal/
+Allow: /CSS/
+Allow: /JS/
+Allow: /Assets/
+Disallow: /Play.html

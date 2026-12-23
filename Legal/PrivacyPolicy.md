@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated 22nd December, 2026**
+**Last updated 23rd December, 2026**
 
 ---
 
@@ -26,7 +26,7 @@ Valex Chess is accessible only to users in the United Kingdom. If you have any c
 
 **How do we process your information?** As of now, we do not process personal information for standard chess play. Support emails sent to support@dletten.com are processed solely to answer your enquiry.
 
-**In what situations and with which parties do we share personal information?** If you explicitly opt in to the AI Coach, redacted prompts are sent to OpenRouter with Zero Data Retention. Multiplayer is run via peer-to-peer connection (PeerJS Cloud and ntfy.sh relay for the live session only). Your sanitised display name in multiplayer is not collected or stored by us and is shared only to connect your live match. For chess analysis, your position is analysed locally by an in-browser chess engine running in a sandboxed, isolated Web Worker.
+**In what situations and with which parties do we share personal information?** If you explicitly opt in to the AI Coach, redacted prompts are sent to OpenRouter with Zero Data Retention, and redacted bot/coach dialogue lines may be sent to our Hugging Face Space (`Dyapan7/dyausgpt-qwen3-tts` via `/api/Tts`, US region) for optional expressive voice synthesis (with automatic fallback to your browser's local Web Speech API). Multiplayer and zero-account Device-to-Device Sync run via peer-to-peer WebRTC (PeerJS Cloud and ntfy.sh relay for the live session only). Your sanitised display name in multiplayer is not collected or stored by us and is shared only to connect your live match. For chess analysis, your position is analysed locally by an in-browser chess engine running in a sandboxed, isolated Web Worker.
 
 **How do we keep your data safe?** Everything is stored locally on your device via `localStorage` and `IndexedDB`. Support emails sent to support@dletten.com via EmailBump are kept for 1 month, and then deleted.
 
@@ -37,7 +37,7 @@ Valex Chess is accessible only to users in the United Kingdom. If you have any c
 | Data Category | Purpose | Lawful Basis (UK GDPR) | Retention | Recipients |
 | --- | --- | --- | --- | --- |
 | **Saved Games, Theme & Local Settings** (`localStorage` / `IndexedDB`) | Resume games, keep your chosen theme/pieces, and save optional progress (XP, streaks, trophies, lessons) | Strictly necessary (games, theme, session integrity) / Consent (optional progress & media) | Kept locally on your device until you clear it via **Delete All My Data** | None (stays on your device) |
-| **AI Coach Prompts & Chess Positions** *(Optional, Off by Default)* | Generate move explanations, custom lessons, smart search, and name sanitisation | Consent (explicit opt-in) | **Zero retention on our servers** (no prompt logging; Zero Data Retention upstream) | OpenRouter Inc. (or your chosen local model if self-hosting) |
+| **AI Coach Prompts, Chess Positions & Optional Voice Synthesis** *(Optional, Off by Default)* | Generate move explanations, custom lessons, smart search, name sanitisation, and optional expressive voice synthesis | Consent (explicit opt-in) | **Zero retention on our servers** (no prompt/voice logging; Zero Data Retention on OpenRouter) | OpenRouter Inc. (via `/api/Coach`) and Hugging Face Spaces (`Dyapan7/dyausgpt-qwen3-tts`, US region, via `/api/Tts`) |
 | **Multiplayer Signaling & Relay Metadata** *(Live Match Only)* | Connect two players or sync tournament brackets (room code, sanitised display name, moves) | Performance of requested feature | **Live session only** (ephemeral; not stored by us) | PeerJS Cloud, ntfy.sh, and your match opponent |
 | **Local Fair Play Telemetry** *(Live Match Only)* | Flag suspected multi-tab engine use or abnormal timing locally in your browser | Legitimate interests / Match integrity | **Live session only** (summary attached locally to saved game if storage is enabled) | None (runs 100% on your device) |
 | **Web Hosting & CDN Technical Metadata** | Deliver the website, icons, Markdown renderer, and local chess engine worker | Legitimate interests (operating the service) | Standard transient infrastructure logs managed by providers | Vercel, unpkg, jsDelivr, cdnjs (Cloudflare) (`no-referrer` enabled) |
@@ -127,12 +127,12 @@ We may make updates to this privacy policy over time. An updated version will be
 
 ## Cookie and Local Storage Policy
 
-**Cookie Policy Last Updated: 22nd December, 2026**
+**Cookie Policy Last Updated: 23rd December, 2026**
 
 Valex Chess uses **no advertising cookies**, **no tracking cookies**, and **no analytics**.
 
 Instead, with your consent, we use browser storage (`localStorage` and `IndexedDB`) strictly on your device to save your games, Elo ratings, streaks, trophies, Academy lessons, custom themes/pieces, uploaded background media, local Fair Play telemetry, and your on-device consent record.
- - **Accept Local Storage:** Saves all games, progress, streaks, trophies, lessons, and customisations locally on your device.
+ - **Accept All:** Saves all games, progress, streaks, trophies, lessons, and customisations locally on your device.
  - **Essential Only (Consent-Free Storage):** Strictly limited to **session integrity**, **theme/display preferences**, **saved games**, and your **consent state** — all optional progression, streak, trophy, puzzle, and lesson storage is blocked automatically.
  - **Reject All:** Blocks all browser storage writes for your session — **nothing will be saved** when you close or refresh Valex Chess.
 
@@ -141,8 +141,8 @@ Instead, with your consent, we use browser storage (`localStorage` and `IndexedD
 
 | Storage Key | Category | Necessity Justification |
 | --- | --- | --- |
-| `ValexChessStorageConsent_v1`, `ValexChessConsentRecord_v1`, `ValexChessJitNotices_v1` | Session Integrity &amp; Consent | Required to remember and evidence your storage/consent choices and acknowledged first-use notices. |
-| `ValexFairPlayLock_v1`, `ValexFairPlayMatchLock_v1`, `ValexFairPlaySeal_v1`, `ValexChessBlockedPlayers_v1` | Session Integrity &amp; Safety | Strictly necessary to prevent multi-tab engine analysis during live multiplayer matches, verify local saved-game integrity, and keep locally blocked players out of your matches. |
+| `ValexChessStorageConsent_v1`, `ValexChessConsentRecord_v1`, `ValexChessTermsAccepted_v1`, `ValexChessLegalDates_v1`, `ValexChessJitNotices_v1` | Session Integrity &amp; Consent | Required to remember and evidence your storage/consent choices, Terms &amp; Fair Play acceptance, last-accepted policy change dates (so update banners only re-prompt when a policy changes), and acknowledged first-use notices. |
+| `ValexFairPlayLock_v1`, `ValexFairPlayMatchLock_v1`, `ValexFairPlaySeal_v1`, `ValexChessBlockedPlayers_v1`, `ValexChessSyncPair_v1` | Session Integrity &amp; Safety | Strictly necessary to prevent multi-tab engine analysis during live multiplayer matches, verify local saved-game integrity, keep locally blocked players out of your matches, and remember your optional peer-to-peer device pairing code. |
 | `ValexChessRoom_*`, `ValexChessPublicLobby_*`, `ValexChessTourn_*` | Session Integrity | Ephemeral browser-tab coordination keys strictly necessary to maintain active multiplayer room and tournament sessions. |
 | `ValexChessSettings_v1` &amp; `ValexChessCustomPieces_v1` | Theme &amp; Accessibility | Strictly necessary to preserve your explicitly selected Dark/Light theme, font/icon size, border radius, board colours, and custom piece set across page loads. |
 | `ValexChessGames_v1` | Saved Games | Strictly necessary to preserve your active and completed chess games locally so matches are not lost on accidental refresh and can be resumed or reviewed. |
@@ -152,7 +152,7 @@ Instead, with your consent, we use browser storage (`localStorage` and `IndexedD
 <details>
 <summary><strong>Optional Storage Keys (Require "Accept Local Storage")</strong></summary>
 
-All remaining keys — `ValexChessGamify_v1` (XP, levels, trophies, badges), `ValexChessDailyStreak_v1` (daily streak), `ValexChessInsights_v1` &amp; `ValexChessEloReset_v1` (review insights &amp; Elo reset marker), `ValexChessLessons_v1`, `ValexChessAcademy_v1`, `ValexChessAiLessons_v1` (Academy progress &amp; AI lessons), `ValexChessPuzzleStats_v1` &amp; `ValexChessTailoredPuzzles_v1` (puzzle stats &amp; tailored puzzles), `ValexChessAiOptIn_v1` (AI Coach opt-in), `ValexChessPlayerReports_v1` (local player reports), and `ValexChessMediaDb_v1` (IndexedDB background media) — are **optional** and are only written when you select **Accept Local Storage**.
+All remaining keys — `ValexChessGamify_v1` (XP, levels, trophies, badges), `ValexChessDailyStreak_v1` (daily streak), `ValexChessInsights_v1` &amp; `ValexChessEloReset_v1` (review insights &amp; Elo reset marker), `ValexChessLessons_v1`, `ValexChessAcademy_v1`, `ValexChessAiLessons_v1` (Academy progress &amp; AI lessons), `ValexChessPuzzleStats_v1` &amp; `ValexChessTailoredPuzzles_v1` (puzzle stats &amp; tailored puzzles), `ValexChessAiOptIn_v1` (AI Coach opt-in), `ValexChessPlayerReports_v1` (local player reports), and `ValexChessMediaDb_v1` (IndexedDB background media) — are **optional** and are only written when you select **Accept All**.
 
 </details>
 

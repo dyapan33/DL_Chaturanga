@@ -1,7 +1,7 @@
 # Online Safety Risk Assessments (Illegal Harms & Children's Risk — UK OSA 2023 & ICO AADC)
 
 **Service:** Valex Chess (`https://valexchess.dletten.com/`) · **Scope:** UK-Only Service · **Document Version:** `1.0`  
-**Named Approver:** D Letten (Publisher & Security Owner) · **Last Reviewed:** 22nd December, 2026 · **Next Scheduled Review:** 22nd December, 2027 · **Contact:** `support@dletten.com`
+**Named Approver:** D Letten (Publisher & Security Owner) · **Last Reviewed:** 23rd December, 2026 · **Next Scheduled Review:** 23rd December, 2027 · **Contact:** `support@dletten.com`
 
 ---
 
@@ -77,6 +77,6 @@ Following the ICO **Best Interests Framework** (Children's Code Standard 1), we 
 
 ## 6. Release Record
 - **Assessment Version:** `1.0`
-- **Date Completed:** 22nd December, 2026
+- **Date Completed:** 23rd December, 2026
 - **Kept With Release Record:** Stored in repository at `Legal/ChildrenRiskAssessment.md` and referenced in `Legal/PrivacyPolicy.md` and `Terms.html`.
 - **Next Scheduled Review:** Prior to launching any new user-to-user feature (e.g. chat, accounts, cloud sync) or within 12 months, whichever comes first.

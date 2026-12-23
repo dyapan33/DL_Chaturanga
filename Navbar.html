@@ -1,11 +1,14 @@
 <header class="SiteNavbar" role="banner">
     <div class="SiteNavbarInner">
-        <a class="SiteBrand" href="Index.html" aria-label="Valex Chess Home">
+        <a class="SiteBrand" href="/" aria-label="Valex Chess Home">
             <img class="SiteBrandLogo" src="Assets/Logo/ValexLogo.svg" alt="Valex Chess logo">
             <span class="SiteBrandTitle">Valex Chess</span>
         </a>
-        <nav class="SiteNavLinks" aria-label="Primary navigation">
-            <a class="SiteNavLink" data-nav-page="Index.html" href="Index.html">
+        <button id="SiteNavMenuToggle" class="SiteNavMenuToggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false">
+            <i data-lucide="menu"></i>
+        </button>
+        <nav id="SiteNavLinks" class="SiteNavLinks" aria-label="Primary navigation">
+            <a class="SiteNavLink" data-nav-page="/" href="/">
                 <i data-lucide="home"></i>
                 <span>Home</span>
             </a>

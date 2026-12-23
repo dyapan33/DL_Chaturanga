@@ -1,6 +1,6 @@
 # Third-Party Open-Source Notices & Asset Licences
 
-**Service:** Valex Chess (`https://valexchess.dletten.com/`) · **Last Updated:** 22nd December, 2026 · **Contact:** `support@dletten.com`
+**Service:** Valex Chess (`https://valexchess.dletten.com/`) · **Last Updated:** 23rd December, 2026 · **Contact:** `support@dletten.com`
 
 Valex Chess is licensed under the **BSD 3-Clause License** (see [LICENSE](../LICENSE)). In addition, Valex Chess uses the third-party open-source libraries, engines, fonts, sounds, and assets enumerated below.
 

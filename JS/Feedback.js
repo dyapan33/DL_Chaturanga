@@ -242,23 +242,95 @@ class FeedbackManager {
         this.Vibrate(VibrateTapMs);
     }
 
-    // Speaks a bot or coach dialogue line via Web Speech API and optionally invokes OnEnded when finished.
+    // Speaks a bot or coach dialogue line via optional HF Space TTS (/api/Tts) with instant Web Speech fallback.
     SpeakBotLine(Text, BotElo, OnEnded) {
-        // Exits cleanly if muted, empty, or speechSynthesis is unavailable, returning false when not spoken.
-        if (this.Muted || !Text || typeof window === 'undefined' || !window.speechSynthesis || typeof SpeechSynthesisUtterance !== 'function') {
+        // Exits cleanly if muted or empty.
+        if (this.Muted || !Text || typeof window === 'undefined') {
+            return false;
+        }
+        this.StopSpeech();
+        const Humanized = (typeof GameReviewEngine === 'function' && typeof GameReviewEngine.HumanizeChessText === 'function')
+            ? GameReviewEngine.HumanizeChessText(Text)
+            : String(Text);
+        const CleanSpeech = String(Humanized).replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim();
+        if (!CleanSpeech) {
+            return false;
+        }
+
+        const Rating = Number(BotElo) || DefaultBotElo;
+        const UseRemoteTts = typeof ValexIsAiCoachOptedIn === 'function' && ValexIsAiCoachOptedIn() && typeof fetch === 'function';
+        if (UseRemoteTts) {
+            let Speaker = 'Ryan';
+            let StylePreset = 'Warm';
+            if (Rating <= TtsChaoticMaxElo) {
+                Speaker = 'Aiden';
+                StylePreset = 'Cheerful';
+            } else if (Rating >= TtsMasterMinElo) {
+                Speaker = 'Eric';
+                StylePreset = 'Dramatic';
+            }
+            const Token = (this.SpeechToken || Zero) + One;
+            this.SpeechToken = Token;
+            fetch('/api/Tts', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ Text: CleanSpeech, Speaker: Speaker, StylePreset: StylePreset })
+            })
+                .then((Res) => (Res.ok ? Res.blob() : null))
+                .then((AudioBlob) => {
+                    if (this.Muted || this.SpeechToken !== Token) {
+                        return;
+                    }
+                    if (!AudioBlob || AudioBlob.size === Zero) {
+                        this.SpeakWithBrowserSynthesis(CleanSpeech, Rating, OnEnded);
+                        return;
+                    }
+                    const BlobUrl = URL.createObjectURL(AudioBlob);
+                    const Player = new Audio(BlobUrl);
+                    this.ActiveTtsAudio = Player;
+                    this.ActiveTtsUrl = BlobUrl;
+                    let Fired = false;
+                    const Finish = () => {
+                        if (this.ActiveTtsUrl === BlobUrl) {
+                            URL.revokeObjectURL(BlobUrl);
+                            this.ActiveTtsUrl = '';
+                        }
+                        if (this.ActiveTtsAudio === Player) {
+                            this.ActiveTtsAudio = null;
+                        }
+                        if (!Fired && typeof OnEnded === 'function') {
+                            Fired = true;
+                            OnEnded();
+                        }
+                    };
+                    Player.onended = Finish;
+                    Player.onerror = () => {
+                        Finish();
+                        this.SpeakWithBrowserSynthesis(CleanSpeech, Rating, OnEnded);
+                    };
+                    Player.play().catch(() => {
+                        Finish();
+                        this.SpeakWithBrowserSynthesis(CleanSpeech, Rating, OnEnded);
+                    });
+                })
+                .catch(() => {
+                    if (!this.Muted && this.SpeechToken === Token) {
+                        this.SpeakWithBrowserSynthesis(CleanSpeech, Rating, OnEnded);
+                    }
+                });
+            return true;
+        }
+        return this.SpeakWithBrowserSynthesis(CleanSpeech, Rating, OnEnded);
+    }
+
+    // Speaks CleanSpeech using the browser's built-in Web Speech API as local fallback.
+    SpeakWithBrowserSynthesis(CleanSpeech, Rating, OnEnded) {
+        if (!window.speechSynthesis || typeof SpeechSynthesisUtterance !== 'function') {
             return false;
         }
         try {
             window.speechSynthesis.cancel();
-            const Humanized = (typeof GameReviewEngine === 'function' && typeof GameReviewEngine.HumanizeChessText === 'function')
-                ? GameReviewEngine.HumanizeChessText(Text)
-                : String(Text);
-            const CleanSpeech = String(Humanized).replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim();
-            if (!CleanSpeech) {
-                return false;
-            }
             const Utterance = new SpeechSynthesisUtterance(CleanSpeech);
-            const Rating = Number(BotElo) || DefaultBotElo;
             if (Rating <= TtsChaoticMaxElo) {
                 Utterance.pitch = TtsPitchChaotic;
                 Utterance.rate = TtsRateChaotic;
@@ -287,9 +359,26 @@ class FeedbackManager {
         }
     }
 
-    // Cancels any active bot text-to-speech utterance immediately.
+    // Cancels any active remote audio playback and browser speechSynthesis utterance immediately.
     StopSpeech() {
-        // Clears the speechSynthesis queue when supported.
+        this.SpeechToken = (this.SpeechToken || Zero) + One;
+        if (this.ActiveTtsAudio) {
+            try {
+                this.ActiveTtsAudio.pause();
+                this.ActiveTtsAudio.currentTime = Zero;
+            } catch (Error) {
+                // Ignores playback stop errors.
+            }
+            this.ActiveTtsAudio = null;
+        }
+        if (this.ActiveTtsUrl) {
+            try {
+                URL.revokeObjectURL(this.ActiveTtsUrl);
+            } catch (Error) {
+                // Ignores object URL cleanup errors.
+            }
+            this.ActiveTtsUrl = '';
+        }
         if (typeof window !== 'undefined' && window.speechSynthesis && typeof window.speechSynthesis.cancel === 'function') {
             try {
                 window.speechSynthesis.cancel();

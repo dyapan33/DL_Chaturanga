@@ -1,6 +1,8 @@
 # Third-Party Services, Libraries & CDNs
 
-Valex Chess is designed to be local-first, zero-signup, and ad-free. Below is the complete list of third-party services, Content Delivery Networks (CDNs), and open-source libraries used by the application, what data they receive, and how to disable or self-host them.
+**Last Updated:** 23rd December, 2026 · **Contact:** `support@dletten.com`
+
+Valex Chess (`Index.html`, `Play.html`, and `Legal.html`) is designed to be local-first, zero-signup, and ad-free. Below is the complete list of third-party services, Content Delivery Networks (CDNs), and open-source libraries used by the application, what data they receive, and how to disable or self-host them.
 
 ---
 
@@ -33,15 +35,17 @@ Used **only** when you actively create/join an online multiplayer room, enter th
 
 ---
 
-## 4. Optional AI Coaching Provider (Opt-In Only)
-The AI Coach is **disabled by default** (`ValexIsAiCoachOptedIn() === false`). No requests are sent unless a user explicitly opts in via **Settings → Data Management**, **Lessons**, or **Game Review**.
+## 4. Optional AI Coaching & Expressive Voice Providers (Opt-In Only)
+Both the AI Coach and external expressive voice generation are **disabled by default** (`ValexIsAiCoachOptedIn() === false`). No requests are sent unless a user explicitly opts in via **Settings → Data Management**, **Lessons**, or **Game Review**.
 
 | Service | Endpoint | Purpose | Data Sent |
 | --- | --- | --- | --- |
-| **OpenRouter** *(default, configurable)* | `https://openrouter.ai/api/v1/chat/completions` (proxied via `/api/Coach`) | Optional natural-language coaching, custom lesson generation, game naming, archive search, and multiplayer name sanitisation | Chess positions (FEN), move lists, engine evaluation facts, and user coaching questions (users are warned never to enter personal data) |
+| **OpenRouter** *(default, configurable)* | `https://openrouter.ai/api/v1/chat/completions` (proxied via `/api/Coach`) | Optional natural-language coaching, custom lesson generation, game naming, archive search, and multiplayer name sanitisation | Chess positions (FEN), move lists, engine evaluation facts, and redacted user coaching questions (users are warned never to enter personal data) |
+| **Hugging Face Spaces** (`Dyapan7/dyausgpt-qwen3-tts`, US region) | `https://dyapan7-dyausgpt-qwen3-tts.hf.space` (proxied via `/api/Tts`) | Optional expressive text-to-speech voice synthesis for bot and coach dialogue (falls back automatically to local browser Web Speech API) | PII-redacted chess dialogue text (max 350 chars), speaker name, and style preset; authenticated server-side via `HF_TOKEN` |
 
-- **No Prompt Logging:** `/api/Coach` is stateless, sends `Cache-Control: no-store`, and never logs prompts or responses.
-- **Self-Hosting / Local Models:** Set `AI_BASE_URL` (e.g., Ollama `http://localhost:11434/v1/chat/completions`) and `DEFAULT_MODEL` to keep 100% of AI inference on your own machine, or leave them unset to disable AI entirely. See [README.md](README.md) for setup details.
+- **No Prompt or Voice Logging:** `/api/Coach` and `/api/Tts` are stateless, send `Cache-Control: no-store`, and never log prompts, text, or responses. `/api/Tts` is rate-limited (`35 req / 60s`).
+- **Device-to-Device Sync (`JS/DeviceSync.js`):** Uses **PeerJS Cloud** signaling solely to connect two of your own devices directly over WebRTC for a one-time backup transfer (live session only; zero server storage).
+- **Self-Hosting / Local Models:** Set `AI_BASE_URL` (e.g., Ollama `http://localhost:11434/v1/chat/completions`) and `DEFAULT_MODEL` to keep 100% of AI inference on your own machine, or leave `OPENROUTER_API_KEY` / `HF_TOKEN` unset to disable external AI/TTS entirely. See [README.md](../README.md) for setup details.
 
 ---
 

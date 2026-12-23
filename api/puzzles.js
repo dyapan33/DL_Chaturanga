@@ -2,7 +2,7 @@
 
 // Public read-only puzzle API. Serves the Elo-tiered puzzle bank as JSON.
 // Mirror of PuzzleManager.FetchPuzzle / ResolveAutoTier in JS/Puzzles.js.
-const PuzzleBank = require('../data/PuzzleBank.json');
+const PuzzleBank = require('../Data/PuzzleBank.json');
 
 const MsPerDay = 86400000;
 const DefaultTier = 'auto';

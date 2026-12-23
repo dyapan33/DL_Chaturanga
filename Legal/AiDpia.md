@@ -1,7 +1,7 @@
 # AI Coach Data Protection Impact Assessment (DPIA) & Transfer Risk Assessment
 
 **Service:** Valex Chess (`https://valexchess.dletten.com/`) · **Scope:** UK-Only Service · **Document Version:** `1.0`  
-**Named Approver:** D Letten (Publisher & Security Owner) · **Last Reviewed:** 22nd December, 2026 · **Next Scheduled Review:** 22nd December, 2027 · **Contact:** `support@dletten.com`
+**Named Approver:** D Letten (Publisher & Security Owner) · **Last Reviewed:** 23rd December, 2026 · **Next Scheduled Review:** 23rd December, 2027 · **Contact:** `support@dletten.com`
 
 ---
 
@@ -19,7 +19,7 @@
 ---
 
 ## 2. International Data Transfers & Legal Mechanism
-- **AI Provider Category:** Third-party cloud LLM inference router (**OpenRouter Inc.** by default, routing to configured upstream model providers).
+- **AI & Voice Provider Category:** Third-party cloud LLM inference router (**OpenRouter Inc.** by default via `/api/Coach`) and optional expressive text-to-speech synthesis (**Hugging Face Spaces** `Dyapan7/dyausgpt-qwen3-tts` via `/api/Tts`, US region, with automatic local Web Speech API fallback).
 - **Cross-Border Processing:** Inference processing may occur **outside the United Kingdom** (including the United States or EEA depending on upstream model routing).
 - **Transfer Mechanism (UK GDPR Chapter V):** Where personal data is inadvertently included despite warnings and redaction, transfers rely on **UK adequacy regulations** (where the destination is covered by UK adequacy) or the **UK International Data Transfer Agreement (IDTA) / UK Addendum to the EU Standard Contractual Clauses (SCCs)** incorporated into the provider's data processing terms, supplemented by technical safeguards below.
 
@@ -67,4 +67,4 @@ Before any release touching **AI**, **multiplayer**, or **browser storage**, the
 
 | Release / Date | Scope Reviewed | Key DPbD Controls Verified | Outcome |
 | --- | --- | --- | --- |
-| **v1.0 UK Launch (22nd December, 2026)** | AI Coach (`api/Coach.js`, `JS/AiCoach.js`), Multiplayer & Tournaments (`PublicLobby.js`, `Multiplayer.js`, `Tournament.js`), Local Storage & PWA (`StorageKeys.js`, `Settings.js`, `ServiceWorker.js`) | AI opt-in OFF by default; dual-layer PII redaction + zero prompt logging + minimal field allowlist & header stripping; blocking storage consent gate + essential-only allowlist + on-device anonymous consent records; local blocklist + under-13 friendly reporting; `ServiceWorker.js` `/api/*` cache exclusion; `vercel.json` CSP/HSTS headers. | **Approved for UK Release** |
+| **v1.0 UK Launch (23rd December, 2026)** | AI Coach (`api/Coach.js`, `JS/AiCoach.js`), Multiplayer & Tournaments (`PublicLobby.js`, `Multiplayer.js`, `Tournament.js`), Local Storage, Legal Banners & PWA (`StorageKeys.js`, `LegalBanners.js`, `Settings.js`, `ServiceWorker.js`) | AI opt-in OFF by default + 13+/parent-guardian gate; dual-layer PII redaction + zero prompt logging + minimal field allowlist & header stripping; blocking Cookie + Privacy/Terms change-date banners (`Index.html` & `Play.html`) + essential-only allowlist + on-device anonymous consent records; local blocklist + under-13 friendly reporting; `ServiceWorker.js` `/api/*` cache exclusion; `vercel.json` CSP/HSTS headers; `robots.txt` + `noindex` on app/legal subpages. | **Approved for UK Release** |

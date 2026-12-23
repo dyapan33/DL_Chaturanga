@@ -1,7 +1,7 @@
 # Illegal Harms Risk Assessment (UK Online Safety Act 2023)
 
 **Service:** Valex Chess (`https://valexchess.dletten.com/`) · **Scope:** UK-Only Service · **Document Version:** `1.0`  
-**Named Approver:** D Letten (Publisher & Security Owner) · **Last Reviewed:** 22nd December, 2026 · **Next Scheduled Review:** 22nd December, 2027 · **Contact:** `support@dletten.com`
+**Named Approver:** D Letten (Publisher & Security Owner) · **Last Reviewed:** 23rd December, 2026 · **Next Scheduled Review:** 23rd December, 2027 · **Contact:** `support@dletten.com`
 
 ---
 
@@ -43,4 +43,4 @@ Under the **United Kingdom Online Safety Act 2023 (Ofcom Illegal Harms Codes of 
 ### Review & Approval Log
 | Version | Review Date | Next Review Due | Named Approver | Outcome |
 | --- | --- | --- | --- | --- |
-| `1.0` | 22nd December, 2026 | 22nd December, 2027 | D Letten (Publisher & Security Owner) | **Approved for UK Release** |
+| `1.0` | 23rd December, 2026 | 23rd December, 2027 | D Letten (Publisher & Security Owner) | **Approved for UK Release** |

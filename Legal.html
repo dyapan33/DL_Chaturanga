@@ -109,7 +109,9 @@
                     }
                     const RawText = await Res.text();
                     const MdSource = DocEntry.PlainText ? `\`\`\`text\n${RawText}\n\`\`\`` : RawText;
-                    if (typeof window.markdownit === 'function') {
+                    if (typeof window.ValexRenderMarkdownWithAnchors === 'function') {
+                        window.ValexRenderMarkdownWithAnchors(DocBody, MdSource);
+                    } else if (typeof window.markdownit === 'function') {
                         const Md = window.markdownit({ html: true, linkify: true, breaks: true });
                         DocBody.innerHTML = Md.render(MdSource);
                     } else {

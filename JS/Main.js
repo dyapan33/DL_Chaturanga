@@ -2657,13 +2657,15 @@ class Controller {
             const LegalFooter = document.createElement('div');
             LegalFooter.className = 'SettingsLegalFooter';
             const LegalLinks = [
-                { Href: 'Legal.html', Label: 'Fair Play & Licenses (Legal.html)' },
+                { Href: 'Terms.html#fair-play-anti-cheat--multiplayer-conduct-rules', Label: 'Fair Play' },
                 { Href: 'Privacy.html', Label: 'Privacy Policy' },
-                { Href: 'Terms.html', Label: 'Terms of Service' }
+                { Href: 'Terms.html', Label: 'Terms & Conditions' },
+                { Href: 'Legal.html', Label: 'Legal Drawer' }
             ];
             for (let Index = Zero; Index < LegalLinks.length; Index += One) {
                 const Lnk = document.createElement('a');
                 Lnk.className = 'SecondaryButton';
+                Lnk.style.textDecoration = 'none';
                 Lnk.href = LegalLinks[Index].Href;
                 Lnk.target = '_blank';
                 Lnk.rel = 'noopener noreferrer';
@@ -2941,6 +2943,28 @@ class Controller {
                             if (typeof window !== 'undefined' && typeof window.markdownit === 'function') {
                                 const LegalMd = window.markdownit({ html: true, linkify: true, breaks: true });
                                 DocBody.innerHTML = LegalMd.render(MdText);
+                                const Slugify = (Txt) => String(Txt || '').trim().toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-');
+                                const HeadingEls = DocBody.querySelectorAll('h1, h2, h3, h4, h5, h6');
+                                const MapBySlug = {};
+                                for (let HIdx = Zero; HIdx < HeadingEls.length; HIdx += One) {
+                                    const HSlug = Slugify(HeadingEls[HIdx].textContent);
+                                    if (HSlug) {
+                                        HeadingEls[HIdx].id = HSlug;
+                                        MapBySlug[HSlug] = HeadingEls[HIdx];
+                                    }
+                                }
+                                const Anchors = DocBody.querySelectorAll('a[href^="#"]');
+                                for (let AIdx = Zero; AIdx < Anchors.length; AIdx += One) {
+                                    const Anchor = Anchors[AIdx];
+                                    Anchor.addEventListener('click', (Ev) => {
+                                        const Key = decodeURIComponent((Anchor.getAttribute('href') || '').replace(/^#/, '')).trim().toLowerCase();
+                                        const Hit = MapBySlug[Key] || MapBySlug[Slugify(Key.replace(/-/g, ' '))];
+                                        if (Hit && typeof Hit.scrollIntoView === 'function') {
+                                            Ev.preventDefault();
+                                            Hit.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                        }
+                                    });
+                                }
                             } else {
                                 DocBody.textContent = MdText;
                             }
@@ -3290,6 +3314,186 @@ class Controller {
             SummarySec.appendChild(BtnRow);
             SummarySec.appendChild(StatusNote);
             BackupCard.appendChild(SummarySec);
+
+            // Zero-Account Permanent Two-Way Device Sync (PeerJS WebRTC) section.
+            const SyncSec = document.createElement('div');
+            SyncSec.className = 'SettingsSection';
+            const SyncTitle = document.createElement('strong');
+            SyncTitle.textContent = 'Permanent Device-to-Device Sync (Zero Accounts)';
+            const SyncDesc = document.createElement('div');
+            SyncDesc.className = 'SettingsBgStatus';
+            SyncDesc.textContent = 'Pair two devices once to sync automatically whenever both are open — combines dated games, keeps higher lessons/streak/XP, and recalculates Elo on both devices.';
+            const SyncStatus = document.createElement('div');
+            SyncStatus.className = 'SettingsBgStatus';
+            SyncStatus.textContent = '';
+
+            if (!this.DeviceSync && typeof DeviceSyncManager === 'function') {
+                this.DeviceSync = new DeviceSyncManager();
+            }
+
+            const ApplySyncedBundle = async (Bundle) => {
+                const Ok = await this.Settings.ImportFullBackup(Bundle);
+                if (Ok) {
+                    if (this.Gamify && typeof this.Gamify.LoadState === 'function') {
+                        this.Gamify.State = this.Gamify.LoadState();
+                    }
+                    this.SyncCustomPiecesToApp();
+                    this.RenderSavedGamesSidebar();
+                    if (this.StatsView && typeof this.StatsView.ComputeStats === 'function' && this.Store) {
+                        this.StatsView.ComputeStats(this.Store.LoadAll());
+                    }
+                }
+                return Ok;
+            };
+
+            const SavedPair = this.DeviceSync ? this.DeviceSync.GetSavedPair() : null;
+            if (SavedPair) {
+                SyncStatus.textContent = `Permanently paired (Code: ${SavedPair.PairId}). Auto-syncs whenever both devices are open.`;
+            }
+
+            const SyncBtnRow = document.createElement('div');
+            SyncBtnRow.className = 'SettingsBgActions';
+            const SendSyncBtn = document.createElement('button');
+            SendSyncBtn.type = 'button';
+            SendSyncBtn.className = 'PrimaryButton';
+            const SendSyncIcon = document.createElement('i');
+            SendSyncIcon.setAttribute('data-lucide', 'smartphone');
+            const SendSyncTxt = document.createElement('span');
+            SendSyncTxt.textContent = SavedPair ? 'Pair New Device' : 'Pair & Sync Device';
+            SendSyncBtn.appendChild(SendSyncIcon);
+            SendSyncBtn.appendChild(SendSyncTxt);
+
+            const CopySyncLinkBtn = document.createElement('button');
+            CopySyncLinkBtn.type = 'button';
+            CopySyncLinkBtn.className = 'SecondaryButton Hidden';
+            CopySyncLinkBtn.textContent = 'Copy Sync Link';
+
+            const CancelSyncBtn = document.createElement('button');
+            CancelSyncBtn.type = 'button';
+            CancelSyncBtn.className = 'DangerButton Hidden';
+            CancelSyncBtn.textContent = 'Cancel Pairing';
+
+            let ActiveSyncCode = '';
+            SendSyncBtn.addEventListener('click', () => {
+                if (!this.DeviceSync) {
+                    return;
+                }
+                ActiveSyncCode = this.DeviceSync.StartHosting(
+                    () => this.Settings.ExportFullBackup(),
+                    ApplySyncedBundle,
+                    (Info) => {
+                        SyncStatus.textContent = Info.Message || '';
+                        if (Info.State === 'waiting') {
+                            CopySyncLinkBtn.classList.remove('Hidden');
+                            CancelSyncBtn.classList.remove('Hidden');
+                        } else if (Info.State === 'done' || Info.State === 'error') {
+                            CopySyncLinkBtn.classList.add('Hidden');
+                            CancelSyncBtn.classList.add('Hidden');
+                            if (Info.State === 'done') {
+                                this.DeviceSync.StartPairedAutoSync(() => this.Settings.ExportFullBackup(), ApplySyncedBundle);
+                                this.RenderSettingsPanel();
+                            }
+                        }
+                    }
+                );
+            });
+
+            CopySyncLinkBtn.addEventListener('click', () => {
+                if (!ActiveSyncCode || typeof navigator === 'undefined' || !navigator.clipboard) {
+                    return;
+                }
+                const SyncUrl = `${window.location.origin}${window.location.pathname}?sync=${encodeURIComponent(ActiveSyncCode)}`;
+                navigator.clipboard.writeText(SyncUrl).then(() => {
+                    SyncStatus.textContent = `Copied sync link for code ${ActiveSyncCode}! Open it on your other device.`;
+                }).catch(() => {
+                    SyncStatus.textContent = `Sync code: ${ActiveSyncCode}`;
+                });
+            });
+
+            CancelSyncBtn.addEventListener('click', () => {
+                if (this.DeviceSync) {
+                    this.DeviceSync.Stop();
+                }
+                CopySyncLinkBtn.classList.add('Hidden');
+                CancelSyncBtn.classList.add('Hidden');
+                SyncStatus.textContent = 'Pairing cancelled.';
+            });
+
+            SyncBtnRow.appendChild(SendSyncBtn);
+            SyncBtnRow.appendChild(CopySyncLinkBtn);
+            SyncBtnRow.appendChild(CancelSyncBtn);
+
+            if (SavedPair) {
+                const SyncNowBtn = document.createElement('button');
+                SyncNowBtn.type = 'button';
+                SyncNowBtn.className = 'SecondaryButton';
+                SyncNowBtn.textContent = 'Sync Now';
+                SyncNowBtn.addEventListener('click', () => {
+                    if (!this.DeviceSync) {
+                        return;
+                    }
+                    SyncStatus.textContent = 'Checking for paired device...';
+                    this.DeviceSync.LastAutoSyncMs = Zero;
+                    this.DeviceSync.StartPairedAutoSync(
+                        () => this.Settings.ExportFullBackup(),
+                        ApplySyncedBundle,
+                        (Msg) => {
+                            SyncStatus.textContent = Msg;
+                            this.RenderSettingsPanel();
+                        }
+                    );
+                });
+                const UnpairBtn = document.createElement('button');
+                UnpairBtn.type = 'button';
+                UnpairBtn.className = 'DangerButton';
+                UnpairBtn.textContent = 'Unpair Device';
+                UnpairBtn.addEventListener('click', () => {
+                    if (this.DeviceSync) {
+                        this.DeviceSync.Unpair();
+                    }
+                    this.RenderSettingsPanel();
+                });
+                SyncBtnRow.appendChild(SyncNowBtn);
+                SyncBtnRow.appendChild(UnpairBtn);
+            }
+
+            const ReceiveRow = document.createElement('div');
+            ReceiveRow.className = 'SettingsBgActions';
+            const ReceiveInput = document.createElement('input');
+            ReceiveInput.type = 'text';
+            ReceiveInput.className = 'TextInput';
+            ReceiveInput.placeholder = 'Enter 6-character sync code';
+            ReceiveInput.maxLength = Ten;
+            const ReceiveBtn = document.createElement('button');
+            ReceiveBtn.type = 'button';
+            ReceiveBtn.className = 'SecondaryButton';
+            ReceiveBtn.textContent = 'Pair & Sync Now';
+            ReceiveBtn.addEventListener('click', () => {
+                if (!this.DeviceSync) {
+                    return;
+                }
+                this.DeviceSync.ReceiveFromCode(
+                    ReceiveInput.value,
+                    () => this.Settings.ExportFullBackup(),
+                    ApplySyncedBundle,
+                    (Info) => {
+                        SyncStatus.textContent = Info.Message || '';
+                        if (Info.State === 'done') {
+                            this.DeviceSync.StartPairedAutoSync(() => this.Settings.ExportFullBackup(), ApplySyncedBundle);
+                            this.RenderSettingsPanel();
+                        }
+                    }
+                );
+            });
+
+            ReceiveRow.appendChild(ReceiveInput);
+            ReceiveRow.appendChild(ReceiveBtn);
+            SyncSec.appendChild(SyncTitle);
+            SyncSec.appendChild(SyncDesc);
+            SyncSec.appendChild(SyncBtnRow);
+            SyncSec.appendChild(ReceiveRow);
+            SyncSec.appendChild(SyncStatus);
+            BackupCard.appendChild(SyncSec);
 
             // AI Coach Opt-In & Personal Data Warning section.
             const AiOptSec = document.createElement('div');
@@ -10307,6 +10511,33 @@ window.addEventListener('DOMContentLoaded', () => {
     App.Start();
     App.RenderConsentBannerIfNeeded();
     window.ValexApp = App;
+
+    // Starts silent background auto-sync if this device is permanently paired with another device.
+    if (typeof DeviceSyncManager === 'function' && App.Settings) {
+        if (!App.DeviceSync) {
+            App.DeviceSync = new DeviceSyncManager();
+        }
+        const ApplyAutoBundle = async (Bundle) => {
+            const Ok = await App.Settings.ImportFullBackup(Bundle);
+            if (Ok) {
+                if (App.Gamify && typeof App.Gamify.LoadState === 'function') {
+                    App.Gamify.State = App.Gamify.LoadState();
+                }
+                App.SyncCustomPiecesToApp();
+                App.RenderSavedGamesSidebar();
+                if (App.StatsView && typeof App.StatsView.ComputeStats === 'function' && App.Store) {
+                    App.StatsView.ComputeStats(App.Store.LoadAll());
+                }
+            }
+            return Ok;
+        };
+        App.DeviceSync.StartPairedAutoSync(() => App.Settings.ExportFullBackup(), ApplyAutoBundle);
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && App.DeviceSync && App.DeviceSync.GetSavedPair()) {
+                App.DeviceSync.StartPairedAutoSync(() => App.Settings.ExportFullBackup(), ApplyAutoBundle);
+            }
+        });
+    }
     window.TestStreakCelebration = (PrevVal, NextVal, WasFrozen, Kind) => {
         App.ShowStreakCelebration(PrevVal ?? Three, NextVal ?? (Three + One), Kind === 'Game Streak' ? 'W' : 'd', Boolean(WasFrozen), Kind || 'Daily Streak');
     };

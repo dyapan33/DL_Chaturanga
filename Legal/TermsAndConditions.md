@@ -1,12 +1,12 @@
 # Terms and Conditions (EULA)
 
-**Last updated 22nd December, 2026**
+**Last updated 23rd December, 2026**
 
 ---
 
 ## Agreement to Our Legal Terms
 
-These Terms and Conditions (End-User Licence Agreement) are for **Valex Chess**, operated by **D Letten** ('we', 'us', 'our'). We operate the website `https://valexchess.dletten.com/` (the 'Site'), as well as any related web features, progressive web app (PWA) assets, and services that refer or link to these legal terms (the 'Legal Terms') (collectively, the 'Services', or individually, a 'Service'). We provide a free, zero-signup, ad-free, local-first chess platform with offline bots, puzzles, structured lessons, peer-to-peer multiplayer, tournaments, and an optional opt-in AI Coach.
+These Terms and Conditions (End-User Licence Agreement) are for **Valex Chess**, operated by **D Letten** ('we', 'us', 'our'). We operate the website `https://valexchess.dletten.com/` (the 'Site'), as well as any related web features, progressive web app (PWA) assets, and services that refer or link to these legal terms (the 'Legal Terms') (collectively, the 'Services', or individually, a 'Service'). We provide a free, zero-signup, ad-free, local-first chess platform (`Index.html` homepage, `Play.html` chess application, and `Legal.html` Legal Drawer) with bots from 1 to 2700 Elo, puzzles, structured lessons, peer-to-peer multiplayer, tournaments, and an optional opt-in AI Coach.
 
 You can contact us by email at `support@dletten.com`.
 
@@ -84,7 +84,7 @@ In alignment with the **United Kingdom Online Safety Act 2023** and applicable U
 
 ## Third-Party Websites, Services and Content
 
-The Services rely on third-party infrastructure and CDNs (including Vercel, Cloudflare cdnjs, unpkg, jsDelivr, PeerJS Cloud, ntfy.sh, EmailBump, and optionally OpenRouter) as documented in `Legal/ThirdParty.md`. We are not responsible for the availability, content, or policies of external third-party websites or services you access outside Valex Chess.
+The Services rely on third-party infrastructure and CDNs (including Vercel, Cloudflare cdnjs, unpkg, jsDelivr, PeerJS Cloud, ntfy.sh, EmailBump, and optionally OpenRouter & Hugging Face Spaces) as documented in `Legal/ThirdParty.md`. We are not responsible for the availability, content, or policies of external third-party websites or services you access outside Valex Chess.
 
 ## Services Management
 

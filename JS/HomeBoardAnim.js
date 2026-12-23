@@ -1,46 +1,21 @@
 // Animates a looping miniature chess game on the Index.html hero board using Valex Chess SVG pieces.
 (function InitValexHomeBoardAnim() {
-    const BoardSize = 8;
     const Zero = 0;
     const One = 1;
+    const PercentScale = 100;
+    const CaptureFadeMs = 350;
     const StepDelayMs = 1150;
     const EndPauseMs = 2350;
+    const FileLetters = 'abcdefgh';
 
-    // Classic Opera Game (Morphy vs Duke of Brunswick & Count Isouard, 1858) move sequence.
+    // Classic Opera Game (Morphy vs Duke of Brunswick & Count Isouard, 1858) in UCI coordinates.
     const OperaMoves = [
-        { From: [6, 4], To: [4, 4] },
-        { From: [1, 4], To: [3, 4] },
-        { From: [7, 6], To: [5, 5] },
-        { From: [1, 3], To: [2, 3] },
-        { From: [6, 3], To: [4, 3] },
-        { From: [0, 2], To: [4, 6] },
-        { From: [4, 3], To: [3, 4] },
-        { From: [4, 6], To: [5, 5] },
-        { From: [7, 3], To: [5, 5] },
-        { From: [2, 3], To: [3, 4] },
-        { From: [7, 5], To: [4, 2] },
-        { From: [0, 6], To: [2, 5] },
-        { From: [5, 5], To: [5, 1] },
-        { From: [0, 3], To: [1, 4] },
-        { From: [7, 1], To: [5, 2] },
-        { From: [1, 2], To: [2, 2] },
-        { From: [7, 2], To: [3, 6] },
-        { From: [1, 1], To: [3, 1] },
-        { From: [5, 2], To: [3, 1] },
-        { From: [2, 2], To: [3, 1] },
-        { From: [4, 2], To: [3, 1] },
-        { From: [0, 1], To: [1, 3] },
-        { From: [7, 4], To: [7, 2], ExtraFrom: [7, 0], ExtraTo: [7, 3] },
-        { From: [0, 0], To: [0, 3] },
-        { From: [7, 3], To: [1, 3] },
-        { From: [0, 3], To: [1, 3] },
-        { From: [7, 7], To: [7, 3] },
-        { From: [1, 4], To: [2, 4] },
-        { From: [3, 1], To: [1, 3] },
-        { From: [2, 5], To: [1, 3] },
-        { From: [5, 1], To: [0, 1] },
-        { From: [1, 3], To: [0, 1] },
-        { From: [7, 3], To: [0, 3] }
+        'e2e4', 'e7e5', 'g1f3', 'd7d6', 'd2d4', 'c8g4',
+        'd4e5', 'g4f3', 'd1f3', 'd6e5', 'f1c4', 'g8f6',
+        'f3b3', 'd8e7', 'b1c3', 'c7c6', 'c1g5', 'b7b5',
+        'c3b5', 'c6b5', 'c4b5', 'b8d7', 'e1c1|a1d1', 'a8d8',
+        'd1d7', 'd8d7', 'h1d1', 'e7e6', 'b5d7', 'f6d7',
+        'b3b8', 'd7b8', 'd1d8'
     ];
 
     const PieceFiles = {
@@ -69,6 +44,18 @@
         'RNBQKBNR'
     ];
 
+    const BoardSize = StartRows.length;
+    const EvenDivisor = One + One;
+    const ToStartIdx = EvenDivisor;
+
+    // Converts a 2-character algebraic square (e.g. 'e4') into [Row, Col] indices.
+    function ParseSquare(SquareStr) {
+        const Col = FileLetters.indexOf(SquareStr[Zero]);
+        const Rank = parseInt(SquareStr[One], 10);
+        const Row = BoardSize - Rank;
+        return { Row: Row, Col: Col };
+    }
+
     // Builds the initial 8x8 piece map and renders squares + animated piece overlays.
     function MountHeroBoard() {
         const Host = document.getElementById('HomeHeroBoard');
@@ -84,7 +71,7 @@
             const RowArr = [];
             for (let Col = Zero; Col < BoardSize; Col += One) {
                 const Sq = document.createElement('div');
-                const IsLight = ((Row + Col) % 2) === Zero;
+                const IsLight = ((Row + Col) % EvenDivisor) === Zero;
                 Sq.className = IsLight ? 'HeroBoardSq HeroSqLight' : 'HeroBoardSq HeroSqDark';
                 Grid.appendChild(Sq);
                 RowArr.push(Sq);
@@ -112,7 +99,7 @@
 
         // Positions a piece image element at a given (Row, Col) square using CSS transforms.
         function PlacePieceEl(El, Row, Col) {
-            El.style.transform = `translate(${Col * 100}%, ${Row * 100}%)`;
+            El.style.transform = `translate(${Col * PercentScale}%, ${Row * PercentScale}%)`;
         }
 
         // Resets all 32 pieces back to the standard chess starting position.
@@ -142,6 +129,29 @@
             MoveIndex = Zero;
         }
 
+        // Moves a single piece between UCI squares and fades out any captured piece.
+        function ApplySingleUci(UciMove) {
+            const FromSq = ParseSquare(UciMove.slice(Zero, ToStartIdx));
+            const ToSq = ParseSquare(UciMove.slice(ToStartIdx));
+            const Mover = BoardState[FromSq.Row][FromSq.Col];
+            const Victim = BoardState[ToSq.Row][ToSq.Col];
+
+            if (Victim) {
+                Victim.classList.add('HeroPieceCaptured');
+                setTimeout(() => {
+                    if (Victim.parentNode) {
+                        Victim.parentNode.removeChild(Victim);
+                    }
+                }, CaptureFadeMs);
+            }
+            if (Mover) {
+                BoardState[FromSq.Row][FromSq.Col] = null;
+                BoardState[ToSq.Row][ToSq.Col] = Mover;
+                PlacePieceEl(Mover, ToSq.Row, ToSq.Col);
+            }
+            return { FromSq: FromSq, ToSq: ToSq };
+        }
+
         // Executes one move with smooth glide and capture fade-out, then schedules the next step.
         function StepNextMove() {
             if (MoveIndex >= OperaMoves.length) {
@@ -151,45 +161,17 @@
                 }, EndPauseMs);
                 return;
             }
-            const Step = OperaMoves[MoveIndex];
+            const Parts = OperaMoves[MoveIndex].split('|');
             MoveIndex += One;
 
-            const FromRow = Step.From[Zero];
-            const FromCol = Step.From[One];
-            const ToRow = Step.To[Zero];
-            const ToCol = Step.To[One];
-            const Mover = BoardState[FromRow][FromCol];
-            const Victim = BoardState[ToRow][ToCol];
-
-            if (Victim) {
-                Victim.classList.add('HeroPieceCaptured');
-                setTimeout(() => {
-                    if (Victim.parentNode) {
-                        Victim.parentNode.removeChild(Victim);
-                    }
-                }, 350);
-            }
-            if (Mover) {
-                BoardState[FromRow][FromCol] = null;
-                BoardState[ToRow][ToCol] = Mover;
-                PlacePieceEl(Mover, ToRow, ToCol);
-            }
-            if (Step.ExtraFrom && Step.ExtraTo) {
-                const ExFromR = Step.ExtraFrom[Zero];
-                const ExFromC = Step.ExtraFrom[One];
-                const ExToR = Step.ExtraTo[Zero];
-                const ExToC = Step.ExtraTo[One];
-                const Rook = BoardState[ExFromR][ExFromC];
-                if (Rook) {
-                    BoardState[ExFromR][ExFromC] = null;
-                    BoardState[ExToR][ExToC] = Rook;
-                    PlacePieceEl(Rook, ExToR, ExToC);
-                }
+            const Primary = ApplySingleUci(Parts[Zero]);
+            if (Parts.length > One) {
+                ApplySingleUci(Parts[One]);
             }
 
             ClearHighlights();
-            Squares[FromRow][FromCol].classList.add('HeroSqLast');
-            Squares[ToRow][ToCol].classList.add('HeroSqLast');
+            Squares[Primary.FromSq.Row][Primary.FromSq.Col].classList.add('HeroSqLast');
+            Squares[Primary.ToSq.Row][Primary.ToSq.Col].classList.add('HeroSqLast');
 
             TimerId = setTimeout(StepNextMove, StepDelayMs);
         }
@@ -204,5 +186,26 @@
         });
     }
 
+    const WordStaggerMs = 175;
+    const WordInitialDelayMs = 135;
+
+    // Reveals the blue hero accent words one by one after all legal banners are cleared.
+    function RevealHeroAccentWords() {
+        const Container = document.getElementById('HomeHeroAccentWords');
+        if (!Container) {
+            return;
+        }
+        const Words = Container.querySelectorAll('.HeroWordSlide');
+        for (let Idx = Zero; Idx < Words.length; Idx += One) {
+            const WordEl = Words[Idx];
+            WordEl.classList.remove('HeroWordRevealed');
+            const DelayMs = WordInitialDelayMs + (Idx * WordStaggerMs);
+            setTimeout(() => {
+                WordEl.classList.add('HeroWordRevealed');
+            }, DelayMs);
+        }
+    }
+
+    window.addEventListener('ValexBannersCleared', RevealHeroAccentWords);
     window.addEventListener('DOMContentLoaded', MountHeroBoard);
 })();
