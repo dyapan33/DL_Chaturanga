@@ -24,6 +24,7 @@ const ValexStorageKeys = Object.freeze({
     PlayerReports: 'ValexChessPlayerReports_v1',
     BlockedPlayers: 'ValexChessBlockedPlayers_v1',
     SyncPair: 'ValexChessSyncPair_v1',
+    Profile: 'ValexChessProfile_v1',
     PublicLobby: 'ValexChessPublicLobby_v1',
     PublicLobbyMsg: 'ValexChessPublicLobbyMsg_v1',
     RoomPrefix: 'ValexChessRoom_',
@@ -412,4 +413,73 @@ function ValexSetAcceptedLegalDates(Patch) {
         }
     }
     return Next;
+}
+
+// Manages the local-only player profile (bio, profile picture, and banner) stored strictly on-device.
+const ValexProfileZero = 0;
+const ValexProfileBioMaxChars = 160;
+let ValexSessionProfile = { Bio: '', AvatarDataUrl: '', BannerDataUrl: '' };
+
+function ValexLoadLocalProfile() {
+    // Reads the local profile from localStorage or returns session memory when storage is unavailable/rejected.
+    if (ValexSessionStorageRejected || typeof localStorage === 'undefined' || typeof localStorage.getItem !== 'function') {
+        return {
+            Bio: ValexSessionProfile.Bio || '',
+            AvatarDataUrl: ValexSessionProfile.AvatarDataUrl || '',
+            BannerDataUrl: ValexSessionProfile.BannerDataUrl || ''
+        };
+    }
+
+    try {
+        const Raw = localStorage.getItem(ValexStorageKeys.Profile);
+        if (!Raw) {
+            return { Bio: '', AvatarDataUrl: '', BannerDataUrl: '' };
+        }
+
+        const Parsed = JSON.parse(Raw);
+        return {
+            Bio: String((Parsed && Parsed.Bio) || '').slice(ValexProfileZero, ValexProfileBioMaxChars),
+            AvatarDataUrl: String((Parsed && Parsed.AvatarDataUrl) || ''),
+            BannerDataUrl: String((Parsed && Parsed.BannerDataUrl) || '')
+        };
+    } catch (Error) {
+        return { Bio: '', AvatarDataUrl: '', BannerDataUrl: '' };
+    }
+}
+
+function ValexSaveLocalProfile(Patch) {
+    // Merges and persists local-only profile fields into ValexStorageKeys.Profile (never uploaded to any server).
+    const Current = ValexLoadLocalProfile();
+    const Next = {
+        Bio: Patch && Patch.Bio !== undefined ? String(Patch.Bio).trim().slice(ValexProfileZero, ValexProfileBioMaxChars) : Current.Bio,
+        AvatarDataUrl: Patch && Patch.AvatarDataUrl !== undefined ? String(Patch.AvatarDataUrl) : Current.AvatarDataUrl,
+        BannerDataUrl: Patch && Patch.BannerDataUrl !== undefined ? String(Patch.BannerDataUrl) : Current.BannerDataUrl
+    };
+
+    ValexSessionProfile = Next;
+    if (!ValexSessionStorageRejected && typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
+        try {
+            localStorage.setItem(ValexStorageKeys.Profile, JSON.stringify(Next));
+        } catch (Error) {
+            // Ignores storage quota errors cleanly.
+        }
+    }
+
+    return Next;
+}
+
+// Resets the local-only player profile (bio, profile picture, and banner) back to empty defaults.
+function ValexResetLocalProfile() {
+    // Clears in-memory session profile and removes ValexStorageKeys.Profile from localStorage.
+    ValexSessionProfile = { Bio: '', AvatarDataUrl: '', BannerDataUrl: '' };
+
+    if (typeof localStorage !== 'undefined' && typeof localStorage.removeItem === 'function') {
+        try {
+            localStorage.removeItem(ValexStorageKeys.Profile);
+        } catch (Error) {
+            // Ignores storage errors cleanly.
+        }
+    }
+
+    return { Bio: '', AvatarDataUrl: '', BannerDataUrl: '' };
 }

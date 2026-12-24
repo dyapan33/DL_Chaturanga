@@ -1,6 +1,6 @@
 # Third-Party Open-Source Notices & Asset Licences
 
-**Service:** Valex Chess (`https://valexchess.dletten.com/`) · **Last Updated:** 23rd December, 2026 · **Contact:** `support@dletten.com`
+**Service:** Valex Chess (`https://valexchess.dletten.com/`) · **Last Updated:** 24th December, 2026 · **Contact:** `support@dletten.com`
 
 Valex Chess is licensed under the **BSD 3-Clause License** (see [LICENSE](../LICENSE)). In addition, Valex Chess uses the third-party open-source libraries, engines, fonts, sounds, and assets enumerated below.
 
@@ -153,4 +153,5 @@ THE SOFTWARE.
 | **Sound Effects & Voice** | Synthesised procedurally on-device via the browser's native **Web Audio API** (`JS/Feedback.js`) and **Web Speech API** | Zero third-party `.mp3` / `.wav` audio files bundled; 100% original procedural synthesis under BSD 3-Clause. |
 | **Board Pieces, Emblems, Kingdom Flags, Trophies, Elo Banners & Icons** | Original SVG assets in `Assets/Logo/`, `Assets/ChessFigures/`, `Assets/AcademyRankEmblems/`, `Assets/EloArt/`, `Assets/Icons/`, `Assets/Kingdoms/`, `Assets/StatArt/`, and `Assets/Trophies/` | Original project artwork distributed under Valex Chess's BSD 3-Clause License (`LICENSE`). |
 | **Bot Portraits (`Assets/Bots/*.svg`)** | Pre-generated static SVGs built with **Personas by Draftbit** via DiceBear (`https://personas.draftbit.com/`; zero runtime calls to DiceBear) | Creative Commons Attribution 4.0 International ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) — modified remix of "Personas by Draftbit" by Draftbit (`draftbit.com`), customised with original oval eyes and SVG animation layers. |
+| **ECO Chess Openings Database (`Data/OpeningsBank.json`)** | Bundled static dataset of 3,865 standard ECO chess openings and variations (`JS/Openings.js`, `JS/DrillsAndExplorer.js`) | Creative Commons Zero v1.0 Universal ([CC0 1.0 Public Domain](https://creativecommons.org/publicdomain/zero/1.0/)); loaded statically with zero external runtime requests. |
 | **Chess Rules & Puzzle Engine** | Original in-house JavaScript chess rules engine (`JS/ChessGame.js`) and server puzzle dataset (`api/puzzles.js`) | Original project code under BSD 3-Clause License (`LICENSE`). |

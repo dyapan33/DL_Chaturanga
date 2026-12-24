@@ -5,6 +5,10 @@ const SyncCodeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const SyncCodeLength = 5 + 1;
 const SyncZero = 0;
 const SyncOne = 1;
+const SyncThree = 3;
+const SyncNine = 9;
+const SyncRadixBase = 35 + SyncOne;
+const SyncIdSliceStart = SyncOne + SyncOne;
 const SyncConnectTimeoutMs = 25000;
 const AutoSyncCooldownMs = 15000;
 
@@ -109,7 +113,18 @@ class DeviceSyncManager {
         return Total;
     }
 
-    // Combines two ValexChessBackup bundles using deterministic rules: combined dated games, higher lessons, higher streak, higher XP.
+    // Strips local-only profile fields (bio, profile picture, banner) from a backup bundle before WebRTC transfer.
+    StripProfileForSync(Bundle) {
+        if (!Bundle || typeof Bundle !== 'object' || !Bundle.Storage || typeof Bundle.Storage !== 'object') {
+            return Bundle;
+        }
+        const ProfileKey = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.Profile : 'ValexChessProfile_v1';
+        const CleanStorage = Object.assign({}, Bundle.Storage);
+        delete CleanStorage[ProfileKey];
+        return Object.assign({}, Bundle, { Storage: CleanStorage });
+    }
+
+    // Combines two ValexChessBackup bundles using deterministic rules: combined dated games, higher lessons, higher streak, higher XP, and reset local profile.
     MergeTwoWayBundles(LocalBundle, RemoteBundle) {
         const BaseLocal = (LocalBundle && LocalBundle.Storage) ? LocalBundle : { Format: 'ValexChessBackup', Version: SyncOne, Storage: {} };
         const BaseRemote = (RemoteBundle && RemoteBundle.Storage) ? RemoteBundle : { Format: 'ValexChessBackup', Version: SyncOne, Storage: {} };
@@ -124,14 +139,15 @@ class DeviceSyncManager {
             DailyStreak: 'ValexChessDailyStreak_v1',
             Gamify: 'ValexChessGamify_v1',
             PuzzleStats: 'ValexChessPuzzleStats_v1',
-            SyncPair: 'ValexChessSyncPair_v1'
+            SyncPair: 'ValexChessSyncPair_v1',
+            Profile: 'ValexChessProfile_v1'
         };
 
-        // Copies any missing keys from RemoteStore (never overwriting local pairing role).
+        // Copies any missing keys from RemoteStore (never overwriting local pairing role or local-only profile).
         const RemoteKeys = Object.keys(RemoteStore);
         for (let Idx = SyncZero; Idx < RemoteKeys.length; Idx += SyncOne) {
             const Key = RemoteKeys[Idx];
-            if (Key === Keys.SyncPair) {
+            if (Key === Keys.SyncPair || Key === Keys.Profile) {
                 continue;
             }
             if (MergedStore[Key] === undefined) {
@@ -150,7 +166,7 @@ class DeviceSyncManager {
             }
             const Copy = Object.assign({}, Item);
             if (!Copy.Id) {
-                Copy.Id = `game_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+                Copy.Id = `game_${Date.now()}_${Math.random().toString(SyncRadixBase).slice(SyncIdSliceStart, SyncNine)}`;
             }
             const RawDate = Copy.UpdatedAt || Copy.CreatedAt || Copy.Date || NowIso;
             const ParsedMs = Date.parse(RawDate);
@@ -232,7 +248,7 @@ class DeviceSyncManager {
             Winner.CustomisedCount = Math.max(Number(Winner.CustomisedCount) || SyncZero, Number(Other.CustomisedCount) || SyncZero);
             const UnionArr = (A, B) => Array.from(new Set([...(Array.isArray(A) ? A : []), ...(Array.isArray(B) ? B : [])]));
             Winner.UnlockedIds = UnionArr(Winner.UnlockedIds, Other.UnlockedIds);
-            Winner.PinnedBadges = UnionArr(Winner.PinnedBadges, Other.PinnedBadges).slice(SyncZero, 3);
+            Winner.PinnedBadges = UnionArr(Winner.PinnedBadges, Other.PinnedBadges).slice(SyncZero, SyncThree);
             Winner.RewardedGameIds = UnionArr(Winner.RewardedGameIds, Other.RewardedGameIds);
             Winner.RewardedReviewIds = UnionArr(Winner.RewardedReviewIds, Other.RewardedReviewIds);
             MergedStore[Keys.Gamify] = JSON.stringify(Winner);
@@ -259,6 +275,9 @@ class DeviceSyncManager {
         } else if (RemotePuzzles) {
             MergedStore[Keys.PuzzleStats] = JSON.stringify(RemotePuzzles);
         }
+
+        // Resets local-only profile (bio, profile picture, and banner) to default on both synced devices.
+        MergedStore[Keys.Profile] = JSON.stringify({ Bio: '', AvatarDataUrl: '', BannerDataUrl: '' });
 
         // Ensures SyncPair stays device-local and is never overwritten by the remote device's role.
         delete MergedStore[Keys.SyncPair];
@@ -335,7 +354,7 @@ class DeviceSyncManager {
             }
             Conn.on('open', async () => {
                 try {
-                    const LocalBundle = await GetBundleFn();
+                    const LocalBundle = this.StripProfileForSync(await GetBundleFn());
                     Conn.send({ Type: 'ValexSyncOffer', PairId: Code, Bundle: LocalBundle });
                 } catch (Error) {
                     if (typeof OnStatus === 'function') {
@@ -350,7 +369,7 @@ class DeviceSyncManager {
                         this.SavePair(Code, 'host');
                         await ApplyBundleFn(Packet.Bundle);
                         if (typeof OnStatus === 'function') {
-                            OnStatus({ State: 'done', Code: Code, Message: 'Devices permanently paired & synced! Games combined, higher lessons/streak/XP kept, and Elo recalculated.' });
+                            OnStatus({ State: 'done', Code: Code, Message: 'Devices permanently paired & synced! Games combined, higher lessons/streak/XP kept, Elo recalculated, and local profile reset to default.' });
                         }
                     } finally {
                         this.Stop();
@@ -423,7 +442,7 @@ class DeviceSyncManager {
                         OnStatus({
                             State: Ok ? 'done' : 'error',
                             Message: Ok
-                                ? 'Devices permanently paired & synced! Games combined, higher lessons/streak/XP kept, and Elo recalculated.'
+                                ? 'Devices permanently paired & synced! Games combined, higher lessons/streak/XP kept, Elo recalculated, and local profile reset to default.'
                                 : 'Received sync data could not be imported.'
                         });
                     }
@@ -510,7 +529,7 @@ class DeviceSyncManager {
         try {
             const Conn = this.AutoPeer.connect(PartnerId, { reliable: true });
             Conn.on('open', async () => {
-                const LocalBundle = await GetBundleFn();
+                const LocalBundle = this.StripProfileForSync(await GetBundleFn());
                 Conn.send({ Type: 'ValexAutoOffer', Bundle: LocalBundle });
             });
             Conn.on('data', async (Packet) => {

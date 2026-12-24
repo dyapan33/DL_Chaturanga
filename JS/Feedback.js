@@ -243,9 +243,11 @@ class FeedbackManager {
     }
 
     // Broadcasts bot talking state so live SVG portraits animate mouth and eyes in sync with speech.
-    EmitSpeechState(IsTalking) {
+    EmitSpeechState(IsTalking, SpeechText) {
         if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
-            window.dispatchEvent(new CustomEvent('ValexBotSpeechState', { detail: { Talking: Boolean(IsTalking) } }));
+            window.dispatchEvent(new CustomEvent('ValexBotSpeechState', {
+                detail: { Talking: Boolean(IsTalking), Text: SpeechText || '' }
+            }));
         }
     }
 
@@ -329,8 +331,14 @@ class FeedbackManager {
 
     // Speaks a bot or coach dialogue line via optional HF Space TTS (/api/Tts) with instant Web Speech fallback.
     SpeakBotLine(Text, BotElo, OnEnded) {
-        // Exits cleanly if muted or empty.
-        if (this.Muted || !Text || typeof window === 'undefined') {
+        // Triggers visual lip-sync even when audio is muted so bot dialogue still animates the mouth.
+        if (!Text || typeof window === 'undefined') {
+            return false;
+        }
+        if (this.Muted) {
+            if (window.ValexBotAvatarAnimator && typeof window.ValexBotAvatarAnimator.PulseSpeech === 'function') {
+                window.ValexBotAvatarAnimator.PulseSpeech(String(Text));
+            }
             return false;
         }
         this.StopSpeech();
@@ -343,56 +351,66 @@ class FeedbackManager {
         }
 
         const Profile = this.GetBotVoiceProfile(BotElo);
-        const UseRemoteTts = typeof ValexIsAiCoachOptedIn === 'function' && ValexIsAiCoachOptedIn() && typeof fetch === 'function';
+        const UseRemoteTts = typeof fetch === 'function';
         if (UseRemoteTts) {
             const Token = (this.SpeechToken || Zero) + One;
             this.SpeechToken = Token;
+            if (!this.TtsBlobCache) {
+                this.TtsBlobCache = new Map();
+            }
+            const CacheKey = `${Profile.Speaker}|${Profile.StylePreset}|${CleanSpeech}`;
+            const PlayNeuralBlob = (AudioBlob) => {
+                if (this.Muted || this.SpeechToken !== Token) {
+                    return;
+                }
+                if (!AudioBlob || AudioBlob.size === Zero) {
+                    this.SpeakWithBrowserSynthesis(CleanSpeech, Profile, OnEnded);
+                    return;
+                }
+                this.TtsBlobCache.set(CacheKey, AudioBlob);
+                const BlobUrl = URL.createObjectURL(AudioBlob);
+                const Player = new Audio(BlobUrl);
+                this.ActiveTtsAudio = Player;
+                this.ActiveTtsUrl = BlobUrl;
+                let Fired = false;
+                const Finish = () => {
+                    if (this.ActiveTtsUrl === BlobUrl) {
+                        URL.revokeObjectURL(BlobUrl);
+                        this.ActiveTtsUrl = '';
+                    }
+                    if (this.ActiveTtsAudio === Player) {
+                        this.ActiveTtsAudio = null;
+                    }
+                    if (!Fired && typeof OnEnded === 'function') {
+                        Fired = true;
+                        OnEnded();
+                    }
+                    this.EmitSpeechState(false);
+                };
+                Player.onplay = () => {
+                    this.EmitSpeechState(true, CleanSpeech);
+                };
+                Player.onended = Finish;
+                Player.onerror = () => {
+                    Finish();
+                    this.SpeakWithBrowserSynthesis(CleanSpeech, Profile, OnEnded);
+                };
+                Player.play().catch(() => {
+                    Finish();
+                    this.SpeakWithBrowserSynthesis(CleanSpeech, Profile, OnEnded);
+                });
+            };
+            if (this.TtsBlobCache.has(CacheKey)) {
+                PlayNeuralBlob(this.TtsBlobCache.get(CacheKey));
+                return true;
+            }
             fetch('/api/Tts', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ Text: CleanSpeech, Speaker: Profile.Speaker, StylePreset: Profile.StylePreset })
             })
                 .then((Res) => (Res.ok ? Res.blob() : null))
-                .then((AudioBlob) => {
-                    if (this.Muted || this.SpeechToken !== Token) {
-                        return;
-                    }
-                    if (!AudioBlob || AudioBlob.size === Zero) {
-                        this.SpeakWithBrowserSynthesis(CleanSpeech, Profile, OnEnded);
-                        return;
-                    }
-                    const BlobUrl = URL.createObjectURL(AudioBlob);
-                    const Player = new Audio(BlobUrl);
-                    this.ActiveTtsAudio = Player;
-                    this.ActiveTtsUrl = BlobUrl;
-                    let Fired = false;
-                    const Finish = () => {
-                        if (this.ActiveTtsUrl === BlobUrl) {
-                            URL.revokeObjectURL(BlobUrl);
-                            this.ActiveTtsUrl = '';
-                        }
-                        if (this.ActiveTtsAudio === Player) {
-                            this.ActiveTtsAudio = null;
-                        }
-                        if (!Fired && typeof OnEnded === 'function') {
-                            Fired = true;
-                            OnEnded();
-                        }
-                        this.EmitSpeechState(false);
-                    };
-                    Player.onplay = () => {
-                        this.EmitSpeechState(true);
-                    };
-                    Player.onended = Finish;
-                    Player.onerror = () => {
-                        Finish();
-                        this.SpeakWithBrowserSynthesis(CleanSpeech, Profile, OnEnded);
-                    };
-                    Player.play().catch(() => {
-                        Finish();
-                        this.SpeakWithBrowserSynthesis(CleanSpeech, Profile, OnEnded);
-                    });
-                })
+                .then((AudioBlob) => PlayNeuralBlob(AudioBlob))
                 .catch(() => {
                     if (!this.Muted && this.SpeechToken === Token) {
                         this.SpeakWithBrowserSynthesis(CleanSpeech, Profile, OnEnded);
@@ -417,19 +435,28 @@ class FeedbackManager {
             if (ChosenVoice) {
                 Utterance.voice = ChosenVoice;
             }
+            const StartedAtMs = Date.now();
+            const MinVisualTalkMs = 1550;
             let Fired = false;
             const Done = () => {
-                this.EmitSpeechState(false);
+                const Elapsed = Date.now() - StartedAtMs;
+                const Remaining = Math.max(Zero, MinVisualTalkMs - Elapsed);
+                if (Remaining > Zero) {
+                    setTimeout(() => this.EmitSpeechState(false), Remaining);
+                } else {
+                    this.EmitSpeechState(false);
+                }
                 if (!Fired && typeof OnEnded === 'function') {
                     Fired = true;
                     OnEnded();
                 }
             };
             Utterance.onstart = () => {
-                this.EmitSpeechState(true);
+                this.EmitSpeechState(true, CleanSpeech);
             };
             Utterance.onend = Done;
             Utterance.onerror = Done;
+            this.EmitSpeechState(true, CleanSpeech);
             window.speechSynthesis.speak(Utterance);
             return true;
         } catch (Error) {

@@ -352,21 +352,8 @@ class BotSelectorView {
             const EloNum = Number(SelectedElo) || DefaultBotElo;
             const BotName = typeof GetBotName === 'function' ? GetBotName(EloNum) : 'Bot';
             const Trait = typeof GetBotPersonality === 'function' ? GetBotPersonality(EloNum).Trait : '';
-            const Kingdom = typeof GetKingdomForBotElo === 'function' ? GetKingdomForBotElo(EloNum) : null;
             PreviewName.textContent = `${BotName} (${EloNum} Elo)`;
-            PreviewMeta.innerHTML = '';
-            if (Kingdom) {
-                const KFlag = document.createElement('img');
-                KFlag.className = 'OpponentKingdomFlag';
-                KFlag.src = Kingdom.FlagSrc;
-                KFlag.alt = Kingdom.Name;
-                PreviewMeta.appendChild(KFlag);
-                const KText = document.createElement('span');
-                KText.textContent = `${Kingdom.Name}${Trait ? ` · ${Trait}` : ''}`;
-                PreviewMeta.appendChild(KText);
-            } else if (Trait) {
-                PreviewMeta.textContent = Trait;
-            }
+            PreviewMeta.textContent = Trait || '';
             if (typeof window !== 'undefined' && window.ValexBotAvatarAnimator && typeof window.ValexBotAvatarAnimator.Mount === 'function') {
                 window.ValexBotAvatarAnimator.Mount(PreviewAvatar, EloNum, false);
             } else if (typeof GetBotAvatarPath === 'function') {
@@ -378,49 +365,6 @@ class BotSelectorView {
             }
         };
 
-        if (KingdomState && Array.isArray(KingdomState.Kingdoms)) {
-            const Strip = document.createElement('div');
-            Strip.className = 'KingdomStrip';
-            for (let Idx = Zero; Idx < KingdomState.Kingdoms.length; Idx += One) {
-                const K = KingdomState.Kingdoms[Idx];
-                const Pill = document.createElement('button');
-                Pill.type = 'button';
-                Pill.className = K.Cleared ? 'KingdomPill KingdomCleared' : 'KingdomPill';
-                Pill.title = `${K.Name} (${K.EloLabel}) — Beat all 7 bots to earn ${K.SlayerName}`;
-                const FlagImg = document.createElement('img');
-                FlagImg.className = 'KingdomFlagImg';
-                FlagImg.src = K.FlagSrc;
-                FlagImg.alt = K.Name;
-                const Meta = document.createElement('div');
-                Meta.className = 'KingdomPillMeta';
-                const KName = document.createElement('span');
-                KName.className = 'KingdomPillName';
-                KName.textContent = K.Name;
-                const KProg = document.createElement('span');
-                KProg.className = 'KingdomPillProg';
-                KProg.textContent = K.Cleared ? `${K.SlayerName} ✓` : `${K.DefeatedCount}/${K.TotalCount} defeated`;
-                Meta.appendChild(KName);
-                Meta.appendChild(KProg);
-                Pill.appendChild(FlagImg);
-                Pill.appendChild(Meta);
-                if (K.Cleared) {
-                    const ScytheImg = document.createElement('img');
-                    ScytheImg.className = 'KingdomScytheMini';
-                    ScytheImg.src = K.ScytheSrc;
-                    ScytheImg.alt = K.SlayerName;
-                    Pill.appendChild(ScytheImg);
-                }
-                Pill.addEventListener('click', () => {
-                    const NextElo = K.Elos.find((E) => !KingdomState.DefeatedSet.has(E)) || K.Elos[Zero];
-                    if (EloRow && EloRow.Select) {
-                        EloRow.Select.value = String(NextElo);
-                        RefreshBotPreview(NextElo);
-                    }
-                });
-                Strip.appendChild(Pill);
-            }
-            Panel.appendChild(Strip);
-        }
         if (EloRow && EloRow.Select) {
             EloRow.Select.addEventListener('change', () => {
                 RefreshBotPreview(EloRow.Select.value);
@@ -618,10 +562,21 @@ class BotSelectorView {
 
         // Shows either the active searching box with Cancel or the Find Random Match button.
         if (this.IsPublicSearching) {
+            const LoadingBtn = document.createElement('button');
+            LoadingBtn.type = 'button';
+            LoadingBtn.className = 'PrimaryButton PublicSearchBtnLoading';
+            LoadingBtn.disabled = true;
+            const Spinner = document.createElement('span');
+            Spinner.className = 'BtnSpinner';
+            Spinner.setAttribute('aria-hidden', 'true');
+            const LoadingLabel = document.createElement('span');
+            LoadingLabel.textContent = 'Searching...';
+            LoadingBtn.appendChild(Spinner);
+            LoadingBtn.appendChild(LoadingLabel);
+            Box.appendChild(LoadingBtn);
+
             const QueueBox = document.createElement('div');
             QueueBox.className = 'PublicQueueBox';
-            const Pulse = document.createElement('div');
-            Pulse.className = 'PublicQueuePulse';
             const StatusText = document.createElement('div');
             StatusText.className = 'HistoryStatus';
             StatusText.textContent = this.PublicStatusNotice || 'Searching for a random opponent...';
@@ -639,7 +594,6 @@ class BotSelectorView {
                     this.OnLeavePublicLobby();
                 }
             });
-            QueueBox.appendChild(Pulse);
             QueueBox.appendChild(StatusText);
             QueueBox.appendChild(CancelBtn);
             Box.appendChild(QueueBox);

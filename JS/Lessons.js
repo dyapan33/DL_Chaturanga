@@ -91,44 +91,120 @@ const StandaloneBasicsCourse = {
     Lessons: [
         {
             Id: 'basics_piece_movement',
-            Title: 'Chess Basics: How Pieces Move & Why the Center Matters',
+            Title: 'Chess Basics: Rules, Pieces, Center, Notation & Pawns',
             Category: 'Opening',
-            Summary: 'Optional standalone starter lesson (outside the Elo bands): learn how every piece moves, why central squares multiply your power, and how castling protects your king.',
-            Briefing: 'Welcome! Every piece moves in its own way — and pieces placed near the middle of the board control far more squares than pieces stuck on the edge. Step through these 5 quick interactive moves to master the basics.',
-            DrillFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
-            DrillGoal: 'Play 3 sensible opening moves controlling the center and developing your knights or bishops.',
-            DrillElo: 350,
+            Summary: 'Complete standalone starter guide (outside all Elo bands): master how every piece moves, castling & en passant conditions, why the center matters, ranks/files & notation, pawn types, and play a practice game.',
+            Briefing: 'Welcome to Chess Basics! First you will learn how every piece moves and the special rules (Castling and En Passant), then why the center matters, ranks, files, chess notation, and pawn types — before putting it all together in a live practice game.',
+            MentalTrick: 'Piece rules first, special rules next (Castling & En Passant), then control the center and read the board by file (a-h) and rank (1-8)!',
+            Drill: MakeDrill(
+                'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+                'w',
+                250,
+                'hold',
+                Five,
+                -50,
+                'Play a live game applying everything you learned: push center pawns, develop Knights & Bishops, castle safely, and keep a solid position for 5 moves!'
+            ),
             Steps: [
-                {
-                    Fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
-                    Prompt: 'Pawns march straight forward (1 or 2 squares on their first move) and capture diagonally. Push your King\'s pawn two squares forward into the center!',
-                    ExpectedMoves: ['e2e4'],
-                    CoachNote: 'Awesome! A central pawn stakes out space in the middle of the board and immediately opens diagonal roads for your Queen and light-squared Bishop.'
-                },
-                {
-                    Fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
-                    Prompt: 'Knights move in an L-shape (two squares one way, one square to the side) and are the ONLY pieces that can jump over others. Leap your kingside Knight toward the center — remember, a knight on the rim is dim, while a central knight controls up to 8 squares!',
-                    ExpectedMoves: ['g1f3'],
-                    CoachNote: 'Spot on! Your Knight now attacks Black\'s central pawn and controls key middle squares, whereas moving it to the edge would cut its reach in half.'
-                },
-                {
-                    Fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3',
-                    Prompt: 'Bishops glide diagonally any number of open squares. Bring your light-squared Bishop out toward the center so it eyes Black\'s vulnerable pawn near the King!',
-                    ExpectedMoves: ['f1c4', 'f1b5'],
-                    CoachNote: 'Great! Active Bishops slicing through the center create long-range threats across the whole board.'
-                },
-                {
-                    Fen: 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4',
-                    Prompt: 'Your King is the most important piece — keep it safe! When the squares between your King and Rook are clear and neither has moved, you can Castle by sliding your King two squares toward the kingside Rook.',
-                    ExpectedMoves: ['e1g1'],
-                    CoachNote: 'Brilliant! Castling tucks your King behind a shield of pawns AND brings your Rook toward the central files in one single turn.'
-                },
-                {
-                    Fen: '4k3/8/8/8/8/8/4Q3/4R1K1 w - - 0 1',
-                    Prompt: 'Rooks slide straight along files and ranks, and the Queen combines the powers of both a Rook and a Bishop! Slide your Queen straight up to deliver a clean checkmate right in front of the Black King (protected by your Rook).',
-                    ExpectedMoves: ['e2e7', 'e2e8'],
-                    CoachNote: 'Checkmate! Remember the golden rules: control the center, develop Knights and Bishops early, castle your King to safety, and coordinate your heavy pieces!'
-                }
+                MakeStep(
+                    '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1',
+                    '**1. Pawns:** Pawns move straight forward **1 square** (or **2 squares** on their very first move from rank 2), capture **1 square diagonally**, and promote to a Queen/Rook/Bishop/Knight on rank 8. Advance your e-pawn two squares forward!',
+                    'Nice! Remember: pawns can never move backwards, and they capture diagonally rather than straight ahead.',
+                    ['e2e4'],
+                    'e2',
+                    'e2',
+                    'e4'
+                ),
+                MakeStep(
+                    '4k3/r7/8/8/8/8/8/R3K3 w - - 0 1',
+                    '**2. Rooks:** Rooks slide any number of open squares **horizontally** (along a rank) or **vertically** (along a file), but cannot jump over pieces. Slide your Rook straight up the a-file to capture Black\'s Rook!',
+                    'Clean capture! Rooks are heavy long-range pieces worth 5 points — they love open files with no pawns in the way.',
+                    ['a1a7'],
+                    'a1',
+                    'a1',
+                    'a7'
+                ),
+                MakeStep(
+                    'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1',
+                    '**3. Knights:** Knights move in an **L-shape** (2 squares in one direction, then 1 square sideways) and are the **ONLY piece that can jump over other pieces**. Leap your kingside Knight over your pawns to `f3`!',
+                    'Spot on! Knights always land on the opposite square colour from where they started, and shine brightest near the center.',
+                    ['g1f3'],
+                    'g1',
+                    'g1',
+                    'f3'
+                ),
+                MakeStep(
+                    '4k3/8/8/1p6/8/8/8/4KB2 w - - 0 1',
+                    '**4. Bishops (Light-Squared & Dark-Squared):** Bishops glide any number of open squares **diagonally**. Each player starts with one **light-squared (white-squared) Bishop** and one **dark-squared (black-squared) Bishop** — and each Bishop stays on its own square colour for the entire game! Slide your light-squared Bishop diagonally to capture Black\'s pawn on `b5`!',
+                    'Great! Because a light-squared Bishop can never reach dark squares (and a dark-squared Bishop can never reach light squares), keeping both Bishops together (the Bishop Pair) covers the entire board.',
+                    ['f1b5'],
+                    'f1',
+                    'f1',
+                    'b5'
+                ),
+                MakeStep(
+                    '4k3/8/8/7p/8/8/4Q3/4K3 w - - 0 1',
+                    '**5. Queens:** The Queen is the strongest piece (9 points) — she combines a **Rook + Bishop**, moving any number of open squares straight OR diagonally. Sweep diagonally from `e2` to capture the pawn on `h5`!',
+                    'Boom! Protect your Queen carefully — losing her early is hard to recover from.',
+                    ['e2h5'],
+                    'e2',
+                    'e2',
+                    'h5'
+                ),
+                MakeStep(
+                    '4k3/8/8/8/8/8/4r3/4K3 w - - 0 1',
+                    '**6. Kings, Check & Checkmate:** The King moves **1 square in any direction** and can **never** move onto an attacked square. When attacked, you are in **Check** (if you cannot escape, block, or capture the attacker, it is **Checkmate**). Capture the checking Rook or step safely sideways!',
+                    'Safe! Keeping your King protected is the #1 rule of chess — if your King is checkmated, the game ends immediately.',
+                    ['e1e2', 'e1d1', 'e1f1'],
+                    'e1',
+                    'e1',
+                    'e2'
+                ),
+                MakeStep(
+                    'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4',
+                    '**7. Short & Long Castling (+ Conditions):** There are two ways to Castle: **Short Castling / Kingside Castling (`O-O`)** toward the h-file Rook, and **Long Castling / Queenside Castling (`O-O-O`)** toward the a-file Rook (called "long" because the Rook travels 3 squares instead of 2). You can Castle ONLY when: **(1)** neither King nor Rook has moved, **(2)** all squares between them are empty, **(3)** your King is not in check, and **(4)** your King does not pass through or land on an attacked square. Play **Short (Kingside) Castling** (`e1` → `g1`)!',
+                    'Brilliant! Castling moves two pieces in one turn — tucking your King behind a pawn shield while bringing your Rook into the game.',
+                    ['e1g1'],
+                    'e1',
+                    'e1',
+                    'g1'
+                ),
+                MakeStep(
+                    '4k3/ppp1pppp/8/3pP3/8/8/PPPP1PPP/4K3 w - d6 0 1',
+                    '**8. En Passant & En Passant Conditions:** Black just pushed their `d7` pawn **2 squares** to `d5`, landing right beside your `e5` pawn. **En Passant** lets you capture it diagonally on `d6` **only on this exact next move** (if you wait a turn, the right disappears!). Capture en passant (`e5` → `d6`)!',
+                    'Textbook En Passant! ("In passing" in French — it prevents a pawn from sneaking past an enemy pawn using its 2-square first move.)',
+                    ['e5d6'],
+                    'e5',
+                    'e5',
+                    'd6'
+                ),
+                MakeStep(
+                    'rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+                    '**9. Why the Center Matters:** The four center squares (**`d4`, `d5`, `e4`, `e5`**) are the heart of the board. Pieces in the center control far more squares and can swing to either side quickly. Claim central space or trade for central control with `d4` (or `e4xd5`)!',
+                    'Exactly! Controlling the center cramps your opponent\'s pieces and opens fast highways for your Bishops, Knights, and Queen.',
+                    ['d2d4', 'e4d5'],
+                    'd2',
+                    'd2',
+                    'd4'
+                ),
+                MakeStep(
+                    'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+                    '**10. Ranks, Files, Queenside/Kingside & Notation:** Vertical columns are **Files (`a`–`h`)** and horizontal rows are **Ranks (`1`–`8`)**. Files **`a`–`d`** are the **Queenside** (Queen\'s half of the board) and files **`e`–`h`** are the **Kingside** (King\'s half). Notation writes piece letter (**`K`** King, **`Q`** Queen, **`R`** Rook, **`B`** Bishop, **`N`** Knight; pawns omit the letter) + File + Rank, **`x`** for capture, **`+`** for check, **`O-O`** short castle, **`O-O-O`** long castle. Read this kingside move and play **`Nf3`**!',
+                    'You just read standard Algebraic Chess Notation! `N` = Knight, `f3` = f-file (on the Kingside), 3rd rank.',
+                    ['g1f3'],
+                    'g1',
+                    'g1',
+                    'f3'
+                ),
+                MakeStep(
+                    '4k3/8/P7/3p4/3P4/8/8/4K3 w - - 0 1',
+                    '**11. Types of Pawns:** Pawns on **`d`/`e`** are **Center pawns**; pawns on **`a`/`b`/`g`/`h`** are **Flank (edge) pawns**; pawns on **`c`/`f`** are **Bishop pawns**. A **Passed pawn** has no enemy pawns ahead on its file or adjacent files (unlike **Isolated** or **Doubled** pawns). Your `a6` flank pawn is a Passed pawn — push it to `a7` to race toward Queen promotion!',
+                    'Awesome! Now you know every piece, special rule, center control, notation, and pawn structure — hit Start Drill to play a real game applying it all!',
+                    ['a6a7'],
+                    'a6',
+                    'a6',
+                    'a7'
+                )
             ]
         }
     ]
@@ -192,9 +268,9 @@ class LessonManager {
         return Three;
     }
 
-    // Returns the 4 main Elo courses with AI-generated lessons integrated directly into their matching band.
+    // Returns the 4 main Elo courses with AI-generated lessons integrated into their matching band and Chess Basics as Band 1 Lesson 1.
     GetAllCourses() {
-        // Clones each core course and prepends matching AI-generated lessons into its Lessons array.
+        // Clones each core course, integrates AI-generated lessons, and places skippable Chess Basics first in Band 1.
         const Courses = LessonCourses.map((Course) => Object.assign({}, Course, { Lessons: Course.Lessons.slice() }));
         if (this.AiCustomLessons && this.AiCustomLessons.length > Zero) {
             for (let Index = this.AiCustomLessons.length - One; Index >= Zero; Index -= One) {
@@ -204,12 +280,57 @@ class LessonManager {
                 Courses[BandIdx].Lessons.unshift(AiLesson);
             }
         }
+        if (StandaloneBasicsCourse && StandaloneBasicsCourse.Lessons && StandaloneBasicsCourse.Lessons.length > Zero && Courses.length > Zero) {
+            const BasicsLesson = StandaloneBasicsCourse.Lessons[Zero];
+            if (!Courses[Zero].Lessons.some((Item) => Item && Item.Id === BasicsLesson.Id)) {
+                Courses[Zero].Lessons.unshift(BasicsLesson);
+            }
+        }
         return Courses;
     }
 
-    // Loads AI-generated custom lessons from localStorage.
+    // Detects generic placeholder AI lesson titles and builds a descriptive chess title from the lesson's category and move/summary.
+    BuildDescriptiveAiLessonTitle(Lesson, BestMoveSan, TopicHint) {
+        const RawTitle = String((Lesson && Lesson.Title) || '').trim();
+        const IsGeneric = !RawTitle
+            || /^ai lesson\s*:/i.test(RawTitle)
+            || /^from your games$/i.test(RawTitle)
+            || /^custom lesson$/i.test(RawTitle);
+        if (!IsGeneric) {
+            return RawTitle;
+        }
+        const CleanTopic = String(TopicHint || '').trim();
+        if (CleanTopic && !/recent games|weaknesses/i.test(CleanTopic)) {
+            return `Mastering ${CleanTopic}`;
+        }
+        const Category = String((Lesson && Lesson.Category) || 'Tactics').trim();
+        let MoveTag = String(BestMoveSan || '').trim();
+        if (!MoveTag && Lesson && Lesson.Summary) {
+            const LineMatch = String(Lesson.Summary).match(/\(([A-Za-z0-9+#=xO-]+)(?:\s|\))/);
+            if (LineMatch && LineMatch[One]) {
+                MoveTag = LineMatch[One];
+            }
+        }
+        if (!MoveTag && Lesson && Array.isArray(Lesson.Steps) && Lesson.Steps[Zero] && Lesson.Steps[Zero].ExpectedMoves && Lesson.Steps[Zero].ExpectedMoves[Zero]) {
+            MoveTag = String(Lesson.Steps[Zero].ExpectedMoves[Zero]).slice(Zero, Four);
+        }
+        const PrefixByCategory = {
+            Opening: 'Opening Initiative',
+            Tactics: 'Tactical Strike',
+            Strategy: 'Positional Plan',
+            Endgame: 'Endgame Precision',
+            Checkmate: 'Mating Attack',
+            Traps: 'Punish the Trap',
+            Escapes: 'Defensive Escape',
+            'Predict Opponent': 'Anticipate the Threat'
+        };
+        const Prefix = PrefixByCategory[Category] || `${Category} Breakthrough`;
+        return MoveTag ? `${Prefix}: Spot ${MoveTag}` : `${Prefix} Drill`;
+    }
+
+    // Loads AI-generated custom lessons from localStorage and upgrades any legacy generic titles.
     LoadAiLessons() {
-        // Safely parses stored AI custom lessons array.
+        // Safely parses stored AI custom lessons array and normalises generic placeholder titles.
         if (typeof localStorage === 'undefined' || typeof localStorage.getItem !== 'function') {
             return [];
         }
@@ -219,7 +340,29 @@ class LessonManager {
                 return [];
             }
             const Parsed = JSON.parse(Raw);
-            return Array.isArray(Parsed) ? Parsed : [];
+            if (!Array.isArray(Parsed)) {
+                return [];
+            }
+            let RenamedAny = false;
+            for (let Idx = Zero; Idx < Parsed.length; Idx += One) {
+                const Item = Parsed[Idx];
+                if (!Item || typeof Item !== 'object') {
+                    continue;
+                }
+                const NextTitle = this.BuildDescriptiveAiLessonTitle(Item, '', '');
+                if (NextTitle !== Item.Title) {
+                    Item.Title = NextTitle;
+                    RenamedAny = true;
+                }
+            }
+            if (RenamedAny && typeof localStorage.setItem === 'function') {
+                try {
+                    localStorage.setItem(AiLessonsStorageKey, JSON.stringify(Parsed));
+                } catch (SaveErr) {
+                    // Ignores storage quota errors cleanly.
+                }
+            }
+            return Parsed;
         } catch (Error) {
             return [];
         }
@@ -718,12 +861,19 @@ class LessonManager {
         if (LessonId === 'basics_piece_movement' || String(LessonId || '').startsWith('ai_')) {
             return true;
         }
+        if (String(LessonId || '').startsWith('op_')) {
+            const OpeningEntry = this.FindOpeningLessonEntry(LessonId);
+            if (!OpeningEntry) {
+                return false;
+            }
+            return OpeningEntry.CourseIndex === Zero || this.IsCourseUnlocked(OpeningEntry.CourseIndex, CurrentElo);
+        }
         const Entry = this.FindLessonEntry(LessonId);
         if (!Entry) {
             return false;
         }
         const BandIdx = Entry.CourseIndex;
-        const CoreInBand = Entry.Course.Lessons.filter((Item) => !String(Item.Id).startsWith('ai_'));
+        const CoreInBand = Entry.Course.Lessons.filter((Item) => !String(Item.Id).startsWith('ai_') && Item.Id !== 'basics_piece_movement');
         const PosInBand = CoreInBand.findIndex((Item) => Item.Id === LessonId);
         if (PosInBand === Zero) {
             if (BandIdx === Zero) {
@@ -756,7 +906,7 @@ class LessonManager {
         if (!Course || !Course.Lessons || Course.Lessons.length === Zero) {
             return false;
         }
-        const FirstCore = Course.Lessons.find((Item) => !String(Item.Id).startsWith('ai_')) || Course.Lessons[Zero];
+        const FirstCore = Course.Lessons.find((Item) => !String(Item.Id).startsWith('ai_') && Item.Id !== 'basics_piece_movement') || Course.Lessons[Zero];
         return this.IsLessonUnlocked(FirstCore.Id, CurrentElo);
     }
 
@@ -822,18 +972,81 @@ class LessonManager {
         return { Course: StandaloneBasicsCourse, Lesson: Lesson, CourseIndex: NegativeOne, LessonIndex: Zero };
     }
 
+    // Returns the 4 Elo-banded Opening courses (3 iconic openings per band) with synthesized Board Movies.
+    GetOpeningCourses() {
+        if (typeof OpeningLessonCourses === 'undefined' || !Array.isArray(OpeningLessonCourses)) {
+            return [];
+        }
+        return OpeningLessonCourses.map((Course) => {
+            const ClonedLessons = (Course.Lessons || []).map((Lesson) => {
+                if (!Lesson.Movie || Lesson.Movie.length === Zero) {
+                    Lesson.Movie = this.SynthesizeBoardMovie(Lesson, Course);
+                }
+                return Lesson;
+            });
+            return Object.assign({}, Course, { Lessons: ClonedLessons });
+        });
+    }
+
+    // Finds an opening lesson entry by LessonId across all 4 opening bands.
+    FindOpeningLessonEntry(LessonId) {
+        const OpeningCourses = this.GetOpeningCourses();
+        for (let CIdx = Zero; CIdx < OpeningCourses.length; CIdx += One) {
+            const Course = OpeningCourses[CIdx];
+            for (let LIdx = Zero; LIdx < Course.Lessons.length; LIdx += One) {
+                if (Course.Lessons[LIdx].Id === LessonId) {
+                    return { CourseIndex: CIdx, Course: Course, Lesson: Course.Lessons[LIdx], LessonIndex: LIdx };
+                }
+            }
+        }
+        return null;
+    }
+
+    // Computes completion counts and percentage for an Opening band course.
+    GetOpeningCourseProgress(CourseIndex) {
+        const OpeningCourses = this.GetOpeningCourses();
+        const Course = OpeningCourses[CourseIndex];
+        if (!Course || !Course.Lessons) {
+            return { Completed: Zero, Total: Zero, Percent: Zero };
+        }
+        const Total = Course.Lessons.length;
+        let Completed = Zero;
+        for (let Index = Zero; Index < Total; Index += One) {
+            if (this.IsLessonCompleted(Course.Lessons[Index].Id)) {
+                Completed += One;
+            }
+        }
+        const Percent = Total > Zero ? Math.round((Completed / Total) * LessonPercentFull) : Zero;
+        return { Completed: Completed, Total: Total, Percent: Percent };
+    }
+
     // Returns the course and lesson entry matching LessonId.
     FindLessonEntry(LessonId) {
-        // Checks standalone basics first, then searches FlatLessons for LessonId.
+        // Checks standalone basics and opening courses first, then searches FlatLessons for LessonId.
         if (LessonId === 'basics_piece_movement') {
             return this.GetStandaloneBasicsEntry();
+        }
+        if (String(LessonId || '').startsWith('op_')) {
+            return this.FindOpeningLessonEntry(LessonId);
         }
         return this.FlatLessons.find((Item) => Item.Lesson.Id === LessonId) || null;
     }
 
     // Returns the next lesson entry immediately following LessonId, or null at the end.
     GetNextLessonEntry(LessonId) {
-        // Looks up FlatIndex + 1 in the linear curriculum order.
+        // Advances within opening courses for op_* lessons, otherwise uses linear curriculum order.
+        if (String(LessonId || '').startsWith('op_')) {
+            const OpeningCourses = this.GetOpeningCourses();
+            const FlatOpenings = [];
+            for (let CIdx = Zero; CIdx < OpeningCourses.length; CIdx += One) {
+                const Course = OpeningCourses[CIdx];
+                for (let LIdx = Zero; LIdx < Course.Lessons.length; LIdx += One) {
+                    FlatOpenings.push({ CourseIndex: CIdx, Course: Course, Lesson: Course.Lessons[LIdx] });
+                }
+            }
+            const OpIdx = FlatOpenings.findIndex((Item) => Item.Lesson.Id === LessonId);
+            return (OpIdx >= Zero && OpIdx + One < FlatOpenings.length) ? FlatOpenings[OpIdx + One] : null;
+        }
         const FlatIndex = this.FlatLessons.findIndex((Item) => Item.Lesson.Id === LessonId);
         if (FlatIndex < Zero || FlatIndex + One >= this.FlatLessons.length) {
             return null;

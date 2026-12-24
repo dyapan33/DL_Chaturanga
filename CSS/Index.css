@@ -474,26 +474,6 @@
     min-width: var(--Zero);
 }
 
-.TopicMasteryToggle {
-    width: var(--FullPercent);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--RowGap);
-    background: transparent;
-    border: var(--Zero);
-    padding: var(--Zero);
-    color: var(--PanelText);
-    font-weight: var(--CoordWeight);
-    font-size: var(--SectionTitleSize);
-    cursor: pointer;
-    text-align: left;
-}
-
-.TopicMasteryToggle:hover {
-    color: var(--AccentHover);
-}
-
 .MarkdownBody p {
     margin: var(--Zero) var(--Zero) var(--RowGap) var(--Zero);
 }
@@ -2797,14 +2777,361 @@ a.DangerButton {
 }
 
 .StatsHeroGrid {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(155px, var(--FullFr)));
     gap: var(--RowGap);
     margin-bottom: var(--RowMarginBottom);
+    width: var(--FullPercent);
+    box-sizing: border-box;
 }
 
-.StatsHeroGrid .ReviewAccuracyCard {
-    min-width: calc(var(--HalfPercent) - var(--RowGap));
+.StatsEloDuoGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(var(--Zero), var(--FullFr)));
+    gap: 11px;
+    margin-bottom: var(--RowMarginBottom);
+    width: var(--FullPercent);
+    box-sizing: border-box;
+}
+
+.StatsEloHeroCard {
+    padding: 19px 15px;
+    justify-content: center;
+}
+
+.StatsEloHeroCard .ReviewAccuracyValue {
+    font-size: 31px;
+}
+
+.StatsTimeGrid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(var(--Zero), var(--FullFr)));
+    gap: var(--RowGap);
+    width: var(--FullPercent);
+    box-sizing: border-box;
+}
+
+.StatsActivityGrid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(var(--Zero), var(--FullFr)));
+    gap: var(--RowGap);
+    margin-bottom: var(--RowMarginBottom);
+    width: var(--FullPercent);
+    box-sizing: border-box;
+}
+
+.StatsHeroGrid .ReviewAccuracyCard,
+.StatsEloDuoGrid .ReviewAccuracyCard,
+.StatsTimeGrid .ReviewAccuracyCard,
+.StatsActivityGrid .ReviewAccuracyCard {
+    min-width: var(--Zero);
+    width: var(--FullPercent);
+    box-sizing: border-box;
+}
+
+/* Local Profile Card & Kingdoms Section in Stats */
+.ProfileCard {
+    border-radius: var(--PanelRadius);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    background: var(--CanvasBg);
+    overflow: hidden;
+    margin-bottom: var(--ColumnGap);
+    width: var(--FullPercent);
+    box-sizing: border-box;
+}
+
+.ProfileCardBanner {
+    height: 115px;
+    width: var(--FullPercent);
+    background: linear-gradient(135deg, var(--Accent) 0%, var(--SurfaceElevated) 100%);
+    background-size: cover;
+    background-position: center;
+    position: relative;
+}
+
+.ProfileCardBanner.HasCustomBanner::after {
+    content: '';
+    position: absolute;
+    inset: var(--Zero);
+    background: linear-gradient(180deg, transparent 45%, rgba(0, 0, 0, 0.35) 100%);
+}
+
+.ProfileCardBody {
+    padding: var(--PanelPadding);
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+}
+
+.ProfileCardHeader {
+    display: flex;
+    align-items: flex-start;
+    gap: 15px;
+}
+
+.ProfileCardAvatarWrap {
+    width: 75px;
+    height: 75px;
+    margin-top: -45px;
+    border-radius: var(--HalfPercent);
+    border: 3px solid var(--CanvasBg);
+    background: var(--SurfaceElevated);
+    color: var(--MutedText);
+    overflow: hidden;
+    flex-shrink: var(--Zero);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    z-index: var(--One);
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.25);
+}
+
+.ProfileCardAvatarWrap svg {
+    width: 49px;
+    height: 49px;
+    display: block;
+}
+
+.ProfileCardAvatarImg {
+    width: var(--FullPercent);
+    height: var(--FullPercent);
+    object-fit: cover;
+    display: block;
+}
+
+.ProfileCardIdentity {
+    flex: var(--One);
+    min-width: var(--Zero);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.ProfileCardTopLine {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 9px;
+    flex-wrap: wrap;
+}
+
+.ProfileCardName {
+    font-size: 21px;
+    font-weight: var(--CoordWeight);
+}
+
+.ProfileEditToggleBtn {
+    padding: 7px 11px;
+    font-size: var(--SmallFontSize);
+}
+
+.ProfileCardAwardsRow {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+.ProfileAwardScytheIcon {
+    width: 17px;
+    height: 17px;
+    object-fit: contain;
+    flex-shrink: var(--Zero);
+}
+
+.ProfileCardBio {
+    font-size: var(--ControlFontSize);
+    color: var(--PanelText);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.ProfileCardBioEmpty {
+    color: var(--MutedText);
+    font-style: italic;
+}
+
+.ProfilePrivacyDisclaimer {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 11px;
+    border-radius: var(--ControlRadius);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    background: var(--SurfaceElevated);
+    color: var(--MutedText);
+    font-size: var(--SmallFontSize);
+    line-height: 1.4;
+}
+
+.ProfilePrivacyDisclaimer svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: var(--Zero);
+    display: block;
+    color: var(--Accent);
+}
+
+.ProfileEditorBox {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 11px;
+    border-radius: var(--ControlRadius);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    background: var(--SurfaceElevated);
+}
+
+.ProfileEditorLabel {
+    font-size: var(--SmallFontSize);
+    font-weight: var(--CoordWeight);
+    color: var(--PanelText);
+}
+
+.ProfileBioTextarea {
+    resize: vertical;
+    min-height: 65px;
+    font-family: inherit;
+    width: var(--FullPercent);
+    box-sizing: border-box;
+}
+
+.ProfileEditorMediaRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+.StatsKingdomsGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(var(--Zero), var(--FullFr)));
+    gap: 11px;
+    width: var(--FullPercent);
+    box-sizing: border-box;
+}
+
+.StatsKingdomCard {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 11px;
+    border-radius: var(--ControlRadius);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    background: var(--SurfaceElevated);
+    min-width: var(--Zero);
+    box-sizing: border-box;
+}
+
+.StatsKingdomCard.KingdomCleared {
+    border-color: var(--Accent);
+}
+
+.StatsKingdomTop {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: var(--Zero);
+}
+
+.StatsKingdomInfo {
+    flex: var(--One);
+    min-width: var(--Zero);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.StatsKingdomName {
+    font-size: var(--ControlFontSize);
+    font-weight: var(--CoordWeight);
+    color: var(--PanelText);
+    overflow-wrap: anywhere;
+}
+
+.StatsKingdomBand {
+    font-size: var(--SmallFontSize);
+    color: var(--MutedText);
+}
+
+.StatsKingdomScythe {
+    width: 31px;
+    height: 31px;
+    object-fit: contain;
+    flex-shrink: var(--Zero);
+}
+
+.StatsKingdomScythe.LockedScythe {
+    opacity: 0.35;
+    filter: grayscale(0.85);
+}
+
+.StatsKingdomBarWrap {
+    height: 7px;
+    width: var(--FullPercent);
+    border-radius: var(--PillRadius);
+    background: var(--CanvasBg);
+    overflow: hidden;
+}
+
+.StatsKingdomBarFill {
+    height: var(--FullPercent);
+    border-radius: var(--PillRadius);
+    background: var(--Accent);
+    transition: width var(--MediumTransition) var(--SmoothCurve);
+}
+
+.StatsKingdomBotsRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.StatsKingdomBotChip {
+    padding: 3px 7px;
+    border-radius: var(--PillRadius);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    background: var(--CanvasBg);
+    color: var(--MutedText);
+    font-size: 11px;
+}
+
+.StatsKingdomBotChip.BotDefeated {
+    border-color: var(--Accent);
+    color: var(--PanelText);
+}
+
+/* Disabled Searching Button & Spinning Loader */
+.PublicSearchBtnLoading,
+.PublicSearchBtnLoading:hover,
+.PublicSearchBtnLoading:active,
+.PublicSearchBtnLoading:focus {
+    cursor: not-allowed;
+    pointer-events: none;
+    opacity: 0.75;
+    transform: none;
+    box-shadow: none;
+    filter: none;
+}
+
+@keyframes ValexSpin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.BtnSpinner {
+    width: 15px;
+    height: 15px;
+    border-radius: var(--HalfPercent);
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-top-color: var(--PureWhite);
+    display: inline-block;
+    flex-shrink: var(--Zero);
+    animation: ValexSpin 0.75s linear infinite;
 }
 
 .StatsEloCard,
@@ -3113,15 +3440,23 @@ a.DangerButton {
 .StatsEloCard::after {
     content: '';
     position: absolute;
-    top: var(--StatsChessOffset);
-    right: var(--StatsChessOffset);
-    bottom: var(--StatsChessOffset);
-    width: var(--StatsChessWidth);
-    background-image: conic-gradient(var(--BoardDark) 90deg, var(--BoardLight) 90deg 180deg, var(--BoardDark) 180deg 270deg, var(--BoardLight) 270deg);
-    background-size: var(--StatsChessTile) var(--StatsChessTile);
-    transform: rotate(var(--StatsChessTilt));
+    top: var(--HalfPercent);
+    right: -15px;
+    width: 115px;
+    height: 115px;
+    border-radius: 7px;
+    border: 1px solid var(--PanelBorder);
+    background-image: conic-gradient(
+        var(--BoardLight) 0deg 90deg,
+        var(--BoardDark) 90deg 180deg,
+        var(--BoardLight) 180deg 270deg,
+        var(--BoardDark) 270deg 360deg
+    );
+    background-size: var(--HalfPercent) var(--HalfPercent);
+    transform: translateY(calc(var(--HalfPercent) * var(--NegativeOne))) rotate(var(--StatsChessTilt));
     opacity: var(--StatsChessOpacity);
     pointer-events: none;
+    z-index: var(--Zero);
     -webkit-mask-image: linear-gradient(to left, rgb(0, 0, 0) 35%, transparent 95%);
     mask-image: linear-gradient(to left, rgb(0, 0, 0) 35%, transparent 95%);
 }
@@ -3572,6 +3907,150 @@ a.DangerButton {
 .ReviewAskRow .TextInput {
     flex: var(--One);
     min-width: var(--Zero);
+}
+
+/* Opening Explorer Search, Overflow & Skill Challenge Checklist Spacing */
+.ReviewAskRow.ExplorerSearchWrap {
+    margin-top: 13px;
+    margin-bottom: 15px;
+}
+
+.AnalysisLineList.ExplorerResultsList {
+    max-height: 335px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    margin-top: 3px;
+    margin-bottom: 13px;
+    gap: 9px;
+    padding-right: 3px;
+}
+
+.AnalysisLineList.ExplorerResultsList .ExplorerMoveRow {
+    width: var(--FullPercent);
+    max-width: var(--FullPercent);
+    min-width: var(--Zero);
+    box-sizing: border-box;
+    overflow: hidden;
+    text-align: left;
+}
+
+.ExplorerMovesSub {
+    font-size: var(--SmallFontSize);
+    color: var(--Accent);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+    text-align: left;
+    width: var(--FullPercent);
+}
+
+.DrillChecklistBox {
+    gap: 7px;
+    margin-top: 7px;
+    margin-bottom: 7px;
+}
+
+/* Academy Collapsible Accordions & Elo Band Toggles */
+.AcademyAccordionToggle {
+    width: var(--FullPercent);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 9px;
+    background: transparent;
+    border: none;
+    padding: 3px var(--Zero);
+    color: var(--PanelText);
+    font-size: var(--ControlFontSize);
+    font-weight: var(--HeadingWeight);
+    cursor: pointer;
+    text-align: left;
+}
+
+.AcademyAccordionToggle:hover {
+    color: var(--Accent);
+}
+
+.AcademyAccordionBody {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding-top: 7px;
+    border-top: var(--ControlBorderWidth) solid var(--PanelBorder);
+}
+
+.AcademyBandHeaderRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 9px;
+    width: var(--FullPercent);
+}
+
+.AcademyBandToggleBtn {
+    flex: var(--One);
+    min-width: var(--Zero);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 9px;
+    background: transparent;
+    border: none;
+    padding: 3px var(--Zero);
+    color: var(--PanelText);
+    cursor: pointer;
+    text-align: left;
+}
+
+.AcademyBandToggleBtn:hover {
+    color: var(--Accent);
+}
+
+.AcademyBandTitleGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: var(--Zero);
+}
+
+.AcademyBandChevron {
+    flex-shrink: var(--Zero);
+    color: var(--MutedText);
+}
+
+.AcademyBandBody {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    margin-top: 5px;
+}
+
+.AcademyBandCardCollapsed {
+    gap: 7px;
+}
+
+.AcademyHeaderBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 11px;
+    margin-bottom: 13px;
+}
+
+.AcademyHeaderBar h3 {
+    margin: var(--Zero);
+}
+
+.ModeTabs.AcademyModeTabs {
+    width: 275px;
+    max-width: var(--FullPercent);
+    margin-bottom: var(--Zero);
+    flex-shrink: var(--Zero);
+}
+
+.AcademyRoadmapBodyWrap {
+    width: var(--FullPercent);
 }
 
 .SkillTreeBranch {
@@ -4323,6 +4802,9 @@ a.DangerButton {
 
     /* Mobile Stats & Achievements Wall */
     .StatsHeroGrid,
+    .StatsEloDuoGrid,
+    .StatsTimeGrid,
+    .StatsActivityGrid,
     .ReviewAccuracyGrid {
         display: grid;
         grid-template-columns: repeat(2, minmax(var(--Zero), var(--FullFr)));
@@ -4331,7 +4813,18 @@ a.DangerButton {
         box-sizing: border-box;
     }
 
+    .StatsEloHeroCard {
+        padding: 13px 9px;
+    }
+
+    .StatsEloHeroCard .ReviewAccuracyValue {
+        font-size: 25px;
+    }
+
     .StatsHeroGrid .ReviewAccuracyCard,
+    .StatsEloDuoGrid .ReviewAccuracyCard,
+    .StatsTimeGrid .ReviewAccuracyCard,
+    .StatsActivityGrid .ReviewAccuracyCard,
     .ReviewAccuracyGrid .ReviewAccuracyCard {
         padding: 9px;
         width: var(--FullPercent);
@@ -4389,6 +4882,44 @@ a.DangerButton {
     }
 
     .TrophyWallGrid {
+        display: grid;
+        grid-template-columns: var(--FullFr);
+        gap: 9px;
+    }
+
+    .ProfileCardBanner {
+        height: 85px;
+    }
+
+    .ProfileCardHeader {
+        flex-direction: column;
+        gap: 9px;
+    }
+
+    .ProfileCardAvatarWrap {
+        width: 65px;
+        height: 65px;
+        margin-top: -39px;
+    }
+
+    .ProfileCardIdentity {
+        width: var(--FullPercent);
+    }
+
+    .ProfileEditToggleBtn {
+        width: var(--FullPercent);
+        justify-content: center;
+    }
+
+    .ProfileEditorMediaRow .PrimaryButton,
+    .ProfileEditorMediaRow .SecondaryButton,
+    .ProfileEditorMediaRow .DangerButton {
+        flex: var(--One) var(--One) var(--FullPercent);
+        width: var(--FullPercent);
+        justify-content: center;
+    }
+
+    .StatsKingdomsGrid {
         display: grid;
         grid-template-columns: var(--FullFr);
         gap: 9px;

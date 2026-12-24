@@ -1,6 +1,6 @@
 # Valex Chess — Approved Marketing Copy & Fair Trading Guidelines
 
-**Scope:** UK-Only Service · **License:** BSD 3-Clause (see [LICENSE](../LICENSE)) · **Last Updated:** 23rd December, 2026
+**Scope:** UK-Only Service · **License:** BSD 3-Clause (see [LICENSE](../LICENSE)) · **Last Updated:** 24th December, 2026
 
 This document sets out accurate, substantiated, plain-English descriptions for Valex Chess so all store listings, README copy, and promotional material comply with UK consumer protection and fair trading rules (including the Digital Markets, Competition and Consumers Act 2024 / Consumer Protection from Unfair Trading Regulations).
 
@@ -15,7 +15,7 @@ Avoid unsubstantiated outcome promises (such as *"guaranteed to boost your Elo"*
 | **Ratings (`Valex Elo` & `Elo (FIDE Formula)`)** | *"Get an official FIDE rating"* / *"Accurate FIDE Elo"* | *"Track an unofficial local rating estimate (`Valex Elo`) alongside an unofficial rating calculated using the published FIDE Elo formula (unaffiliated with FIDE)."* |
 | **Game Reviews & Analysis** | *"Grandmaster-level game review that makes you a master"* | *"Move-by-move automated game reviews powered by a local in-browser chess engine, with plain-English move descriptions, accuracy estimates, and blunder practice."* |
 | **Optional AI Coach** | *"Your personal AI Grandmaster who never makes mistakes"* | *"Optional, opt-in AI coaching explanations and custom practice lessons grounded in engine analysis. Automated coaching can occasionally be imperfect and is for educational practice only."* |
-| **40-Lesson Academy** | *"Guaranteed zero-to-hero rating jump"* | *"40 structured interactive chess lessons covering openings, tactics, endgames, and practical thinking habits, organised across 4 rating bands."* |
+| **Interactive Academy (Lessons & Openings)** | *"Guaranteed zero-to-hero rating jump"* | *"40 structured interactive chess lessons, 12 interactive opening courses (3 per Elo band), and an optional Chess Basics starter guide, organised across 4 rating bands."* |
 | **Multiplayer & Tournaments** | *"Cheat-proof competitive ladder"* | *"Peer-to-peer online rooms, public matchmaking, and host-run knockout tournaments with local on-device Fair Play checks and 1-click player blocking."* |
 
 ---

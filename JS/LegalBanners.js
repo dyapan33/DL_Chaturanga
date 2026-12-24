@@ -2,9 +2,9 @@
 (function InitValexLegalBanners() {
     const MatchGroupIndex = 1;
     const DefaultPolicyDates = Object.freeze({
-        CookiePolicy: '23rd December, 2026',
-        PrivacyPolicy: '23rd December, 2026',
-        TermsAndConditions: '23rd December, 2026'
+        CookiePolicy: '24th December, 2026',
+        PrivacyPolicy: '24th December, 2026',
+        TermsAndConditions: '24th December, 2026'
     });
 
     // Extracts a clean change-date string from markdown policy text using a regex pattern.

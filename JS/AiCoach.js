@@ -227,10 +227,15 @@ class AiCoachClient {
         if (typeof ValexIsAiCoachOptedIn === 'function' && !ValexIsAiCoachOptedIn()) {
             return LocalCleaned;
         }
-        const AiResult = await this.PostCoachRequest({
-            Mode: 'sanitize_name',
-            DisplayName: LocalCleaned
-        });
+        // Caps AI display-name moderation at 1200ms so room creation and matchmaking clicks never stall.
+        const TimeoutMs = 1200;
+        const AiResult = await Promise.race([
+            this.PostCoachRequest({
+                Mode: 'sanitize_name',
+                DisplayName: LocalCleaned
+            }).catch(() => null),
+            new Promise((Resolve) => setTimeout(() => Resolve(null), TimeoutMs))
+        ]);
         if (!AiResult) {
             return LocalCleaned;
         }

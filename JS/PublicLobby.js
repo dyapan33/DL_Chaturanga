@@ -5,8 +5,8 @@ const PublicLobbyRelayWs = 'wss://ntfy.sh/ValexChessPublicLobby_v1/ws';
 const PublicLobbyRelaySse = 'https://ntfy.sh/ValexChessPublicLobby_v1/sse';
 const PublicLobbyStorageKey = typeof ValexStorageKeys !== 'undefined' ? ValexStorageKeys.PublicLobbyMsg : 'ValexChessPublicLobbyMsg_v1';
 const LobbyPlayerIdLength = Nine;
-const LobbySeekIntervalMs = 1500;
-const LobbySeekerTtlMs = 5500;
+const LobbySeekIntervalMs = 5000;
+const LobbySeekerTtlMs = 15500;
 const GuestJoinDelayMs = 450;
 const CoinFlipHalf = 0.5;
 const MaxLobbyPacketLength = 1500;
@@ -121,41 +121,62 @@ class PublicLobbyManager {
         }
     }
 
-    // Opens WebSocket and SSE subscriptions on the public ntfy.sh matchmaking topic.
+    // Opens WebSocket subscription on the public ntfy.sh matchmaking topic with automatic SSE fallback.
     OpenRelayTransports() {
         // Connects via WebSocket for low-latency cross-device matchmaking.
         if (typeof WebSocket === 'function') {
             try {
                 const Socket = new WebSocket(PublicLobbyRelayWs);
                 this.RelaySocket = Socket;
+                let Opened = false;
                 Socket.onopen = () => {
+                    if (this.RelaySocket !== Socket) {
+                        try {
+                            Socket.close();
+                        } catch (Error) {
+                            // Ignores stale close errors.
+                        }
+                        return;
+                    }
+                    Opened = true;
                     if (this.IsSearching) {
                         this.BroadcastSeekPacket();
                     }
                 };
                 Socket.onmessage = (Event) => {
-                    if (Event && typeof Event.data === 'string') {
+                    if (this.RelaySocket === Socket && Event && typeof Event.data === 'string') {
                         this.HandleRelayRawJson(Event.data);
                     }
                 };
+                Socket.onerror = () => {
+                    if (this.RelaySocket === Socket && !Opened && this.IsSearching) {
+                        this.RelaySocket = null;
+                        this.OpenSseFallback();
+                    }
+                };
+                return;
             } catch (Error) {
                 this.RelaySocket = null;
             }
         }
+        this.OpenSseFallback();
+    }
 
-        // Connects via HTTPS EventSource only when WebSocket is unavailable (avoids CORS noise).
-        if (!this.RelaySocket && typeof EventSource === 'function') {
-            try {
-                const Stream = new EventSource(PublicLobbyRelaySse);
-                this.RelayStream = Stream;
-                Stream.onmessage = (Event) => {
-                    if (Event && typeof Event.data === 'string') {
-                        this.HandleRelayRawJson(Event.data);
-                    }
-                };
-            } catch (Error) {
-                this.RelayStream = null;
-            }
+    // Opens an HTTPS EventSource subscription when WebSocket cannot connect.
+    OpenSseFallback() {
+        if (this.RelayStream || !this.IsSearching || typeof EventSource !== 'function') {
+            return;
+        }
+        try {
+            const Stream = new EventSource(PublicLobbyRelaySse);
+            this.RelayStream = Stream;
+            Stream.onmessage = (Event) => {
+                if (this.RelayStream === Stream && Event && typeof Event.data === 'string') {
+                    this.HandleRelayRawJson(Event.data);
+                }
+            };
+        } catch (Error) {
+            this.RelayStream = null;
         }
     }
 
@@ -412,12 +433,25 @@ class PublicLobbyManager {
             this.Broadcast = null;
         }
         if (this.RelaySocket) {
+            const OldSocket = this.RelaySocket;
+            this.RelaySocket = null;
             try {
-                this.RelaySocket.close();
+                OldSocket.onmessage = null;
+                OldSocket.onerror = null;
+                if (OldSocket.readyState === Zero) {
+                    OldSocket.onopen = () => {
+                        try {
+                            OldSocket.close();
+                        } catch (Error) {
+                            // Ignores deferred close errors.
+                        }
+                    };
+                } else if (OldSocket.readyState === One) {
+                    OldSocket.close();
+                }
             } catch (Error) {
                 // Ignores socket close errors.
             }
-            this.RelaySocket = null;
         }
         if (this.RelayStream) {
             try {

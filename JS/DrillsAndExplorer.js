@@ -162,6 +162,29 @@ class OpeningExplorerEngine {
         return Results;
     }
 
+    // Searches all loaded ECO openings and variations by name, ECO code, or move sequence.
+    SearchOpenings(QueryText, MaxResults) {
+        const Clean = String(QueryText || '').trim().toLowerCase();
+        if (!Clean) {
+            return [];
+        }
+        const Limit = Number(MaxResults) || 25;
+        const Terms = Clean.split(/\s+/).filter((T) => T.length > Zero);
+        const Matches = [];
+        for (let Index = Zero; Index < this.Book.length; Index += One) {
+            const Entry = this.Book[Index];
+            const Haystack = `${Entry.Eco || ''} ${Entry.Name || ''} ${Entry.Moves || ''}`.toLowerCase();
+            const AllHit = Terms.every((Term) => Haystack.includes(Term));
+            if (AllHit) {
+                Matches.push(Entry);
+                if (Matches.length >= Limit) {
+                    break;
+                }
+            }
+        }
+        return Matches;
+    }
+
     // Resolves a SAN book move on a ChessGame instance into its legal UCI move string.
     ResolveBookSanToUci(GameInstance, SanMove) {
         // Matches cleaned SAN against every legal move formatted by GameInstance.

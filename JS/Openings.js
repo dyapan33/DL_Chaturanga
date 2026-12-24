@@ -35,6 +35,10 @@ const OpeningBookEntries = [
     { Moves: 'e4 Nf6', Name: 'Alekhine Defense' },
     { Moves: 'e4 g6', Name: 'Modern Defense' },
     { Moves: 'd4 d5 c4 e6', Name: 'Queen\'s Gambit Declined' },
+    { Moves: 'd4 d5 c4 e6 Nf3 Nf6 g3 Be7 Bg2 O-O O-O', Eco: 'E06', Name: 'Catalan Opening: Closed Variation' },
+    { Moves: 'd4 d5 c4 e6 g3 Nf6 Bg2 Be7 Nf3 O-O O-O', Eco: 'E06', Name: 'Catalan Opening: Closed Variation' },
+    { Moves: 'd4 d5 c4 e6 Nf3 Nf6 g3', Eco: 'E00', Name: 'Catalan Opening' },
+    { Moves: 'd4 d5 c4 e6 g3', Eco: 'E00', Name: 'Catalan Opening' },
     { Moves: 'd4 d5 c4 c6', Name: 'Slav Defense' },
     { Moves: 'd4 d5 c4 dxc4', Name: 'Queen\'s Gambit Accepted' },
     { Moves: 'd4 d5 c4', Name: 'Queen\'s Gambit' },
@@ -57,28 +61,113 @@ const OpeningBookEntries = [
     { Moves: 'b3', Name: 'Nimzo-Larsen Attack' }
 ];
 
-// Detects the deepest matching chess opening name from a SAN move history array.
+// Detects the deepest matching ECO chess opening from a SAN move history array (55 core + 3,865 CC0 ECO bank).
 class OpeningDetector {
     Initialize() {
-        // Pre-sorts opening entries longest-first for greedy prefix matching.
-        this.SortedBook = OpeningBookEntries.slice().sort(
-            (First, Second) => Second.Moves.length - First.Moves.length
-        );
+        // Builds an O(1) prefix map from the core book and lazily expands it with Data/OpeningsBank.json.
+        this.BookMap = new Map();
+        this.BankLoaded = false;
+        this.OnBankLoaded = null;
+        this.ExpandOpenings(OpeningBookEntries, false);
+        this.LoadExtendedBankAsync();
     }
 
-    // Returns the most specific opening name matching SanHistory, or empty string.
-    DetectOpening(SanHistory) {
-        // Normalizes SAN tokens by stripping check/checkmate markers before prefix matching.
-        if (!Array.isArray(SanHistory) || SanHistory.length === Zero) {
-            return '';
+    // Normalizes a SAN move array or space-separated move string by stripping check/annotation symbols.
+    NormalizeMoveString(MovesOrHistory) {
+        const Tokens = Array.isArray(MovesOrHistory)
+            ? MovesOrHistory
+            : String(MovesOrHistory || '').trim().split(/\s+/);
+        return Tokens
+            .map((Token) => String(Token || '').replace(/[+#!?]+$/g, '').trim())
+            .filter((Token) => Token.length > Zero)
+            .join(' ');
+    }
+
+    // Expands the in-memory opening detector and OpeningBookEntries with additional { Eco, Name, Moves } records.
+    ExpandOpenings(Entries, AppendToGlobalList) {
+        if (!Array.isArray(Entries)) {
+            return Zero;
         }
-        const Normalized = SanHistory.map((Token) => String(Token || '').replace(/[+#!?]+$/g, '')).join(' ');
-        for (let Index = Zero; Index < this.SortedBook.length; Index += One) {
-            const Entry = this.SortedBook[Index];
-            if (Normalized === Entry.Moves || Normalized.startsWith(`${Entry.Moves} `)) {
-                return Entry.Name;
+        let Added = Zero;
+        for (let Index = Zero; Index < Entries.length; Index += One) {
+            const Raw = Entries[Index];
+            if (!Raw || !Raw.Moves || !Raw.Name) {
+                continue;
+            }
+            const NormMoves = this.NormalizeMoveString(Raw.Moves);
+            if (!NormMoves) {
+                continue;
+            }
+            const Entry = {
+                Eco: String(Raw.Eco || '').trim(),
+                Name: String(Raw.Name).trim(),
+                Moves: NormMoves
+            };
+            const Existed = this.BookMap.has(NormMoves);
+            // Upgrades an existing entry if the new one includes an ECO code.
+            if (!Existed || (Entry.Eco && !this.BookMap.get(NormMoves).Eco)) {
+                this.BookMap.set(NormMoves, Entry);
+            }
+            if (!Existed) {
+                Added += One;
+                if (AppendToGlobalList !== false) {
+                    OpeningBookEntries.push(Entry);
+                }
             }
         }
-        return '';
+        return Added;
+    }
+
+    // Asynchronously loads the 3,865-entry CC0 ECO database from Data/OpeningsBank.json without blocking startup.
+    LoadExtendedBankAsync() {
+        if (this.BankLoaded || typeof fetch !== 'function') {
+            return;
+        }
+        fetch('Data/OpeningsBank.json')
+            .then((Res) => (Res && Res.ok ? Res.json() : null))
+            .then((Rows) => {
+                if (!Array.isArray(Rows) || Rows.length === Zero) {
+                    return;
+                }
+                this.ExpandOpenings(Rows, true);
+                this.BankLoaded = true;
+                if (typeof this.OnBankLoaded === 'function') {
+                    this.OnBankLoaded(this.BookMap.size);
+                }
+            })
+            .catch(() => {
+                // Keeps the 55 built-in openings active if offline.
+            });
+    }
+
+    // Returns the total number of distinct openings currently loaded in the detector.
+    GetOpeningCount() {
+        return this.BookMap ? this.BookMap.size : OpeningBookEntries.length;
+    }
+
+    // Returns the deepest matching { Eco, Name, Moves } object for SanHistory, or null if out of book.
+    DetectOpeningEntry(SanHistory) {
+        if (!Array.isArray(SanHistory) || SanHistory.length === Zero || !this.BookMap) {
+            return null;
+        }
+        const CleanTokens = SanHistory
+            .map((Token) => String(Token || '').replace(/[+#!?]+$/g, '').trim())
+            .filter((Token) => Token.length > Zero);
+        for (let Len = CleanTokens.length; Len >= One; Len -= One) {
+            const Key = CleanTokens.slice(Zero, Len).join(' ');
+            if (this.BookMap.has(Key)) {
+                return this.BookMap.get(Key);
+            }
+        }
+        return null;
+    }
+
+    // Returns the formatted opening name (including ECO code when available) matching SanHistory, or empty string.
+    DetectOpening(SanHistory) {
+        const Entry = this.DetectOpeningEntry(SanHistory);
+        if (!Entry) {
+            return '';
+        }
+        return Entry.Eco ? `${Entry.Eco} · ${Entry.Name}` : Entry.Name;
     }
 }

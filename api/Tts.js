@@ -114,10 +114,6 @@ module.exports = async function Handler(Req, Res) {
 
     const HfToken = String(process.env.HF_TOKEN || '').trim();
     const SpaceUrl = String(process.env.HF_TTS_SPACE_URL || DefaultHfSpaceUrl).replace(/\/+$/, '');
-    if (!HfToken) {
-        Res.status(StatusUnavailable).json({ Error: 'Voice service not configured.' });
-        return;
-    }
 
     const Body = (Req.body && typeof Req.body === 'object') ? Req.body : {};
     const CleanText = RedactTtsText(Body.Text);
@@ -128,9 +124,7 @@ module.exports = async function Handler(Req, Res) {
     const Speaker = AllowedSpeakers.has(Body.Speaker) ? Body.Speaker : 'Ryan';
     const StylePreset = AllowedStyles.has(Body.StylePreset) ? Body.StylePreset : 'Natural';
 
-    const AuthHeaders = {
-        'X-HF-Authorization': `Bearer ${HfToken}`
-    };
+    const AuthHeaders = HfToken ? { 'X-HF-Authorization': `Bearer ${HfToken}` } : {};
     const Controller = new AbortController();
     const TimeoutId = setTimeout(() => Controller.abort(), TtsTimeoutMs);
 
@@ -138,12 +132,10 @@ module.exports = async function Handler(Req, Res) {
         const FnIndex = await ResolveSynthesizeFnIndex(SpaceUrl, AuthHeaders);
         const SessionHash = `vc${Date.now().toString(36)}${Math.random().toString(36).slice(2, 9)}`;
 
+        const JoinHeaders = Object.assign({ 'Content-Type': 'application/json' }, AuthHeaders);
         const JoinRes = await fetch(`${SpaceUrl}/gradio_api/queue/join`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-HF-Authorization': `Bearer ${HfToken}`
-            },
+            headers: JoinHeaders,
             body: JSON.stringify({
                 data: [CleanText, Speaker, 'English', StylePreset, ''],
                 fn_index: FnIndex,
@@ -182,7 +174,9 @@ module.exports = async function Handler(Req, Res) {
         }
 
         const AudioBuf = Buffer.from(await AudioRes.arrayBuffer());
-        Res.setHeader('Content-Type', AudioRes.headers.get('content-type') || 'audio/wav');
+        const UpstreamType = String(AudioRes.headers.get('content-type') || '').toLowerCase();
+        const SafeAudioType = UpstreamType.startsWith('audio/') ? UpstreamType : 'audio/wav';
+        Res.setHeader('Content-Type', SafeAudioType);
         Res.status(StatusOk).send(AudioBuf);
     } catch (Error) {
         Res.status(StatusUnavailable).json({ Error: 'Voice synthesis timed out or failed.' });

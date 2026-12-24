@@ -78,7 +78,7 @@ class StatusView {
         if (this.OpeningName !== '') {
             const OpeningLine = document.createElement('div');
             OpeningLine.className = 'Line OpeningLine';
-            OpeningLine.textContent = `Opening: ${this.OpeningName}`;
+            OpeningLine.textContent = `You are playing: ${this.OpeningName}`;
             Panel.appendChild(OpeningLine);
         }
         this.Root.appendChild(Panel);

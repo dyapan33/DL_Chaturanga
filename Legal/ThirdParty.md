@@ -1,6 +1,6 @@
 # Third-Party Services, Libraries & CDNs
 
-**Last Updated:** 23rd December, 2026 · **Contact:** `support@dletten.com`
+**Last Updated:** 24th December, 2026 · **Contact:** `support@dletten.com`
 
 Valex Chess (`Index.html`, `Play.html`, and `Legal.html`) is designed to be local-first, zero-signup, and ad-free. Below is the complete list of third-party services, Content Delivery Networks (CDNs), and open-source libraries used by the application, what data they receive, and how to disable or self-host them.
 
@@ -18,8 +18,8 @@ The following public CDNs deliver client-side JavaScript libraries to the browse
 
 | CDN | Asset Loaded | Library & License | Purpose |
 | --- | --- | --- | --- |
-| **unpkg** (`https://unpkg.com`) | `lucide@latest` | Lucide Icons (ISC License) | UI vector icons |
-| **unpkg** (`https://unpkg.com`) | `peerjs@latest/dist/peerjs.min.js` | PeerJS (MIT License) | Peer-to-peer WebRTC multiplayer client |
+| **unpkg** (`https://unpkg.com`) | `lucide@0.469.0` | Lucide Icons (ISC License) | UI vector icons |
+| **unpkg** (`https://unpkg.com`) | `peerjs@1.5.4/dist/peerjs.min.js` | PeerJS (MIT License) | Peer-to-peer WebRTC multiplayer and device sync client |
 | **jsDelivr** (`https://cdn.jsdelivr.net`) | `markdown-it@14.1.0/dist/markdown-it.min.js` | markdown-it (MIT License) | Safe HTML-disabled Markdown rendering for coach replies |
 | **cdnjs (Cloudflare)** (`https://cdnjs.cloudflare.com`) | `stockfish.js/10.0.2/stockfish.js` | Stockfish.js (GPL-3.0 License) | Client-side chess engine running locally inside a browser Web Worker for bots, move analysis, and game reviews |
 
@@ -44,7 +44,7 @@ Both the AI Coach and external expressive voice generation are **disabled by def
 | **Hugging Face Spaces** (`Dyapan7/dyausgpt-qwen3-tts`, US region) | `https://dyapan7-dyausgpt-qwen3-tts.hf.space` (proxied via `/api/Tts`) | Optional expressive text-to-speech voice synthesis for bot and coach dialogue (falls back automatically to local browser Web Speech API) | PII-redacted chess dialogue text (max 350 chars), speaker name, and style preset; authenticated server-side via `HF_TOKEN` |
 
 - **No Prompt or Voice Logging:** `/api/Coach` and `/api/Tts` are stateless, send `Cache-Control: no-store`, and never log prompts, text, or responses. `/api/Tts` is rate-limited (`35 req / 60s`).
-- **Device-to-Device Sync (`JS/DeviceSync.js`):** Uses **PeerJS Cloud** signaling solely to connect two of your own devices directly over WebRTC for a one-time backup transfer (live session only; zero server storage).
+- **Device-to-Device Sync (`JS/DeviceSync.js`):** Uses **PeerJS Cloud** signaling solely to connect two of your own devices directly over WebRTC for permanent two-way backup sync (live session only; zero server storage). Your private local profile (`ValexChessProfile_v1`: bio, profile picture, and banner) is automatically stripped before transfer and reset to default on both devices.
 - **Self-Hosting / Local Models:** Set `AI_BASE_URL` (e.g., Ollama `http://localhost:11434/v1/chat/completions`) and `DEFAULT_MODEL` to keep 100% of AI inference on your own machine, or leave `OPENROUTER_API_KEY` / `HF_TOKEN` unset to disable external AI/TTS entirely. See [README.md](../README.md) for setup details.
 
 ---
@@ -58,7 +58,8 @@ Both the AI Coach and external expressive voice generation are **disabled by def
 
 ## 6. Browser-Native APIs (No Third-Party Servers)
 The following features run entirely inside your browser without contacting any external service:
-- **localStorage & IndexedDB:** Stores saved games, stats, Elo history, streaks, trophies, lessons, themes, custom pieces, uploaded background media, and on-device consent records (centralised in `JS/StorageKeys.js`).
+- **localStorage & IndexedDB:** Stores saved games, stats, Elo history, streaks, trophies, lessons & openings progress, themes, custom pieces, private local-only profile (bio, profile picture, banner — reset on device sync), uploaded background media, and on-device consent records (centralised in `JS/StorageKeys.js`).
+- **Local Static ECO Openings Database (`Data/OpeningsBank.json`):** Bundled CC0 Public Domain database of 3,865 ECO chess openings loaded statically for offline Opening Explorer search and live opening detection (zero external runtime calls).
 - **Web Audio API & Web Speech API:** Synthesises board sound effects and optional spoken coach narration locally on your device.
 - **BroadcastChannel API:** Coordinates local multi-tab Fair Play match locks strictly between tabs in your own browser.
 - **Service Worker (`ServiceWorker.js`):** Caches static app assets for offline PWA use; never caches `/api/*` responses or free-text user input.

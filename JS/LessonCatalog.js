@@ -1808,3 +1808,611 @@ const LessonCourses = [
         ]
     }
 ];
+
+// Defines the 12 interactive Opening courses (3 iconic openings per Elo band) for the Academy Openings tab.
+const OpeningLessonCourses = [
+    {
+        Id: 'openings_band_100_600',
+        BandLabel: '100 - 600 Elo',
+        Title: 'Foundations Openings',
+        Goal: 'Build reliable, easy-to-remember opening setups that control the center and develop pieces fast.',
+        CoachName: 'Coach Milo',
+        CoachElo: CoachMiloElo,
+        Lessons: [
+            {
+                Id: 'op_b1_italian',
+                Title: 'Italian Game',
+                Category: 'Opening',
+                Eco: 'C50',
+                Side: 'White',
+                Summary: 'Control the center with 1.e4, develop Nf3, and aim your bishop straight at Black\'s weak f7 square.',
+                MentalTrick: 'Castle early and target f7 — the only square defended solely by Black\'s king!',
+                Steps: [
+                    MakeStep(
+                        'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+                        'Start the Italian Game by claiming the center with your king pawn (`e4`).',
+                        '**Strong start!** `1.e4` immediately claims central space and opens diagonals for your queen and bishop.',
+                        ['e2e4'],
+                        'e2',
+                        'e2',
+                        'e4'
+                    ),
+                    MakeStep(
+                        'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+                        'Black replied `1...e5`. Develop your kingside knight (`Nf3`) to attack the e5 pawn immediately.',
+                        '**Active development!** `2.Nf3` develops a piece with tempo and prepares kingside castling.',
+                        ['g1f3'],
+                        'g1',
+                        'g1',
+                        'f3'
+                    ),
+                    MakeStep(
+                        'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3',
+                        'Complete the Italian setup! Place your light-squared bishop on `c4` (`Bc4`) aiming right at `f7`.',
+                        '**Classic Italian Game!** Your bishop eyeballs `f7` and you are ready to castle on the very next move.',
+                        ['f1c4'],
+                        'f1',
+                        'f1',
+                        'c4'
+                    )
+                ],
+                Drill: MakeDrill(
+                    'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4',
+                    'w',
+                    BandOneDrillElo,
+                    'advantage',
+                    LessonDrillDefaultMoves,
+                    LessonDrillHoldCp,
+                    'Castle safely, develop your remaining pieces, and play the Italian Game against Coach Milo!'
+                )
+            },
+            {
+                Id: 'op_b1_london',
+                Title: 'London System',
+                Category: 'Opening',
+                Eco: 'D00',
+                Side: 'White',
+                Summary: 'A rock-solid pyramid opening (d4, Bf4, e3, Nf3) you can play reliably against almost any Black defense.',
+                MentalTrick: 'Always bring the dark-squared bishop out to f4 BEFORE playing e3 so it never gets trapped inside!',
+                Steps: [
+                    MakeStep(
+                        'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+                        'Begin the London System by pushing your queen pawn (`d4`) into the center.',
+                        '**Solid foundation!** `1.d4` is already protected by your queen and stakes out central space.',
+                        ['d2d4'],
+                        'd2',
+                        'd2',
+                        'd4'
+                    ),
+                    MakeStep(
+                        'rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2',
+                        'Bring your dark-squared bishop outside the pawn chain to `f4` (`Bf4`) right away!',
+                        '**Key London move!** Developing `Bf4` before `e3` keeps your bishop active on the long diagonal.',
+                        ['c1f4'],
+                        'c1',
+                        'c1',
+                        'f4'
+                    ),
+                    MakeStep(
+                        'rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq - 2 3',
+                        'Now lock in the London pyramid by supporting `d4` with `e3`!',
+                        '**Rock-solid!** Next you will play `Nf3`, `Bd3`, `c3`, and castle safely.',
+                        ['e2e3'],
+                        'e2',
+                        'e2',
+                        'e3'
+                    )
+                ],
+                Drill: MakeDrill(
+                    'rnbqkb1r/ppp2ppp/4pn2/3p4/3P1B2/4P3/PPP2PPP/RN1QKBNR w KQkq - 0 4',
+                    'w',
+                    BandOneDrillElo,
+                    'advantage',
+                    LessonDrillDefaultMoves,
+                    LessonDrillHoldCp,
+                    'Complete your London pyramid (Nf3, Bd3, c3, O-O) and outplay Coach Milo!'
+                )
+            },
+            {
+                Id: 'op_b1_scandi',
+                Title: 'Scandinavian Defense',
+                Category: 'Opening',
+                Eco: 'B01',
+                Side: 'Black',
+                Summary: 'Challenge White\'s 1.e4 on move 1 with 1...d5, opening the d-file and seizing an active position.',
+                MentalTrick: 'After Qxd5 and Nc3, tuck your queen safely to a5 where it pins the knight and dodges attacks!',
+                Steps: [
+                    MakeStep(
+                        'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+                        'White opened with `1.e4`. Challenge the center immediately with `d5`!',
+                        '**Bold counter-strike!** `1...d5` forces White to deal with central tension on move one.',
+                        ['d7d5'],
+                        'd7',
+                        'd7',
+                        'd5'
+                    ),
+                    MakeStep(
+                        'rnbqkbnr/ppp1pppp/8/3P4/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2',
+                        'White captured `exd5`. Recapture cleanly with your queen (`Qxd5`)!',
+                        '**Centralized queen!** Your queen temporarily rules the center while preparing a safe retreat.',
+                        ['d8d5'],
+                        'd8',
+                        'd8',
+                        'd5'
+                    ),
+                    MakeStep(
+                        'rnb1kbnr/ppp1pppp/8/3q4/8/2N5/PPPP1PPP/R1BQKBNR b KQkq - 1 3',
+                        'White attacked your queen with `Nc3`. Retreat safely to `a5` (`Qa5`) to keep active pressure!',
+                        '**Textbook Scandinavian!** From `a5`, your queen stays safe while you develop `Nf6`, `Bf5`/`Bg4`, and `c6`.',
+                        ['d5a5', 'd5d8', 'd5d6'],
+                        'd5',
+                        'd5',
+                        'a5'
+                    )
+                ],
+                Drill: MakeDrill(
+                    'rnb1kbnr/ppp1pppp/8/q7/3P4/2N5/PPP2PPP/R1BQKBNR b KQkq - 0 4',
+                    'b',
+                    BandOneHighDrillElo,
+                    'advantage',
+                    LessonDrillDefaultMoves,
+                    LessonDrillHoldCp,
+                    'Develop smoothly (Nf6, c6, Bf5) and hold a strong Scandinavian position against Coach Milo!'
+                )
+            }
+        ]
+    },
+    {
+        Id: 'openings_band_600_1200',
+        BandLabel: '600 - 1200 Elo',
+        Title: 'Tactical & Classical Openings',
+        Goal: 'Master classical central battles and counterattacking defenses that punish careless opponents.',
+        CoachName: 'Coach Rowan',
+        CoachElo: CoachRowanElo,
+        Lessons: [
+            {
+                Id: 'op_b2_queens_gambit',
+                Title: 'Queen\'s Gambit',
+                Category: 'Opening',
+                Eco: 'D06',
+                Side: 'White',
+                Summary: 'Offer the c4 wing pawn to deflect Black\'s d5 central pawn and take full control of the board.',
+                MentalTrick: 'It\'s not a real sacrifice — if Black takes dxc4, White easily regains the pawn while dominating the center!',
+                Steps: [
+                    MakeStep(
+                        'rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2',
+                        'After `1.d4 d5`, offer the Queen\'s Gambit by pushing your c-pawn to `c4`!',
+                        '**The Queen\'s Gambit!** Pushing `c4` attacks Black\'s central d5 pawn from the flank.',
+                        ['c2c4'],
+                        'c2',
+                        'c2',
+                        'c4'
+                    ),
+                    MakeStep(
+                        'rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3',
+                        'Black declined with `2...e6`. Pile more pressure onto `d5` by developing your queenside knight (`Nc3`)!',
+                        '**Perfect development!** In `1.d4` openings, your knight belongs behind the c-pawn on `c3`.',
+                        ['b1c3'],
+                        'b1',
+                        'b1',
+                        'c3'
+                    ),
+                    MakeStep(
+                        'rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/2N5/PP2PPPP/R1BQKBNR w KQkq - 2 4',
+                        'Black developed `3...Nf6`. Pin that knight and turn up the heat with `Bg5` (or `Nf3`)!',
+                        '**Classical pressure!** `Bg5` pins the defender of `d5` and gives White effortless piece activity.',
+                        ['c1g5', 'g1f3', 'c4d5'],
+                        'c1',
+                        'c1',
+                        'g5'
+                    )
+                ],
+                Drill: MakeDrill(
+                    'rnbqk2r/ppp1bppp/4pn2/3p2B1/2PP4/2N5/PP2PPPP/R2QKBNR w KQkq - 4 5',
+                    'w',
+                    BandTwoDrillElo,
+                    'advantage',
+                    LessonDrillDefaultMoves,
+                    LessonDrillHoldCp,
+                    'Play the Queen\'s Gambit Declined (e3, Nf3, Rc1) and press your advantage against Coach Rowan!'
+                )
+            },
+            {
+                Id: 'op_b2_caro_kann',
+                Title: 'Caro-Kann Defense',
+                Category: 'Opening',
+                Eco: 'B12',
+                Side: 'Black',
+                Summary: 'Prepare ...d5 with 1...c6 so your light-squared bishop stays free and your pawn structure stays rock-solid.',
+                MentalTrick: 'Unlike the French Defense, 1...c6 lets your c8 bishop escape to f5 or g4 before you play ...e6!',
+                Steps: [
+                    MakeStep(
+                        'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+                        'Meet `1.e4` with the rock-solid Caro-Kann: prepare `...d5` by pushing `c6`!',
+                        '**Smart preparation!** `1...c6` backs up `d5` without blocking your light-squared bishop.',
+                        ['c7c6'],
+                        'c7',
+                        'c7',
+                        'c6'
+                    ),
+                    MakeStep(
+                        'rnbqkbnr/pp1ppppp/2p5/8/3PP3/8/PPP2PPP/RNBQKBNR b KQkq - 0 2',
+                        'White claimed the center with `2.d4`. Strike back immediately with `d5`!',
+                        '**Central counter-punch!** You challenge White\'s `e4` pawn with full support from `c6`.',
+                        ['d7d5'],
+                        'd7',
+                        'd7',
+                        'd5'
+                    ),
+                    MakeStep(
+                        'rnbqkbnr/pp2pppp/2p5/3p4/3PP3/2N5/PPP2PPP/R1BQKBNR b KQkq - 1 3',
+                        'White defended with `3.Nc3`. Trade in the center (`dxe4`) to open lines for your light-squared bishop!',
+                        '**Clean Classical Caro-Kann!** After `4.Nxe4`, you can bring your bishop out to `f5` or develop `Nd7`/`Nf6`.',
+                        ['d5e4'],
+                        'd5',
+                        'd5',
+                        'e4'
+                    )
+                ],
+                Drill: MakeDrill(
+                    'rnbqkbnr/pp2pppp/2p5/8/3PN3/8/PPP2PPP/R1BQKBNR b KQkq - 0 4',
+                    'b',
+                    BandTwoDrillElo,
+                    'advantage',
+                    LessonDrillDefaultMoves,
+                    LessonDrillHoldCp,
+                    'Develop actively (Bf5 or Nf6) and neutralize White\'s initiative in the Caro-Kann!'
+                )
+            },
+            {
+                Id: 'op_b2_french',
+                Title: 'French Defense',
+                Category: 'Opening',
+                Eco: 'C00',
+                Side: 'Black',
+                Summary: 'Build a resilient pawn chain with 1...e6 and 2...d5, then blow up White\'s center with ...c5!',
+                MentalTrick: 'Whenever White pushes e5 in the French, your #1 weapon is ALWAYS the ...c5 pawn break against d4!',
+                Steps: [
+                    MakeStep(
+                        'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+                        'Launch the French Defense against `1.e4` by playing `e6`!',
+                        '**Resilient setup!** `1...e6` fortifies `f7` and prepares an immediate central strike with `...d5`.',
+                        ['e7e6'],
+                        'e7',
+                        'e7',
+                        'e6'
+                    ),
+                    MakeStep(
+                        'rnbqkbnr/pppp1ppp/4p3/8/3PP3/8/PPP2PPP/RNBQKBNR b KQkq - 0 2',
+                        'White played `2.d4`. Strike White\'s center right away with `d5`!',
+                        '**Center challenged!** White now has to decide whether to defend, trade, or push past with `e5`.',
+                        ['d7d5'],
+                        'd7',
+                        'd7',
+                        'd5'
+                    ),
+                    MakeStep(
+                        'rnbqkbnr/ppp2ppp/4p3/3pP3/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3',
+                        'White locked the center with `3.e5` (Advance Variation). Attack the base of White\'s pawn chain with `c5`!',
+                        '**Textbook French break!** `3...c5` puts immediate pressure on `d4`, which holds White\'s whole center together.',
+                        ['c7c5'],
+                        'c7',
+                        'c7',
+                        'c5'
+                    )
+                ],
+                Drill: MakeDrill(
+                    'rnbqkbnr/pp3ppp/4p3/2ppP3/3P4/2P5/PP3PPP/RNBQKBNR b KQkq - 0 4',
+                    'b',
+                    BandTwoHighDrillElo,
+                    'advantage',
+                    LessonDrillDefaultMoves,
+                    LessonDrillHoldCp,
+                    'Pile pressure onto White\'s d4 base (Nc6, Qb6) in the French Advance Variation!'
+                )
+            }
+        ]
+    },
+    {
+        Id: 'openings_band_1200_1800',
+        BandLabel: '1200 - 1800 Elo',
+        Title: 'Positional & Dynamic Openings',
+        Goal: 'Command rich strategic battlegrounds used by masters: the Ruy Lopez, Sicilian Najdorf, and Catalan.',
+        CoachName: 'Coach Nadia',
+        CoachElo: CoachNadiaElo,
+        Lessons: [
+            {
+                Id: 'op_b3_ruy_lopez',
+                Title: 'Ruy Lopez (Spanish Game)',
+                Category: 'Opening',
+                Eco: 'C70',
+                Side: 'White',
+                Summary: 'Put lasting pressure on Black\'s knight on c6 and central e5 pawn with 3.Bb5, then build a massive center.',
+                MentalTrick: 'Don\'t rush to take on c6 — retreating Ba4 keeps the threat alive while you castle and prepare c3 + d4!',
+                Steps: [
+                    MakeStep(
+                        'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3',
+                        'Enter the Ruy Lopez by pinning the defender of `e5` with `Bb5`!',
+                        '**The Spanish Torture!** `3.Bb5` develops with a threat and prepares rapid kingside castling.',
+                        ['f1b5'],
+                        'f1',
+                        'f1',
+                        'b5'
+                    ),
+                    MakeStep(
+                        'r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4',
+                        'Black questioned your bishop with `3...a6`. Keep the tension alive by retreating to `a4` (`Ba4`)!',
+                        '**Masterful retreat!** Maintaining the bishop preserves your long-term pressure against `e5` and `f7`.',
+                        ['b5a4'],
+                        'b5',
+                        'b5',
+                        'a4'
+                    ),
+                    MakeStep(
+                        'r1bqkb1r/1ppp1ppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 2 5',
+                        'Black attacked `e4` with `4...Nf6`. Ignore the bluff and castle kingside (`O-O`) — `Re1` will defend everything!',
+                        '**Fearless Ruy Lopez!** Castling activates your rook for `Re1` and prepares the classic `c3` + `d4` center.',
+                        ['e1g1'],
+                        'e1',
+                        'e1',
+                        'g1'
+                    )
+                ],
+                Drill: MakeDrill(
+                    'r1bqk2r/1pppbppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQ1RK1 w kq - 4 6',
+                    'w',
+                    BandThreeDrillElo,
+                    'advantage',
+                    LessonDrillDefaultMoves,
+                    LessonDrillHoldCp,
+                    'Play Re1, c3, and d4 to build a dominant Ruy Lopez center against Coach Nadia!'
+                )
+            },
+            {
+                Id: 'op_b3_sicilian_najdorf',
+                Title: 'Sicilian Defense: Najdorf',
+                Category: 'Opening',
+                Eco: 'B90',
+                Side: 'Black',
+                Summary: 'Fight for asymmetric, winning chances as Black by trading your c-pawn for White\'s d-pawn and controlling b5 with ...a6.',
+                MentalTrick: '5...a6 is the heart of the Najdorf — it stops Nb5 and Bb5+ while preparing ...e5 and queenside expansion ...b5!',
+                Steps: [
+                    MakeStep(
+                        'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+                        'Answer `1.e4` with the sharpest fighting defense in chess: `1...c5`!',
+                        '**Asymmetric battle!** You fight for the `d4` square with a flank pawn so you can outnumber White in the center.',
+                        ['c7c5'],
+                        'c7',
+                        'c7',
+                        'c5'
+                    ),
+                    MakeStep(
+                        'rnbqkbnr/pp2pppp/3p4/2p5/3PP3/5N2/PPP2PPP/RNBQKB1R b KQkq - 0 3',
+                        'White opened the center with `3.d4`. Trade your wing pawn for White\'s central pawn (`cxd4`)!',
+                        '**Strategic victory!** You now have two central pawns (`d` and `e`) to White\'s one, plus a half-open c-file.',
+                        ['c5d4'],
+                        'c5',
+                        'c5',
+                        'd4'
+                    ),
+                    MakeStep(
+                        'rnbqkb1r/pp2pppp/3p1n2/8/3NP3/2N5/PPP2PPP/R1BQKB1R b KQkq - 2 5',
+                        'Play the signature Najdorf move `5...a6` to lock White\'s pieces out of `b5` and prepare `...e5`!',
+                        '**Welcome to the Najdorf!** This single pawn move covers `b5` forever and launches your queenside counterplay.',
+                        ['a7a6'],
+                        'a7',
+                        'a7',
+                        'a6'
+                    )
+                ],
+                Drill: MakeDrill(
+                    'rnbqkb1r/1p2pppp/p2p1n2/8/3NP3/2N5/PPP1BPPP/R1BQK2R b KQkq - 1 6',
+                    'b',
+                    BandThreeDrillElo,
+                    'advantage',
+                    LessonDrillDefaultMoves,
+                    LessonDrillHoldCp,
+                    'Seize dynamic counterplay with ...e5 or ...e6 in the Sicilian Najdorf against Coach Nadia!'
+                )
+            },
+            {
+                Id: 'op_b3_catalan',
+                Title: 'Catalan Opening',
+                Category: 'Opening',
+                Eco: 'E06',
+                Side: 'White',
+                Summary: 'Combine the Queen\'s Gambit with a kingside fianchetto (g3 + Bg2) to unleash a monster bishop on the h1-a8 diagonal.',
+                MentalTrick: 'Your g2 bishop is the star of the Catalan — keep the long diagonal open and squeeze Black\'s queenside!',
+                Steps: [
+                    MakeStep(
+                        'rnbqkb1r/pppp1ppp/4pn2/8/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3',
+                        'After `1.d4 Nf6 2.c4 e6`, initiate the Catalan by preparing the fianchetto with `g3`!',
+                        '**The Catalan begins!** `3.g3` prepares a laser-beam bishop on `g2`.',
+                        ['g2g3'],
+                        'g2',
+                        'g2',
+                        'g3'
+                    ),
+                    MakeStep(
+                        'rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/6P1/PP2PP1P/RNBQKBNR w KQkq - 0 4',
+                        'Black struck with `3...d5`. Fianchetto your bishop onto `g2` (`Bg2`) to aim straight down the long diagonal!',
+                        '**The Catalan Dragon!** Your `g2` bishop radiates pressure all the way to `b7` and `a8`.',
+                        ['f1g2'],
+                        'f1',
+                        'f1',
+                        'g2'
+                    ),
+                    MakeStep(
+                        'rnbq1rk1/ppp1bppp/4pn2/3p4/2PP4/5NP1/PP2PPBP/RNBQK2R w KQ - 4 6',
+                        'Complete your Catalan Closed setup by castling kingside (`O-O`)!',
+                        '**Grandmaster harmony!** Your king is safe, your `g2` bishop dominates, and `Qc2` / `Nbd2` / `e4` awaits.',
+                        ['e1g1'],
+                        'e1',
+                        'e1',
+                        'g1'
+                    )
+                ],
+                Drill: MakeDrill(
+                    'r1bq1rk1/pppnbppp/4pn2/3p4/2PP4/5NP1/PP2PPBP/RNBQ1RK1 w - - 6 7',
+                    'w',
+                    BandThreeHighDrillElo,
+                    'advantage',
+                    LessonDrillDefaultMoves,
+                    LessonDrillHoldCp,
+                    'Maintain long-diagonal pressure and outmaneuver Coach Nadia in the Catalan!'
+                )
+            }
+        ]
+    },
+    {
+        Id: 'openings_band_1800_plus',
+        BandLabel: '1800+ Elo',
+        Title: 'Master-Level Repertoire',
+        Goal: 'Wield hypermodern and deeply strategic grandmaster weapons: King\'s Indian, Nimzo-Indian, and English.',
+        CoachName: 'Coach Viktor',
+        CoachElo: CoachViktorElo,
+        Lessons: [
+            {
+                Id: 'op_b4_kings_indian',
+                Title: 'King\'s Indian Defense',
+                Category: 'Opening',
+                Eco: 'E60',
+                Side: 'Black',
+                Summary: 'Invite White to build a broad pawn center, then fianchetto ...Bg7, castle, and launch a ferocious ...e5 and ...f5 kingside attack.',
+                MentalTrick: 'Give White the center early so it becomes a target — then strike back with ...e5 and storm the kingside with ...f5!',
+                Steps: [
+                    MakeStep(
+                        'rnbqkb1r/pppppppp/5n2/8/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2',
+                        'Start the King\'s Indian fianchetto by pushing `g6`!',
+                        '**Hypermodern style!** You prepare to unleash your dark-squared bishop on the `h8-a1` diagonal.',
+                        ['g7g6'],
+                        'g7',
+                        'g7',
+                        'g6'
+                    ),
+                    MakeStep(
+                        'rnbqkb1r/pppppp1p/5np1/8/2PP4/2N5/PP2PPPP/R1BQKBNR b KQkq - 1 3',
+                        'Deploy your monster bishop to `g7` (`Bg7`)!',
+                        '**King\'s Indian powerhouse!** This bishop defends your king and supports future counterattacks on `d4`.',
+                        ['f8g7'],
+                        'f8',
+                        'f8',
+                        'g7'
+                    ),
+                    MakeStep(
+                        'rnbqk2r/ppp1ppbp/3p1np1/8/2PPP3/2N2N2/PP3PPP/R1BQKB1R b KQkq - 1 5',
+                        'White built the classical center. Tuck your king away with `O-O` before detonating the center with `...e5`!',
+                        '**Ready to strike!** With your king safe, `...e5` and `...f5` will ignite a sharp counterattack.',
+                        ['e8g8'],
+                        'e8',
+                        'e8',
+                        'g8'
+                    )
+                ],
+                Drill: MakeDrill(
+                    'rnbq1rk1/ppp1ppbp/3p1np1/8/2PPP3/2N2N2/PP2BPPP/R1BQK2R b KQ - 3 6',
+                    'b',
+                    BandFourDrillElo,
+                    'advantage',
+                    LessonDrillDefaultMoves,
+                    LessonDrillHoldCp,
+                    'Strike with ...e5 and launch dynamic King\'s Indian counterplay against Coach Viktor!'
+                )
+            },
+            {
+                Id: 'op_b4_nimzo_indian',
+                Title: 'Nimzo-Indian Defense',
+                Category: 'Opening',
+                Eco: 'E20',
+                Side: 'Black',
+                Summary: 'Control the e4 square with pieces instead of pawns by pinning White\'s c3 knight with 3...Bb4.',
+                MentalTrick: 'Pinning Nc3 neutralizes e4 and threatens to double White\'s c-pawns — creating permanent structural targets!',
+                Steps: [
+                    MakeStep(
+                        'rnbqkb1r/pppppppp/5n2/8/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2',
+                        'Open the diagonal for your dark-squared bishop with `2...e6`!',
+                        '**Flexible & deadly!** `2...e6` prepares to pin `Nc3` immediately on move 3.',
+                        ['e7e6'],
+                        'e7',
+                        'e7',
+                        'e6'
+                    ),
+                    MakeStep(
+                        'rnbqkb1r/pppp1ppp/4pn2/8/2PP4/2N5/PP2PPPP/R1BQKBNR b KQkq - 1 3',
+                        'White played `3.Nc3`. Execute the Nimzo-Indian pin with `Bb4`!',
+                        '**Grandmaster classic!** `3...Bb4` instantly stops `e4` and puts structural pressure on `c3`.',
+                        ['f8b4'],
+                        'f8',
+                        'f8',
+                        'b4'
+                    ),
+                    MakeStep(
+                        'rnbqk2r/pppp1ppp/4pn2/8/1bPP4/2N1P3/PP3PPP/R1BQKBNR b KQkq - 0 4',
+                        'White played the Rubinstein `4.e3`. Castle kingside (`O-O`) or strike the center (`c5`/`d5`)!',
+                        '**Effortless development!** Black\'s king is already safe while White\'s pieces are still untangling.',
+                        ['e8g8', 'c7c5', 'd7d5'],
+                        'e8',
+                        'e8',
+                        'g8'
+                    )
+                ],
+                Drill: MakeDrill(
+                    'rnbq1rk1/pppp1ppp/4pn2/8/1bPP4/2NBP3/PP3PPP/R1BQK1NR b KQ - 2 5',
+                    'b',
+                    BandFourDrillElo,
+                    'advantage',
+                    LessonDrillDefaultMoves,
+                    LessonDrillHoldCp,
+                    'Challenge White\'s center (...d5 or ...c5) and prove the power of the Nimzo-Indian!'
+                )
+            },
+            {
+                Id: 'op_b4_english',
+                Title: 'English Opening',
+                Category: 'Opening',
+                Eco: 'A28',
+                Side: 'White',
+                Summary: 'Control the d5 square from the flank with 1.c4, playing a Reversed Sicilian with an extra tempo and a razor-sharp Bg2.',
+                MentalTrick: 'With c4 + Nc3 + g3 + Bg2, every piece in your army aims like a laser at the d5 square!',
+                Steps: [
+                    MakeStep(
+                        'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+                        'Open on the flank with the English Opening (`1.c4`) to seize instant control over `d5`!',
+                        '**Hypermodern control!** `1.c4` fights for `d5` without committing your central pawns yet.',
+                        ['c2c4'],
+                        'c2',
+                        'c2',
+                        'c4'
+                    ),
+                    MakeStep(
+                        'rnbqkb1r/pppp1ppp/5n2/4p3/2P5/2N5/PP1PPPPP/R1BQKBNR w KQkq - 2 3',
+                        'Prepare the English fianchetto by pushing `g3` (or developing `Nf3`)!',
+                        '**Classic Botvinnik/Reversed Sicilian setup!** `g3` sets up a dominating bishop on `g2`.',
+                        ['g2g3', 'g1f3'],
+                        'g2',
+                        'g2',
+                        'g3'
+                    ),
+                    MakeStep(
+                        'rnbqkb1r/ppp2ppp/8/3np3/8/2N3P1/PP1PPP1P/R1BQKBNR w KQkq - 0 5',
+                        'After Black traded in the center (`...d5 cxd5 Nxd5`), unleash your fianchettoed bishop onto `g2` (`Bg2`)!',
+                        '**Maximum long-diagonal pressure!** Your bishop attacks the `d5` knight and rules the entire board.',
+                        ['f1g2'],
+                        'f1',
+                        'f1',
+                        'g2'
+                    )
+                ],
+                Drill: MakeDrill(
+                    'rn1qkb1r/ppp2ppp/4b3/3np3/8/2N3P1/PP1PPPBP/R1BQK1NR w KQkq - 2 6',
+                    'w',
+                    BandFourHighDrillElo,
+                    'advantage',
+                    LessonDrillDefaultMoves,
+                    LessonDrillHoldCp,
+                    'Develop Nf3, O-O, and dominate the long diagonal in the English Opening against Coach Viktor!'
+                )
+            }
+        ]
+    }
+];

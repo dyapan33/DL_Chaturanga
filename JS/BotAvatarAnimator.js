@@ -1,19 +1,36 @@
-// Animates inline cartoon bot SVG avatars with natural blinking, expressive eye movement, head bob, and speech lip-sync.
+// Animates inline cartoon bot SVG avatars with meaningful game expressions, focused gaze, blinking, and real SVG lip-sync.
 (function InitValexBotAvatarAnimator() {
     const Zero = 0;
     const One = 1;
+    const Three = 3;
+    const Five = 5;
     const BlinkDurationMs = 135;
-    const MinBlinkDelayMs = 2350;
-    const BlinkJitterMs = 2950;
+    const MinBlinkDelayMs = 2750;
+    const BlinkJitterMs = 2550;
     const TalkTickMs = 115;
-    const MinMouthScale = 0.55;
-    const MouthScaleRange = 0.7;
-    const EyeShiftMaxPx = 2.5;
-    const HeadBobMaxPx = 1.5;
+    const ThinkScanMs = 1350;
+    const MoodHoldMs = 2350;
+    const MaxFallbackTalkMs = 5500;
+    const MinFallbackTalkMs = 1350;
+    const MsPerSpeechChar = 65;
+
+    // Defines high-contrast open/close mouth shapes (rx, ry) so lip-sync is unmistakable even at 45px.
+    const TalkShapes = [
+        { Closed: true },
+        { Rx: 3.4, Ry: 2.1, Teeth: true, Tongue: false },
+        { Rx: 4.1, Ry: 3.4, Teeth: true, Tongue: true },
+        { Rx: 2.7, Ry: 3.1, Teeth: false, Tongue: true },
+        { Rx: 3.8, Ry: 2.5, Teeth: true, Tongue: true },
+        { Closed: true },
+        { Rx: 3.6, Ry: 3.2, Teeth: true, Tongue: true }
+    ];
 
     const SvgTextCache = new Map();
-    const ActiveTalkTargets = new Set();
+    const ActiveTargets = new Set();
     let IsGlobalTalking = false;
+    let GlobalMood = 'idle';
+    let FallbackTalkTimerId = null;
+    let MoodResetTimerId = null;
 
     // Fetches and caches an inline SVG string for BotElo.
     async function LoadBotSvgMarkup(BotElo) {
@@ -37,33 +54,116 @@
         }
     }
 
-    // Attaches blink, eye-dart, head-bob, and lip-sync timers to an inlined bot SVG host element.
+    // Attaches blink, meaningful gaze, facial expression, and SVG lip-sync controllers to HostEl.
     function AttachAvatarLoop(HostEl, EnableTalkSync) {
         const HeadEl = HostEl.querySelector('.BotHeadGroup');
         const PupilEl = HostEl.querySelector('.BotPupilGroup');
         const EyelidEl = HostEl.querySelector('.BotEyelidGroup');
+        const BrowLeftEl = HostEl.querySelector('.BotBrowLeft');
+        const BrowRightEl = HostEl.querySelector('.BotBrowRight');
         const MouthIdleEl = HostEl.querySelector('.BotMouthIdle');
+        const MouthHappyEl = HostEl.querySelector('.BotMouthHappy');
+        const MouthShockEl = HostEl.querySelector('.BotMouthShock');
         const MouthTalkEl = HostEl.querySelector('.BotMouthTalk');
+        const MouthCavityEl = HostEl.querySelector('.BotMouthCavity');
+        const MouthTeethEl = HostEl.querySelector('.BotMouthTeeth');
+        const MouthTongueEl = HostEl.querySelector('.BotMouthTongue');
 
         let BlinkTimerId = null;
         let TalkTimerId = null;
-        let TalkPhase = Zero;
+        let ThinkTimerId = null;
+        let TalkStep = Zero;
+        let ThinkSide = One;
+        let LocalTalking = false;
 
-        // Resets mouth, pupils, and head smoothly back to resting expression.
-        function ResetRestingPose() {
-            if (MouthIdleEl) {
-                MouthIdleEl.style.opacity = '1';
-            }
-            if (MouthTalkEl) {
-                MouthTalkEl.style.opacity = '0';
-                MouthTalkEl.style.transform = 'scaleY(1)';
-            }
+        // Shows exactly one mouth layer ('idle', 'happy', 'shock', or 'talk') cleanly using both display and opacity.
+        function ShowMouth(Mode) {
+            const ApplyVis = (El, Visible) => {
+                if (!El) {
+                    return;
+                }
+                El.style.display = Visible ? '' : 'none';
+                El.style.opacity = Visible ? '1' : '0';
+                El.setAttribute('visibility', Visible ? 'visible' : 'hidden');
+            };
+            ApplyVis(MouthIdleEl, Mode === 'idle');
+            ApplyVis(MouthHappyEl, Mode === 'happy');
+            ApplyVis(MouthShockEl, Mode === 'shock');
+            ApplyVis(MouthTalkEl, Mode === 'talk');
+        }
+
+        // Moves both pupils cleanly using SVG transform attributes (safe inside clipped groups).
+        function SetGaze(ShiftX, ShiftY) {
             if (PupilEl) {
-                PupilEl.style.transform = 'translate(0px, 0px)';
+                PupilEl.setAttribute('transform', `translate(${ShiftX} ${ShiftY})`);
             }
+        }
+
+        // Positions left and right eyebrows to convey thinking, happiness, shock, or calm focus.
+        function SetBrows(LeftTransform, RightTransform) {
+            if (BrowLeftEl) {
+                BrowLeftEl.setAttribute('transform', LeftTransform);
+            }
+            if (BrowRightEl) {
+                BrowRightEl.setAttribute('transform', RightTransform);
+            }
+        }
+
+        // Sets subtle head posture via CSS transform on BotHeadGroup.
+        function SetHeadPose(ShiftY, RotateDeg) {
             if (HeadEl) {
-                HeadEl.style.transform = 'translateY(0px) rotate(0deg)';
+                HeadEl.style.transform = `translateY(${ShiftY}px) rotate(${RotateDeg}deg)`;
             }
+        }
+
+        // Stops the board-scanning gaze loop used during thinking mode.
+        function StopThinkScan() {
+            if (ThinkTimerId !== null) {
+                clearInterval(ThinkTimerId);
+                ThinkTimerId = null;
+            }
+        }
+
+        // Applies the current meaningful facial expression (idle, thinking, happy, or shocked).
+        function ApplyMoodPose(MoodName) {
+            StopThinkScan();
+            if (LocalTalking) {
+                return;
+            }
+            if (MoodName === 'thinking') {
+                ShowMouth('idle');
+                SetGaze(-0.9, 0.9);
+                SetBrows('translate(0 0.5) rotate(7 6.2 0)', 'translate(0 0.5) rotate(-7 17.8 0)');
+                SetHeadPose(0.5, -1.5);
+                ThinkTimerId = setInterval(() => {
+                    if (!HostEl.isConnected || LocalTalking || GlobalMood !== 'thinking') {
+                        StopThinkScan();
+                        return;
+                    }
+                    ThinkSide = -ThinkSide;
+                    SetGaze(ThinkSide > Zero ? 0.9 : -0.9, 0.9);
+                }, ThinkScanMs);
+                return;
+            }
+            if (MoodName === 'happy') {
+                ShowMouth('happy');
+                SetGaze(Zero, -0.3);
+                SetBrows('translate(0 -0.9) rotate(-5 6.2 0)', 'translate(0 -0.9) rotate(5 17.8 0)');
+                SetHeadPose(-0.9, 1.5);
+                return;
+            }
+            if (MoodName === 'shocked') {
+                ShowMouth('shock');
+                SetGaze(Zero, Zero);
+                SetBrows('translate(0 -1.3) rotate(-9 6.2 0)', 'translate(0 -1.3) rotate(9 17.8 0)');
+                SetHeadPose(-0.7, -1.5);
+                return;
+            }
+            // Default 'idle' pose: steady eye contact with the player and relaxed expression.
+            ShowMouth('idle');
+            SetGaze(Zero, Zero);
+            SetBrows('', '');
+            SetHeadPose(Zero, Zero);
         }
 
         // Tears down all timers when the avatar element leaves the DOM.
@@ -76,10 +176,11 @@
                 clearInterval(TalkTimerId);
                 TalkTimerId = null;
             }
-            ActiveTalkTargets.delete(Controller);
+            StopThinkScan();
+            ActiveTargets.delete(Controller);
         }
 
-        // Triggers a natural blink and subtle idle eye glance on a randomised schedule.
+        // Triggers a natural periodic blink without moving the eyes randomly.
         function ScheduleNextBlink() {
             if (!HostEl.isConnected) {
                 Cleanup();
@@ -91,76 +192,87 @@
                     Cleanup();
                     return;
                 }
-                if (EyelidEl) {
-                    EyelidEl.style.opacity = '1';
+                if (EyelidEl && GlobalMood !== 'shocked') {
+                    EyelidEl.style.display = 'inline';
                     setTimeout(() => {
                         if (EyelidEl) {
-                            EyelidEl.style.opacity = '0';
+                            EyelidEl.style.display = 'none';
                         }
                     }, BlinkDurationMs);
-                }
-                if (!IsGlobalTalking && PupilEl) {
-                    const GlanceX = ((Math.random() * (One + One)) - One) * EyeShiftMaxPx;
-                    PupilEl.style.transform = `translate(${GlanceX.toFixed(1)}px, 0px)`;
                 }
                 ScheduleNextBlink();
             }, WaitMs);
         }
 
-        // Starts or stops syllable-rhythm mouth, eye, and head talking animations.
+        // Animates the SVG mouth geometry open and closed in syllable rhythm while speaking.
         function SetTalking(IsTalking) {
             if (!HostEl.isConnected) {
                 Cleanup();
                 return;
             }
-            if (!IsTalking) {
+            LocalTalking = Boolean(IsTalking);
+            if (!LocalTalking) {
                 if (TalkTimerId !== null) {
                     clearInterval(TalkTimerId);
                     TalkTimerId = null;
                 }
-                ResetRestingPose();
+                ApplyMoodPose(GlobalMood);
                 return;
             }
+            StopThinkScan();
             if (TalkTimerId !== null) {
                 return;
             }
-            TalkTimerId = setInterval(() => {
+            // Locks gaze onto the player while speaking so the bot addresses them directly.
+            SetGaze(Zero, -0.15);
+            TalkStep = One;
+            const StepMouth = () => {
                 if (!HostEl.isConnected) {
                     Cleanup();
                     return;
                 }
-                TalkPhase += One;
-                const MouthOpen = (TalkPhase % (One + One)) === One;
-                if (MouthIdleEl && MouthTalkEl) {
-                    if (MouthOpen) {
-                        const ScaleY = MinMouthScale + (Math.random() * MouthScaleRange);
-                        MouthIdleEl.style.opacity = '0';
-                        MouthTalkEl.style.opacity = '1';
-                        MouthTalkEl.style.transform = `scaleY(${ScaleY.toFixed(2)})`;
-                    } else {
-                        MouthIdleEl.style.opacity = '1';
-                        MouthTalkEl.style.opacity = '0';
+                const Shape = TalkShapes[TalkStep % TalkShapes.length];
+                TalkStep += One;
+                if (Shape.Closed) {
+                    ShowMouth('idle');
+                    SetHeadPose(Zero, Zero);
+                    SetBrows('', '');
+                } else {
+                    ShowMouth('talk');
+                    if (MouthCavityEl) {
+                        MouthCavityEl.setAttribute('rx', String(Shape.Rx));
+                        MouthCavityEl.setAttribute('ry', String(Shape.Ry));
                     }
+                    if (MouthTeethEl) {
+                        MouthTeethEl.style.display = Shape.Teeth ? '' : 'none';
+                    }
+                    if (MouthTongueEl) {
+                        MouthTongueEl.style.display = Shape.Tongue ? '' : 'none';
+                    }
+                    const LiftBrows = (TalkStep % Three) === Zero;
+                    SetBrows(
+                        LiftBrows ? 'translate(0 -0.7)' : '',
+                        LiftBrows ? 'translate(0 -0.7)' : ''
+                    );
+                    const TiltDeg = (TalkStep % Five) === Zero ? 1.1 : -0.7;
+                    SetHeadPose(-0.9, TiltDeg);
                 }
-                if (PupilEl && (TalkPhase % Three) === Zero) {
-                    const LookX = ((Math.random() * (One + One)) - One) * EyeShiftMaxPx;
-                    const LookY = ((Math.random() * (One + One)) - One) * One;
-                    PupilEl.style.transform = `translate(${LookX.toFixed(1)}px, ${LookY.toFixed(1)}px)`;
-                }
-                if (HeadEl) {
-                    const BobY = MouthOpen ? -HeadBobMaxPx : Zero;
-                    const TiltDeg = ((Math.random() * (One + One)) - One) * 1.5;
-                    HeadEl.style.transform = `translateY(${BobY}px) rotate(${TiltDeg.toFixed(1)}deg)`;
-                }
-            }, TalkTickMs);
+            };
+            StepMouth();
+            TalkTimerId = setInterval(StepMouth, TalkTickMs);
         }
 
-        const Controller = { SetTalking: SetTalking, Cleanup: Cleanup };
-        if (EnableTalkSync) {
-            ActiveTalkTargets.add(Controller);
-            if (IsGlobalTalking) {
-                SetTalking(true);
-            }
+        const Controller = {
+            EnableTalkSync: Boolean(EnableTalkSync),
+            SetTalking: SetTalking,
+            ApplyMoodPose: ApplyMoodPose,
+            Cleanup: Cleanup
+        };
+        ActiveTargets.add(Controller);
+        if (EnableTalkSync && IsGlobalTalking) {
+            SetTalking(true);
+        } else {
+            ApplyMoodPose(EnableTalkSync ? GlobalMood : 'idle');
         }
         ScheduleNextBlink();
     }
@@ -188,16 +300,92 @@
         }
     }
 
-    // Listens for live bot speech state events from JS/Feedback.js to drive mouth and eye animations.
+    // Updates the global facial expression across all live in-game bot avatars.
+    function SetGlobalMood(MoodName, HoldTransient) {
+        if (MoodResetTimerId !== null) {
+            clearTimeout(MoodResetTimerId);
+            MoodResetTimerId = null;
+        }
+        GlobalMood = MoodName || 'idle';
+        ActiveTargets.forEach((Target) => {
+            if (Target.EnableTalkSync) {
+                Target.ApplyMoodPose(GlobalMood);
+            }
+        });
+        if (HoldTransient && (GlobalMood === 'happy' || GlobalMood === 'shocked')) {
+            MoodResetTimerId = setTimeout(() => {
+                MoodResetTimerId = null;
+                if (GlobalMood === 'happy' || GlobalMood === 'shocked') {
+                    SetGlobalMood('idle', false);
+                }
+            }, MoodHoldMs);
+        }
+    }
+
+    // Triggers a timed lip-sync animation for a bot speech line even if TTS audio is muted.
+    function PulseSpeechForText(SpeechText) {
+        if (FallbackTalkTimerId !== null) {
+            clearTimeout(FallbackTalkTimerId);
+            FallbackTalkTimerId = null;
+        }
+        const Len = String(SpeechText || '').trim().length;
+        const DurationMs = Math.min(MaxFallbackTalkMs, Math.max(MinFallbackTalkMs, Len * MsPerSpeechChar));
+        IsGlobalTalking = true;
+        ActiveTargets.forEach((Target) => {
+            if (Target.EnableTalkSync) {
+                Target.SetTalking(true);
+            }
+        });
+        FallbackTalkTimerId = setTimeout(() => {
+            FallbackTalkTimerId = null;
+            IsGlobalTalking = false;
+            ActiveTargets.forEach((Target) => {
+                if (Target.EnableTalkSync) {
+                    Target.SetTalking(false);
+                }
+            });
+        }, DurationMs);
+    }
+
+    // Listens for live bot speech and expression events from JS/Feedback.js and JS/Main.js.
     if (typeof window !== 'undefined') {
         window.addEventListener('ValexBotSpeechState', (Event) => {
-            IsGlobalTalking = Boolean(Event && Event.detail && Event.detail.Talking);
-            ActiveTalkTargets.forEach((Target) => {
-                Target.SetTalking(IsGlobalTalking);
+            const Talking = Boolean(Event && Event.detail && Event.detail.Talking);
+            if (FallbackTalkTimerId !== null) {
+                clearTimeout(FallbackTalkTimerId);
+                FallbackTalkTimerId = null;
+            }
+            IsGlobalTalking = Talking;
+            ActiveTargets.forEach((Target) => {
+                if (Target.EnableTalkSync) {
+                    Target.SetTalking(IsGlobalTalking);
+                }
             });
+            if (Talking && Event && Event.detail && Event.detail.Text) {
+                const Len = String(Event.detail.Text).length;
+                const SafetyMs = Math.min(MaxFallbackTalkMs, Math.max(MinFallbackTalkMs, Len * MsPerSpeechChar));
+                FallbackTalkTimerId = setTimeout(() => {
+                    FallbackTalkTimerId = null;
+                    if (IsGlobalTalking) {
+                        IsGlobalTalking = false;
+                        ActiveTargets.forEach((Target) => {
+                            if (Target.EnableTalkSync) {
+                                Target.SetTalking(false);
+                            }
+                        });
+                    }
+                }, SafetyMs);
+            }
+        });
+        window.addEventListener('ValexBotExpressionState', (Event) => {
+            const Mood = Event && Event.detail && Event.detail.Mood ? Event.detail.Mood : 'idle';
+            const Transient = Boolean(Event && Event.detail && Event.detail.Transient);
+            SetGlobalMood(Mood, Transient);
         });
         window.ValexBotAvatarAnimator = {
-            Mount: MountBotAvatar
+            Mount: MountBotAvatar,
+            SetMood: SetGlobalMood,
+            PulseSpeech: PulseSpeechForText
         };
     }
 })();

@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated 23rd December, 2026**
+**Last updated 24th December, 2026**
 
 ---
 
@@ -26,7 +26,7 @@ Valex Chess is accessible only to users in the United Kingdom. If you have any c
 
 **How do we process your information?** As of now, we do not process personal information for standard chess play. Support emails sent to support@dletten.com are processed solely to answer your enquiry.
 
-**In what situations and with which parties do we share personal information?** If you explicitly opt in to the AI Coach, redacted prompts are sent to OpenRouter with Zero Data Retention, and redacted bot/coach dialogue lines may be sent to our Hugging Face Space (`Dyapan7/dyausgpt-qwen3-tts` via `/api/Tts`, US region) for optional expressive voice synthesis (with automatic fallback to your browser's local Web Speech API). Multiplayer and zero-account Device-to-Device Sync run via peer-to-peer WebRTC (PeerJS Cloud and ntfy.sh relay for the live session only). Your sanitised display name in multiplayer is not collected or stored by us and is shared only to connect your live match. For chess analysis, your position is analysed locally by an in-browser chess engine running in a sandboxed, isolated Web Worker.
+**In what situations and with which parties do we share personal information?** If you explicitly opt in to the AI Coach, redacted prompts are sent to OpenRouter with Zero Data Retention, and redacted bot/coach dialogue lines may be sent to our Hugging Face Space (`Dyapan7/dyausgpt-qwen3-tts` via `/api/Tts`, US region) for optional expressive voice synthesis (with automatic fallback to your browser's local Web Speech API). Multiplayer and zero-account Device-to-Device Sync run via peer-to-peer WebRTC (PeerJS Cloud and ntfy.sh relay for the live session only). During Device-to-Device Sync, your private local profile (bio, profile picture, and banner) is automatically stripped before transfer and reset to default on both devices. Your sanitised display name in multiplayer is not collected or stored by us and is shared only to connect your live match. For chess analysis, your position is analysed locally by an in-browser chess engine running in a sandboxed, isolated Web Worker.
 
 **How do we keep your data safe?** Everything is stored locally on your device via `localStorage` and `IndexedDB`. Support emails sent to support@dletten.com via EmailBump are kept for 1 month, and then deleted.
 
@@ -60,7 +60,7 @@ Here are all the sections in this Privacy Policy.
 
 ## What information do we collect?
 
-For standard use of Valex Chess, we do not require accounts, do not run analytics, and do not collect personal information you enter into the app. The optional AI Coach is turned off by default; if you opt in, any personal information accidentally entered into prompts is automatically redacted client-side and server-side before being sent to OpenRouter under Zero Data Retention so it is discarded shortly after processing and not used for training. Files you upload for custom chess pieces or custom backgrounds stay strictly local on your device (`localStorage` / `IndexedDB`) and are never uploaded to our servers.
+For standard use of Valex Chess, we do not require accounts, do not run analytics, and do not collect personal information you enter into the app. The optional AI Coach is turned off by default; if you opt in, any personal information accidentally entered into prompts is automatically redacted client-side and server-side before being sent to OpenRouter under Zero Data Retention so it is discarded shortly after processing and not used for training. Files you upload for custom chess pieces, custom backgrounds, or your local Stats profile (optional bio, profile picture, and banner) stay strictly local on your device (`localStorage` / `IndexedDB`), are only viewable by you, are never uploaded to our servers, and your local profile (bio, profile picture, and banner) is stripped and reset to default whenever you perform Device-to-Device Sync.
 
 ## Contacting Us
 
@@ -152,7 +152,7 @@ Instead, with your consent, we use browser storage (`localStorage` and `IndexedD
 <details>
 <summary><strong>Optional Storage Keys (Require "Accept Local Storage")</strong></summary>
 
-All remaining keys — `ValexChessGamify_v1` (XP, levels, trophies, badges), `ValexChessDailyStreak_v1` (daily streak), `ValexChessInsights_v1` &amp; `ValexChessEloReset_v1` (review insights &amp; Elo reset marker), `ValexChessLessons_v1`, `ValexChessAcademy_v1`, `ValexChessAiLessons_v1` (Academy progress &amp; AI lessons), `ValexChessPuzzleStats_v1` &amp; `ValexChessTailoredPuzzles_v1` (puzzle stats &amp; tailored puzzles), `ValexChessAiOptIn_v1` (AI Coach opt-in), `ValexChessPlayerReports_v1` (local player reports), and `ValexChessMediaDb_v1` (IndexedDB background media) — are **optional** and are only written when you select **Accept All**.
+All remaining keys — `ValexChessGamify_v1` (XP, levels, trophies, badges), `ValexChessProfile_v1` (private local-only Stats bio, compressed profile picture, and banner — viewable only by you and never uploaded), `ValexChessDailyStreak_v1` (daily streak), `ValexChessInsights_v1` &amp; `ValexChessEloReset_v1` (review insights &amp; Elo reset marker), `ValexChessLessons_v1`, `ValexChessAcademy_v1`, `ValexChessAiLessons_v1` (Academy progress &amp; AI lessons), `ValexChessPuzzleStats_v1` &amp; `ValexChessTailoredPuzzles_v1` (puzzle stats &amp; tailored puzzles), `ValexChessAiOptIn_v1` (AI Coach opt-in), `ValexChessPlayerReports_v1` (local player reports), and `ValexChessMediaDb_v1` (IndexedDB background media) — are **optional** and are only written when you select **Accept All**.
 
 </details>
 

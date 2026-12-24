@@ -669,42 +669,26 @@ class StatsDashboardView {
         Title.appendChild(TitleText);
         Panel.appendChild(Title);
 
-        // Renders the unified Valex XP, Level, Rank, and "You [BADGE][BADGE]" identity banner when Gamify is available.
-        if (Gamify) {
-            Panel.appendChild(StatsDashboardView.BuildProfileIdentityBanner(Gamify, () => {
-                this.Render(Games, PuzzleStats, Gamify, GamifyMetrics);
-            }, false));
-        }
+        // Renders the full local Profile Card (Banner, Avatar, You, Awards, Bio, Disclaimer, XP) at the top of Stats.
+        Panel.appendChild(this.BuildProfileCard(Gamify, Games || [], () => {
+            this.Render(Games, PuzzleStats, Gamify, GamifyMetrics);
+        }));
 
-        // Builds the 6 hero metric cards (Valex Elo/Glicko, Elo FIDE Formula, Games, Streak, Puzzles, Rush).
-        const HeroGrid = document.createElement('div');
-        HeroGrid.className = 'StatsHeroGrid';
+        // Builds the top 2-column Elo showcase row (Valex Elo on the left, FIDE Formula Elo on the right).
+        const EloDuoGrid = document.createElement('div');
+        EloDuoGrid.className = 'StatsEloDuoGrid';
         const ValexLabel = Data.RatingSystem === 'glicko2'
             ? 'Valex Rating (Glicko-2)'
             : (Data.RatingSystem === 'glicko1' ? 'Valex Rating (Glicko-1)' : 'Valex Elo');
         const ValexNote = Data.RatingSystem === 'elo' ? '' : `RD ±${Data.RatingRd}`;
-        HeroGrid.appendChild(this.BuildMetricCard(ValexLabel, String(Data.MergedElo), ValexNote, 'StatsEloCard'));
+        EloDuoGrid.appendChild(this.BuildMetricCard(ValexLabel, String(Data.MergedElo), ValexNote, 'StatsEloCard StatsEloHeroCard'));
         const FideNote = Data.FideProvisional
             ? `Provisional (${Data.FideGamesPlayed}/${FideProvisionalGames}) · Unofficial`
             : 'Unofficial';
-        HeroGrid.appendChild(this.BuildMetricCard('Elo (FIDE Formula)', String(Data.FideElo), FideNote, 'StatsEloCard'));
-        HeroGrid.appendChild(this.BuildMetricCard('Games Played', String(Data.TotalGames), '', 'StatsArtCard', ['Assets/StatArt/ChessKingWhite.svg', 'Assets/StatArt/ChessKingBlack.svg']));
-        const StreakArt = Data.StreakStatus === 'frozen'
-            ? 'Assets/Icons/StreakFrozen.svg'
-            : (Data.StreakStatus === 'active' ? 'Assets/StatArt/PlayStreak.svg' : 'Assets/Icons/StreakNone.svg');
-        const StreakClass = Data.StreakStatus === 'frozen'
-            ? 'StatsArtCard StatsStreakFrozenCard'
-            : (Data.StreakStatus === 'active' ? 'StatsArtCard StatsStreakActiveCard' : 'StatsArtCard');
-        const StreakNote = Data.StreakStatus === 'frozen' ? 'Frozen — play today!' : '';
-        HeroGrid.appendChild(this.BuildMetricCard('Daily Streak', `${Data.StreakDays}d`, StreakNote, StreakClass, StreakArt));
-        const GameStreakArt = Data.GameStreak > Zero ? 'Assets/StatArt/PlayStreak.svg' : 'Assets/Icons/StreakNone.svg';
-        const GameStreakClass = Data.GameStreak > Zero ? 'StatsArtCard StatsStreakActiveCard' : 'StatsArtCard';
-        HeroGrid.appendChild(this.BuildMetricCard('Game Streak', `${Data.GameStreak}W`, 'Consecutive wins', GameStreakClass, GameStreakArt));
-        HeroGrid.appendChild(this.BuildMetricCard('Puzzles Solved', String(Data.PuzzleSolved), '', 'StatsArtCard', 'Assets/StatArt/PuzzlesSolved.svg'));
-        HeroGrid.appendChild(this.BuildMetricCard('Best Rush', String(Data.BestRushScore), '', 'StatsArtCard', 'Assets/StatArt/BestRush.svg'));
-        Panel.appendChild(HeroGrid);
+        EloDuoGrid.appendChild(this.BuildMetricCard('Elo (FIDE Formula)', String(Data.FideElo), FideNote, 'StatsEloCard StatsEloHeroCard'));
+        Panel.appendChild(EloDuoGrid);
 
-        // Renders per-time-control Elo breakdown (Bullet, Blitz, Rapid, Classical) for both Valex Elo and FIDE Formula.
+        // Renders per-time-control Elo breakdown (Bullet, Blitz, Rapid, Classical) right below the Elo showcase.
         if (Data.TimeSplits) {
             const TcSection = document.createElement('div');
             TcSection.className = 'StatsSectionBox';
@@ -714,7 +698,7 @@ class StatsDashboardView {
             TcSection.appendChild(TcTitle);
 
             const TcGrid = document.createElement('div');
-            TcGrid.className = 'StatsHeroGrid';
+            TcGrid.className = 'StatsTimeGrid';
             const TcDefs = [
                 { Key: 'bullet', Label: 'Bullet' },
                 { Key: 'blitz', Label: 'Blitz' },
@@ -731,6 +715,31 @@ class StatsDashboardView {
             }
             TcSection.appendChild(TcGrid);
             Panel.appendChild(TcSection);
+        }
+
+        // Builds the 5 activity & progression stat cards underneath the Elo information.
+        const ActivityGrid = document.createElement('div');
+        ActivityGrid.className = 'StatsActivityGrid';
+        ActivityGrid.appendChild(this.BuildMetricCard('Games Played', String(Data.TotalGames), '', 'StatsArtCard', ['Assets/StatArt/ChessKingWhite.svg', 'Assets/StatArt/ChessKingBlack.svg']));
+        const StreakArt = Data.StreakStatus === 'frozen'
+            ? 'Assets/Icons/StreakFrozen.svg'
+            : (Data.StreakStatus === 'active' ? 'Assets/StatArt/PlayStreak.svg' : 'Assets/Icons/StreakNone.svg');
+        const StreakClass = Data.StreakStatus === 'frozen'
+            ? 'StatsArtCard StatsStreakFrozenCard'
+            : (Data.StreakStatus === 'active' ? 'StatsArtCard StatsStreakActiveCard' : 'StatsArtCard');
+        const StreakNote = Data.StreakStatus === 'frozen' ? 'Frozen — play today!' : '';
+        ActivityGrid.appendChild(this.BuildMetricCard('Daily Streak', `${Data.StreakDays}d`, StreakNote, StreakClass, StreakArt));
+        const GameStreakArt = Data.GameStreak > Zero ? 'Assets/StatArt/PlayStreak.svg' : 'Assets/Icons/StreakNone.svg';
+        const GameStreakClass = Data.GameStreak > Zero ? 'StatsArtCard StatsStreakActiveCard' : 'StatsArtCard';
+        ActivityGrid.appendChild(this.BuildMetricCard('Game Streak', `${Data.GameStreak}W`, 'Consecutive wins', GameStreakClass, GameStreakArt));
+        ActivityGrid.appendChild(this.BuildMetricCard('Puzzles Solved', String(Data.PuzzleSolved), '', 'StatsArtCard', 'Assets/StatArt/PuzzlesSolved.svg'));
+        ActivityGrid.appendChild(this.BuildMetricCard('Best Rush', String(Data.BestRushScore), '', 'StatsArtCard', 'Assets/StatArt/BestRush.svg'));
+        Panel.appendChild(ActivityGrid);
+
+        // Renders the 4 Bot Kingdoms campaign progress and Kingdom Slayer scythe trophies.
+        const KingdomsSection = this.BuildKingdomsSection(Games || []);
+        if (KingdomsSection) {
+            Panel.appendChild(KingdomsSection);
         }
 
         // Builds the Win/Draw/Loss summary and White vs Black split.
@@ -818,6 +827,416 @@ class StatsDashboardView {
         if (window.lucide && window.lucide.createIcons) {
             window.lucide.createIcons();
         }
+    }
+
+    // Resizes and compresses a user-selected image File into a lightweight data URL for localStorage.
+    CompressProfileImageFile(FileObj, MaxW, MaxH, OnDone) {
+        if (!FileObj || typeof FileReader !== 'function') {
+            OnDone('');
+            return;
+        }
+        const Reader = new FileReader();
+        Reader.onload = () => {
+            const Img = new Image();
+            Img.onload = () => {
+                const Canvas = document.createElement('canvas');
+                const Scale = Math.min(One, MaxW / Math.max(One, Img.width), MaxH / Math.max(One, Img.height));
+                Canvas.width = Math.max(One, Math.round(Img.width * Scale));
+                Canvas.height = Math.max(One, Math.round(Img.height * Scale));
+                const Ctx = Canvas.getContext('2d');
+                if (Ctx) {
+                    Ctx.drawImage(Img, Zero, Zero, Canvas.width, Canvas.height);
+                    try {
+                        OnDone(Canvas.toDataURL('image/jpeg', 0.85));
+                        return;
+                    } catch (Error) {
+                        // Falls back to original data URL if canvas export fails.
+                    }
+                }
+                OnDone(String(Reader.result || ''));
+            };
+            Img.onerror = () => OnDone('');
+            Img.src = String(Reader.result || '');
+        };
+        Reader.onerror = () => OnDone('');
+        Reader.readAsDataURL(FileObj);
+    }
+
+    // Builds the default SVG profile avatar used when no custom profile picture is set.
+    BuildDefaultAvatarSvg() {
+        return '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
+            + '<circle cx="32" cy="23" r="11" fill="currentColor" opacity="0.9"/>'
+            + '<path d="M13 55C13 43.5 21.5 37 32 37C42.5 37 51 43.5 51 55" fill="currentColor" opacity="0.9"/>'
+            + '</svg>';
+    }
+
+    // Builds the wide Profile Card at the top of Stats with Banner, Avatar, You, Awards, Bio, Editor, and Privacy Disclaimer.
+    BuildProfileCard(Gamify, Games, OnRefresh) {
+        const Profile = typeof ValexLoadLocalProfile === 'function'
+            ? ValexLoadLocalProfile()
+            : { Bio: '', AvatarDataUrl: '', BannerDataUrl: '' };
+        const Card = document.createElement('div');
+        Card.className = 'ProfileCard';
+
+        // Builds the top banner area (custom image or default accent gradient).
+        const Banner = document.createElement('div');
+        Banner.className = 'ProfileCardBanner';
+        if (Profile.BannerDataUrl) {
+            Banner.style.backgroundImage = `url("${Profile.BannerDataUrl}")`;
+            Banner.classList.add('HasCustomBanner');
+        }
+        Card.appendChild(Banner);
+
+        // Builds the main profile card body.
+        const Body = document.createElement('div');
+        Body.className = 'ProfileCardBody';
+        const Header = document.createElement('div');
+        Header.className = 'ProfileCardHeader';
+
+        // Builds the default or custom profile picture.
+        const AvatarWrap = document.createElement('div');
+        AvatarWrap.className = 'ProfileCardAvatarWrap';
+        if (Profile.AvatarDataUrl) {
+            const Img = document.createElement('img');
+            Img.className = 'ProfileCardAvatarImg';
+            Img.src = Profile.AvatarDataUrl;
+            Img.alt = 'Your profile picture';
+            AvatarWrap.appendChild(Img);
+        } else {
+            AvatarWrap.innerHTML = this.BuildDefaultAvatarSvg();
+        }
+        Header.appendChild(AvatarWrap);
+
+        // Builds the identity block ("You", Rank Emblem, Level, Awards, and Edit Profile button).
+        const Identity = document.createElement('div');
+        Identity.className = 'ProfileCardIdentity';
+        const TopLine = document.createElement('div');
+        TopLine.className = 'ProfileCardTopLine';
+
+        const NameGroup = document.createElement('div');
+        NameGroup.className = 'NameWithBadgesRow';
+        const Info = Gamify ? Gamify.GetLevelInfo() : { Level: One, Rank: 'Novice', TotalXp: Zero, CurrentLevelXp: Zero, NextLevelXp: 100, ProgressPct: Zero };
+        const RankSlug = String(Info.Rank || 'Novice').replace(/\s+/g, '');
+        const EmblemImg = document.createElement('img');
+        EmblemImg.className = 'AcademyRankEmblem';
+        EmblemImg.src = `Assets/AcademyRankEmblems/${RankSlug}.svg`;
+        EmblemImg.alt = Info.Rank;
+        EmblemImg.addEventListener('error', () => {
+            EmblemImg.style.display = 'none';
+        });
+        NameGroup.appendChild(EmblemImg);
+        const NameEl = document.createElement('span');
+        NameEl.className = 'PlayerDisplayName ProfileCardName';
+        NameEl.textContent = 'You';
+        NameGroup.appendChild(NameEl);
+        const LevelBadge = document.createElement('span');
+        LevelBadge.className = 'Badge';
+        LevelBadge.textContent = `Lv ${Info.Level} · ${Info.Rank}`;
+        NameGroup.appendChild(LevelBadge);
+        TopLine.appendChild(NameGroup);
+
+        const EditBtn = document.createElement('button');
+        EditBtn.type = 'button';
+        EditBtn.className = 'SecondaryButton ProfileEditToggleBtn';
+        const EditIcon = document.createElement('i');
+        EditIcon.setAttribute('data-lucide', 'pencil');
+        const EditTxt = document.createElement('span');
+        EditTxt.textContent = 'Edit Profile';
+        EditBtn.appendChild(EditIcon);
+        EditBtn.appendChild(EditTxt);
+        TopLine.appendChild(EditBtn);
+        Identity.appendChild(TopLine);
+
+        // Builds the Awards row (pinned badges + unlocked Kingdom Slayer scythes + unlocked achievement count).
+        const AwardsRow = document.createElement('div');
+        AwardsRow.className = 'ProfileCardAwardsRow';
+        const Pinned = Gamify ? Gamify.GetPinnedBadgeObjects() : [];
+        for (let Idx = Zero; Idx < Pinned.length; Idx += One) {
+            const B = Pinned[Idx];
+            const Chip = document.createElement('span');
+            Chip.className = `PlayerBadgeChip Rarity_${B.Rarity}`;
+            Chip.title = `${B.Name}: ${B.Desc}`;
+            const BIcon = document.createElement('i');
+            BIcon.setAttribute('data-lucide', B.Icon);
+            const BTxt = document.createElement('span');
+            BTxt.textContent = B.Badge;
+            Chip.appendChild(BIcon);
+            Chip.appendChild(BTxt);
+            AwardsRow.appendChild(Chip);
+        }
+        const KingdomState = typeof ComputeValexKingdomProgress === 'function' ? ComputeValexKingdomProgress(Games) : null;
+        if (KingdomState && Array.isArray(KingdomState.Kingdoms)) {
+            for (let Idx = Zero; Idx < KingdomState.Kingdoms.length; Idx += One) {
+                const K = KingdomState.Kingdoms[Idx];
+                if (K.Cleared) {
+                    const ScytheChip = document.createElement('span');
+                    ScytheChip.className = 'PlayerBadgeChip Rarity_Epic';
+                    ScytheChip.title = `${K.SlayerName} — Conquered ${K.Name}`;
+                    const ScytheImg = document.createElement('img');
+                    ScytheImg.className = 'ProfileAwardScytheIcon';
+                    ScytheImg.src = K.ScytheSrc;
+                    ScytheImg.alt = K.SlayerName;
+                    const ScytheTxt = document.createElement('span');
+                    ScytheTxt.textContent = K.SlayerName;
+                    ScytheChip.appendChild(ScytheImg);
+                    ScytheChip.appendChild(ScytheTxt);
+                    AwardsRow.appendChild(ScytheChip);
+                }
+            }
+        }
+        const UnlockedCount = Gamify && Gamify.State && Array.isArray(Gamify.State.UnlockedIds) ? Gamify.State.UnlockedIds.length : Zero;
+        const TotalCount = typeof GamifyAchievements !== 'undefined' ? GamifyAchievements.length : 20;
+        const AwardCountChip = document.createElement('span');
+        AwardCountChip.className = 'BotTraitBadge';
+        AwardCountChip.textContent = `${UnlockedCount}/${TotalCount} Awards`;
+        AwardsRow.appendChild(AwardCountChip);
+        Identity.appendChild(AwardsRow);
+
+        // Builds the Bio paragraph.
+        const BioEl = document.createElement('div');
+        BioEl.className = Profile.Bio ? 'ProfileCardBio' : 'ProfileCardBio ProfileCardBioEmpty';
+        BioEl.textContent = Profile.Bio || 'No bio yet — click Edit Profile to add a bio, profile picture, or banner.';
+        Identity.appendChild(BioEl);
+        Header.appendChild(Identity);
+        Body.appendChild(Header);
+
+        // Builds the local-only privacy disclaimer.
+        const Disclaimer = document.createElement('div');
+        Disclaimer.className = 'ProfilePrivacyDisclaimer';
+        const LockIcon = document.createElement('i');
+        LockIcon.setAttribute('data-lucide', 'lock');
+        const DiscText = document.createElement('span');
+        DiscText.textContent = 'Private Local Profile: Your profile picture, banner, bio, and stats are stored strictly on your device and are only viewable by you.';
+        Disclaimer.appendChild(LockIcon);
+        Disclaimer.appendChild(DiscText);
+        Body.appendChild(Disclaimer);
+
+        // Builds the collapsible Edit Profile panel (Bio, Profile Picture, Banner).
+        const Editor = document.createElement('div');
+        Editor.className = 'ProfileEditorBox Hidden';
+        const BioLabel = document.createElement('label');
+        BioLabel.className = 'ProfileEditorLabel';
+        BioLabel.textContent = 'Bio (max 160 characters)';
+        const BioInput = document.createElement('textarea');
+        BioInput.className = 'TextInput ProfileBioTextarea';
+        BioInput.maxLength = 160;
+        BioInput.rows = Three;
+        BioInput.placeholder = 'Write a short note about your chess goals or favourite opening...';
+        BioInput.value = Profile.Bio || '';
+        Editor.appendChild(BioLabel);
+        Editor.appendChild(BioInput);
+
+        const MediaRow = document.createElement('div');
+        MediaRow.className = 'ProfileEditorMediaRow';
+
+        const AvatarInput = document.createElement('input');
+        AvatarInput.type = 'file';
+        AvatarInput.accept = 'image/*';
+        AvatarInput.className = 'Hidden';
+        AvatarInput.addEventListener('change', () => {
+            const FileObj = AvatarInput.files && AvatarInput.files[Zero];
+            if (!FileObj) {
+                return;
+            }
+            this.CompressProfileImageFile(FileObj, 255, 255, (DataUrl) => {
+                if (DataUrl && typeof ValexSaveLocalProfile === 'function') {
+                    ValexSaveLocalProfile({ AvatarDataUrl: DataUrl });
+                    if (typeof OnRefresh === 'function') {
+                        OnRefresh();
+                    }
+                }
+            });
+        });
+
+        const BannerInput = document.createElement('input');
+        BannerInput.type = 'file';
+        BannerInput.accept = 'image/*';
+        BannerInput.className = 'Hidden';
+        BannerInput.addEventListener('change', () => {
+            const FileObj = BannerInput.files && BannerInput.files[Zero];
+            if (!FileObj) {
+                return;
+            }
+            this.CompressProfileImageFile(FileObj, 950, 270, (DataUrl) => {
+                if (DataUrl && typeof ValexSaveLocalProfile === 'function') {
+                    ValexSaveLocalProfile({ BannerDataUrl: DataUrl });
+                    if (typeof OnRefresh === 'function') {
+                        OnRefresh();
+                    }
+                }
+            });
+        });
+
+        const SaveBioBtn = document.createElement('button');
+        SaveBioBtn.type = 'button';
+        SaveBioBtn.className = 'PrimaryButton';
+        SaveBioBtn.textContent = 'Save Bio';
+        SaveBioBtn.addEventListener('click', () => {
+            if (typeof ValexSaveLocalProfile === 'function') {
+                ValexSaveLocalProfile({ Bio: BioInput.value });
+            }
+            if (typeof OnRefresh === 'function') {
+                OnRefresh();
+            }
+        });
+
+        const UploadAvatarBtn = document.createElement('button');
+        UploadAvatarBtn.type = 'button';
+        UploadAvatarBtn.className = 'SecondaryButton';
+        UploadAvatarBtn.textContent = Profile.AvatarDataUrl ? 'Change Profile Picture' : 'Upload Profile Picture';
+        UploadAvatarBtn.addEventListener('click', () => AvatarInput.click());
+
+        const UploadBannerBtn = document.createElement('button');
+        UploadBannerBtn.type = 'button';
+        UploadBannerBtn.className = 'SecondaryButton';
+        UploadBannerBtn.textContent = Profile.BannerDataUrl ? 'Change Banner' : 'Upload Banner';
+        UploadBannerBtn.addEventListener('click', () => BannerInput.click());
+
+        MediaRow.appendChild(SaveBioBtn);
+        MediaRow.appendChild(UploadAvatarBtn);
+        MediaRow.appendChild(UploadBannerBtn);
+        if (Profile.AvatarDataUrl) {
+            const ClearAvatarBtn = document.createElement('button');
+            ClearAvatarBtn.type = 'button';
+            ClearAvatarBtn.className = 'DangerButton';
+            ClearAvatarBtn.textContent = 'Remove Picture';
+            ClearAvatarBtn.addEventListener('click', () => {
+                if (typeof ValexSaveLocalProfile === 'function') {
+                    ValexSaveLocalProfile({ AvatarDataUrl: '' });
+                }
+                if (typeof OnRefresh === 'function') {
+                    OnRefresh();
+                }
+            });
+            MediaRow.appendChild(ClearAvatarBtn);
+        }
+        if (Profile.BannerDataUrl) {
+            const ClearBannerBtn = document.createElement('button');
+            ClearBannerBtn.type = 'button';
+            ClearBannerBtn.className = 'DangerButton';
+            ClearBannerBtn.textContent = 'Remove Banner';
+            ClearBannerBtn.addEventListener('click', () => {
+                if (typeof ValexSaveLocalProfile === 'function') {
+                    ValexSaveLocalProfile({ BannerDataUrl: '' });
+                }
+                if (typeof OnRefresh === 'function') {
+                    OnRefresh();
+                }
+            });
+            MediaRow.appendChild(ClearBannerBtn);
+        }
+        Editor.appendChild(MediaRow);
+        Editor.appendChild(AvatarInput);
+        Editor.appendChild(BannerInput);
+        Body.appendChild(Editor);
+
+        EditBtn.addEventListener('click', () => {
+            Editor.classList.toggle('Hidden');
+        });
+
+        // Builds the Valex XP progress bar inside the Profile Card footer.
+        const XpMeta = document.createElement('div');
+        XpMeta.className = 'XpMetaRow';
+        const LeftXp = document.createElement('span');
+        LeftXp.className = 'InlineStreakBadge';
+        const XpImg = document.createElement('img');
+        XpImg.className = 'InlineStreakIcon';
+        XpImg.src = 'Assets/Icons/XpFlask.svg';
+        XpImg.alt = '';
+        const XpTxt = document.createElement('span');
+        XpTxt.textContent = `${Info.TotalXp} Valex XP`;
+        LeftXp.appendChild(XpImg);
+        LeftXp.appendChild(XpTxt);
+        const RightXp = document.createElement('span');
+        RightXp.textContent = `${Info.CurrentLevelXp} / ${Info.NextLevelXp} XP to Lv ${Info.Level + One}`;
+        XpMeta.appendChild(LeftXp);
+        XpMeta.appendChild(RightXp);
+        const Bar = document.createElement('div');
+        Bar.className = 'XpProgressBar';
+        const Fill = document.createElement('div');
+        Fill.className = 'XpProgressFill';
+        Fill.style.width = `${Info.ProgressPct}%`;
+        Bar.appendChild(Fill);
+        Body.appendChild(XpMeta);
+        Body.appendChild(Bar);
+
+        Card.appendChild(Body);
+        return Card;
+    }
+
+    // Builds the Kingdoms Campaign section listing all 4 Kingdoms, progress bars, bots defeated, and Slayer Scythes.
+    BuildKingdomsSection(Games) {
+        const KingdomState = typeof ComputeValexKingdomProgress === 'function' ? ComputeValexKingdomProgress(Games) : null;
+        if (!KingdomState || !Array.isArray(KingdomState.Kingdoms)) {
+            return null;
+        }
+        const Section = document.createElement('div');
+        Section.className = 'StatsSectionBox';
+        const Title = document.createElement('div');
+        Title.className = 'StatsSectionTitle';
+        Title.textContent = 'Bot Kingdoms Campaign';
+        Section.appendChild(Title);
+
+        const Grid = document.createElement('div');
+        Grid.className = 'StatsKingdomsGrid';
+        for (let Idx = Zero; Idx < KingdomState.Kingdoms.length; Idx += One) {
+            const K = KingdomState.Kingdoms[Idx];
+            const Card = document.createElement('div');
+            Card.className = K.Cleared ? 'StatsKingdomCard KingdomCleared' : 'StatsKingdomCard';
+
+            const Top = document.createElement('div');
+            Top.className = 'StatsKingdomTop';
+            const FlagImg = document.createElement('img');
+            FlagImg.className = 'KingdomFlagImg';
+            FlagImg.src = K.FlagSrc;
+            FlagImg.alt = K.Name;
+            const Info = document.createElement('div');
+            Info.className = 'StatsKingdomInfo';
+            const Name = document.createElement('div');
+            Name.className = 'StatsKingdomName';
+            Name.textContent = K.Name;
+            const Band = document.createElement('div');
+            Band.className = 'StatsKingdomBand';
+            Band.textContent = `${K.EloLabel} · ${K.Cleared ? `${K.SlayerName} ✓` : `${K.DefeatedCount}/${K.TotalCount} defeated`}`;
+            Info.appendChild(Name);
+            Info.appendChild(Band);
+
+            const ScytheImg = document.createElement('img');
+            ScytheImg.className = K.Cleared ? 'StatsKingdomScythe' : 'StatsKingdomScythe LockedScythe';
+            ScytheImg.src = K.ScytheSrc;
+            ScytheImg.alt = K.SlayerName;
+            ScytheImg.title = K.Cleared ? `${K.SlayerName} Unlocked` : `Defeat all 7 bots to unlock ${K.SlayerName}`;
+
+            Top.appendChild(FlagImg);
+            Top.appendChild(Info);
+            Top.appendChild(ScytheImg);
+            Card.appendChild(Top);
+
+            const BarWrap = document.createElement('div');
+            BarWrap.className = 'StatsKingdomBarWrap';
+            const BarFill = document.createElement('div');
+            BarFill.className = 'StatsKingdomBarFill';
+            const Pct = K.TotalCount > Zero ? Math.round((K.DefeatedCount / K.TotalCount) * StatsPercentFull) : Zero;
+            BarFill.style.width = `${Pct}%`;
+            BarWrap.appendChild(BarFill);
+            Card.appendChild(BarWrap);
+
+            const BotsRow = document.createElement('div');
+            BotsRow.className = 'StatsKingdomBotsRow';
+            for (let BIdx = Zero; BIdx < K.Elos.length; BIdx += One) {
+                const BotElo = K.Elos[BIdx];
+                const Defeated = KingdomState.DefeatedSet.has(BotElo);
+                const Pill = document.createElement('span');
+                Pill.className = Defeated ? 'StatsKingdomBotChip BotDefeated' : 'StatsKingdomBotChip';
+                const BotLabel = typeof GetBotName === 'function' ? GetBotName(BotElo) : String(BotElo);
+                Pill.textContent = Defeated ? `${BotLabel} ✓` : BotLabel;
+                BotsRow.appendChild(Pill);
+            }
+            Card.appendChild(BotsRow);
+            Grid.appendChild(Card);
+        }
+        Section.appendChild(Grid);
+        return Section;
     }
 
     // Builds the reusable "You [BADGE][BADGE]" Profile & XP banner used in Settings and Stats.
