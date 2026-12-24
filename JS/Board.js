@@ -58,6 +58,7 @@ class BoardView {
         this.EnPassantSquare = null;
         this.FogVisibleSet = null;
         this.Flipped = false;
+        this.RenderedFlipped = null;
         this.Interactive = false;
         this.ArrowSvgElement = null;
         this.GridElement = null;
@@ -178,47 +179,56 @@ class BoardView {
         this.Flipped = Boolean(IsFlipped);
     }
 
-    // Rebuilds the board grid DOM with SVG pieces, arrow overlay, and coordinate labels.
+    // Updates the board grid in-place (rebuilding DOM only on first mount or board flip) to prevent mobile/desktop flicker.
     Render(LegalMoves, LastMove) {
-        // Updates stored move lists and clears the root container.
+        // Updates stored move lists and decides whether a full mount or in-place patch is needed.
         this.LegalMoves = LegalMoves || [];
         this.LastMove = LastMove || null;
-        this.Root.innerHTML = '';
+        const NeedsFullMount = !this.GridElement
+            || !this.PanelElement
+            || !this.Root.contains(this.PanelElement)
+            || this.RenderedFlipped !== this.Flipped;
 
-        // Creates the outer panel, board stage wrapper, and 8x8 grid element.
-        const Panel = document.createElement('div');
-        Panel.className = this.BoardMood ? `Panel ${this.BoardMood}` : 'Panel';
-        this.PanelElement = Panel;
-        const Stage = document.createElement('div');
-        Stage.className = 'BoardStage';
-        Stage.addEventListener('contextmenu', (Event) => Event.preventDefault());
-        const Grid = document.createElement('div');
-        Grid.className = 'Grid';
-        this.GridElement = Grid;
+        if (NeedsFullMount) {
+            this.Root.innerHTML = '';
+            const Panel = document.createElement('div');
+            Panel.className = this.BoardMood ? `Panel ${this.BoardMood}` : 'Panel';
+            this.PanelElement = Panel;
+            const Stage = document.createElement('div');
+            Stage.className = 'BoardStage';
+            Stage.addEventListener('contextmenu', (Event) => Event.preventDefault());
+            const Grid = document.createElement('div');
+            Grid.className = 'Grid';
+            this.GridElement = Grid;
 
-        // Populates all 64 squares according to current board orientation.
-        for (let VisualRow = Zero; VisualRow < Eight; VisualRow += One) {
-            for (let VisualCol = Zero; VisualCol < Eight; VisualCol += One) {
-                const RankIndex = this.Flipped ? (Seven - VisualRow) : VisualRow;
-                const FileIndex = this.Flipped ? (Seven - VisualCol) : VisualCol;
-                const Cell = this.BuildSquareCell(RankIndex, FileIndex, VisualRow, VisualCol);
-                Grid.appendChild(Cell);
+            // Populates all 64 squares according to current board orientation.
+            for (let VisualRow = Zero; VisualRow < Eight; VisualRow += One) {
+                for (let VisualCol = Zero; VisualCol < Eight; VisualCol += One) {
+                    const RankIndex = this.Flipped ? (Seven - VisualRow) : VisualRow;
+                    const FileIndex = this.Flipped ? (Seven - VisualCol) : VisualCol;
+                    const Cell = this.BuildSquareCell(RankIndex, FileIndex, VisualRow, VisualCol);
+                    Grid.appendChild(Cell);
+                }
             }
+
+            // Creates the SVG arrow layer and 2D physics canvas overlay.
+            this.ArrowSvgElement = this.BuildArrowLayer();
+            this.PhysicsCanvas = document.createElement('canvas');
+            this.PhysicsCanvas.className = 'PhysicsLayer';
+            Stage.appendChild(Grid);
+            Stage.appendChild(this.ArrowSvgElement);
+            Stage.appendChild(this.PhysicsCanvas);
+            Panel.appendChild(Stage);
+            Panel.appendChild(this.BuildBoardHintBar());
+            this.Root.appendChild(Panel);
+            this.RenderedFlipped = this.Flipped;
+            if (this.Physics) {
+                this.Physics.AttachCanvas(this.PhysicsCanvas);
+            }
+        } else {
+            this.PatchSquaresInPlace();
         }
 
-        // Creates the SVG arrow layer and 2D physics canvas overlay.
-        this.ArrowSvgElement = this.BuildArrowLayer();
-        this.PhysicsCanvas = document.createElement('canvas');
-        this.PhysicsCanvas.className = 'PhysicsLayer';
-        Stage.appendChild(Grid);
-        Stage.appendChild(this.ArrowSvgElement);
-        Stage.appendChild(this.PhysicsCanvas);
-        Panel.appendChild(Stage);
-        Panel.appendChild(this.BuildBoardHintBar());
-        this.Root.appendChild(Panel);
-        if (this.Physics) {
-            this.Physics.AttachCanvas(this.PhysicsCanvas);
-        }
         this.RenderArrows();
         if (this.AnimateNextMove && this.Physics && this.LastMove) {
             const TargetSq = this.LastMove.slice(Two, Four);
@@ -236,6 +246,63 @@ class BoardView {
             }
         }
         this.AnimateNextMove = false;
+    }
+
+    // Reconciles all 64 existing square cells in-place without tearing down unchanged piece images.
+    PatchSquaresInPlace() {
+        if (!this.GridElement) {
+            return;
+        }
+        const Cells = this.GridElement.children;
+        const LastFrom = this.LastMove ? this.LastMove.slice(Zero, Two) : '';
+        const LastTo = this.LastMove ? this.LastMove.slice(Two, Four) : '';
+        const PremoveFrom = this.Premove ? this.Premove.slice(Zero, Two) : '';
+        const PremoveTo = this.Premove ? this.Premove.slice(Two, Four) : '';
+
+        for (let Index = Zero; Index < Cells.length; Index += One) {
+            const Cell = Cells[Index];
+            const SquareName = Cell.dataset.square;
+            Cell.classList.toggle('LastMove', Boolean(this.LastMove && (SquareName === LastFrom || SquareName === LastTo)));
+            Cell.classList.toggle('PremoveSquare', Boolean(this.Premove && (SquareName === PremoveFrom || SquareName === PremoveTo)));
+            Cell.classList.toggle('PuzzleHintSquare', this.HintSquare === SquareName);
+            Cell.classList.toggle('CaptureImpact', Boolean(this.AnimateNextMove && this.LastMoveWasCapture && SquareName === LastTo));
+            Cell.classList.toggle('Selected', this.Selected === SquareName);
+            Cell.classList.toggle('KingInCheck', this.CheckedKingSquare === SquareName);
+
+            const IsFogHidden = this.FogVisibleSet !== null && !this.FogVisibleSet.has(SquareName);
+            Cell.classList.toggle('FogHiddenSquare', IsFogHidden);
+            Cell.classList.remove('Dot');
+            Cell.classList.remove('CaptureHint');
+            this.AddTargets(Cell, SquareName);
+
+            const NextGlyph = IsFogHidden ? '' : this.PieceAt(SquareName);
+            const NextSrc = NextGlyph ? (PieceAssetPaths[NextGlyph] || '') : '';
+            const ExistingImg = Cell.querySelector('img.PieceImage');
+            const IsLandingPiece = Boolean(this.AnimateNextMove && this.LastMove && SquareName === LastTo);
+            const IsCheckmatedHere = this.CheckmatedKingSquare === SquareName;
+
+            if (!NextGlyph || !NextSrc) {
+                if (ExistingImg) {
+                    ExistingImg.remove();
+                }
+                continue;
+            }
+
+            const IsPremovePiece = !this.Interactive && this.PremoveColor !== null && this.IsPieceOfColor(NextGlyph, this.PremoveColor);
+            const CanDrag = (this.Interactive && this.LegalMoves.some((Item) => Item.slice(Zero, Two) === SquareName)) || IsPremovePiece;
+
+            if (ExistingImg && ExistingImg.dataset.piece === NextGlyph && ExistingImg.dataset.src === NextSrc && !IsLandingPiece && !IsCheckmatedHere) {
+                ExistingImg.draggable = CanDrag;
+                ExistingImg.dataset.canDrag = CanDrag ? '1' : '0';
+                ExistingImg.classList.remove('Dragging');
+                continue;
+            }
+
+            if (ExistingImg) {
+                ExistingImg.remove();
+            }
+            this.AddPiece(Cell, SquareName);
+        }
     }
 
     // Builds the subtle footer bar beneath the board with drag hints and Flip Board button.
@@ -791,11 +858,14 @@ class BoardView {
         }
         ImageElement.src = AssetPath;
         ImageElement.alt = GlyphKey;
+        ImageElement.dataset.piece = GlyphKey;
+        ImageElement.dataset.src = AssetPath;
         const IsPremovePiece = !this.Interactive && this.PremoveColor !== null && this.IsPieceOfColor(GlyphKey, this.PremoveColor);
         const CanDrag = (this.Interactive && this.LegalMoves.some((Item) => Item.slice(Zero, Two) === SquareName)) || IsPremovePiece;
         ImageElement.draggable = CanDrag;
+        ImageElement.dataset.canDrag = CanDrag ? '1' : '0';
         ImageElement.addEventListener('dragstart', (Event) => {
-            if (!CanDrag) {
+            if (ImageElement.dataset.canDrag !== '1') {
                 Event.preventDefault();
                 return;
             }
@@ -809,15 +879,15 @@ class BoardView {
         ImageElement.addEventListener('dragend', () => {
             ImageElement.classList.remove('Dragging');
         });
-        this.BindPieceTouchEvents(ImageElement, SquareName, CanDrag);
+        this.BindPieceTouchEvents(ImageElement, SquareName);
         Cell.appendChild(ImageElement);
     }
 
     // Attaches touchstart, touchmove, and touchend handlers for mobile finger drag-and-drop.
-    BindPieceTouchEvents(ImageElement, SquareName, CanDrag) {
+    BindPieceTouchEvents(ImageElement, SquareName) {
         // Starts tracking a finger drag when touching a movable piece.
         ImageElement.addEventListener('touchstart', (Event) => {
-            if (!CanDrag || !Event.touches || Event.touches.length !== One) {
+            if (ImageElement.dataset.canDrag !== '1' || !Event.touches || Event.touches.length !== One) {
                 return;
             }
             const Touch = Event.touches[Zero];

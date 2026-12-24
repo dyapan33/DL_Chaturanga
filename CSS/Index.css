@@ -2227,6 +2227,35 @@ a.DangerButton {
     margin-top: var(--LineMarginTop);
 }
 
+#PromotionPanel {
+    position: fixed;
+    inset: var(--Zero);
+    z-index: 65;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 15px;
+    background: var(--OverlayBackdrop);
+    backdrop-filter: blur(var(--ModalBlurRadius));
+    -webkit-backdrop-filter: blur(var(--ModalBlurRadius));
+}
+
+#PromotionPanel.Hidden {
+    display: none !important;
+}
+
+#PromotionPanel .Panel {
+    width: var(--FullPercent);
+    max-width: 355px;
+    text-align: center;
+    animation: ModalCardPop var(--MediumTransition) ease-out;
+    box-shadow: var(--Zero) var(--ShadowBlur) var(--GlowSpread) var(--ShadowDark);
+}
+
+#PromotionPanel .Panel h3 {
+    justify-content: center;
+}
+
 .PromotionButton {
     flex: var(--One);
     padding: var(--SmallButtonPad);
