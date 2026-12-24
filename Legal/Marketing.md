@@ -15,7 +15,7 @@ Avoid unsubstantiated outcome promises (such as *"guaranteed to boost your Elo"*
 | **Ratings (`Valex Elo` & `Elo (FIDE Formula)`)** | *"Get an official FIDE rating"* / *"Accurate FIDE Elo"* | *"Track an unofficial local rating estimate (`Valex Elo`) alongside an unofficial rating calculated using the published FIDE Elo formula (unaffiliated with FIDE)."* |
 | **Game Reviews & Analysis** | *"Grandmaster-level game review that makes you a master"* | *"Move-by-move automated game reviews powered by a local in-browser chess engine, with plain-English move descriptions, accuracy estimates, and blunder practice."* |
 | **Optional AI Coach** | *"Your personal AI Grandmaster who never makes mistakes"* | *"Optional, opt-in AI coaching explanations and custom practice lessons grounded in engine analysis. Automated coaching can occasionally be imperfect and is for educational practice only."* |
-| **Interactive Academy (Lessons & Openings)** | *"Guaranteed zero-to-hero rating jump"* | *"40 structured interactive chess lessons, 12 interactive opening courses (3 per Elo band), and an optional Chess Basics starter guide, organised across 4 rating bands."* |
+| **Interactive Academy (Lessons, Openings & Theory Lab)** | *"Guaranteed zero-to-hero rating jump"* | *"40 structured interactive chess lessons, 12 in-depth opening courses (3 per Elo band), a 21-topic Chess Theory Lab (Endgame, Tactical, and Positional theory), and an optional Chess Basics starter guide."* |
 | **Multiplayer & Tournaments** | *"Cheat-proof competitive ladder"* | *"Peer-to-peer online rooms, public matchmaking, and host-run knockout tournaments with local on-device Fair Play checks and 1-click player blocking."* |
 
 ---

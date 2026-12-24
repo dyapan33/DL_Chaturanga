@@ -158,7 +158,9 @@
         </aside>
 
         <main id="WorkspaceLayout" class="Layout PreGameLayout">
+            <div id="MobileSheetBackdrop" class="MobileSheetBackdrop MobileOnly Hidden" aria-hidden="true"></div>
             <section id="BoardColumn" class="BoardColumn Hidden">
+                <div id="MobileTopStrip" class="MobileTopStrip MobileOnly Hidden"></div>
                 <div class="BoardWithEvalRow">
                     <div id="EvalBar" class="EvalBar Hidden" aria-label="Position evaluation">
                         <div id="EvalBarFill" class="EvalBarFill"></div>
@@ -167,12 +169,20 @@
                     </div>
                     <div id="BoardPanel"></div>
                 </div>
+                <div id="MobileBottomDock" class="MobileBottomDock MobileOnly Hidden"></div>
                 <div id="BoardReviewBar" class="BoardReviewBar Hidden"></div>
                 <div id="PromotionPanel" class="Hidden"></div>
                 <div id="DrawOfferPanel" class="Hidden"></div>
             </section>
 
             <aside id="SideColumn" class="SideColumn">
+                <div id="MobileSheetHeader" class="MobileSheetHeader MobileOnly Hidden">
+                    <span id="MobileSheetTitle" class="MobileSheetTitle">Details</span>
+                    <button id="MobileSheetCloseButton" class="SecondaryButton MobileSheetCloseBtn" type="button" aria-label="Close panel">
+                        <i data-lucide="x"></i>
+                        <span>Close</span>
+                    </button>
+                </div>
                 <div id="OpponentBanner" class="Hidden"></div>
                 <div id="BotSelector"></div>
                 <div id="GamesArchivePanel" class="Hidden"></div>
@@ -246,6 +256,7 @@
     <script src="JS/StatsDashboard.js"></script>
     <script src="JS/DrillsAndExplorer.js"></script>
     <script src="JS/LessonCatalog.js"></script>
+    <script src="JS/TheoryLab.js"></script>
     <script src="JS/Lessons.js"></script>
     <script src="JS/AiCoach.js"></script>
     <script src="JS/GameReview.js"></script>

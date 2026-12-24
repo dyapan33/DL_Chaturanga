@@ -858,7 +858,7 @@ class LessonManager {
     // Checks whether LessonId is unlocked (standalone basics, AI lessons, Elo/Test-Out band starts, or linear completion).
     IsLessonUnlocked(LessonId, CurrentElo) {
         // Unlocks standalone basics and AI lessons immediately, band starters via Elo/Test-Out, and subsequent lessons linearly.
-        if (LessonId === 'basics_piece_movement' || String(LessonId || '').startsWith('ai_')) {
+        if (LessonId === 'basics_piece_movement' || String(LessonId || '').startsWith('ai_') || String(LessonId || '').startsWith('th_')) {
             return true;
         }
         if (String(LessonId || '').startsWith('op_')) {
@@ -1020,21 +1020,72 @@ class LessonManager {
         return { Completed: Completed, Total: Total, Percent: Percent };
     }
 
+    // Returns the 3 Chess Theory Lab categories (21 topics) with synthesized Board Movies.
+    GetTheoryCourses() {
+        if (typeof TheoryLabCourses === 'undefined' || !Array.isArray(TheoryLabCourses)) {
+            return [];
+        }
+        return TheoryLabCourses.map((Course) => {
+            const ClonedLessons = (Course.Lessons || []).map((Lesson) => {
+                if (!Lesson.Movie || Lesson.Movie.length === Zero) {
+                    Lesson.Movie = this.SynthesizeBoardMovie(Lesson, Course);
+                }
+                return Lesson;
+            });
+            return Object.assign({}, Course, { Lessons: ClonedLessons });
+        });
+    }
+
+    // Finds a Theory Lab lesson entry by LessonId across all 3 theory categories.
+    FindTheoryLessonEntry(LessonId) {
+        const TheoryCourses = this.GetTheoryCourses();
+        for (let CIdx = Zero; CIdx < TheoryCourses.length; CIdx += One) {
+            const Course = TheoryCourses[CIdx];
+            for (let LIdx = Zero; LIdx < Course.Lessons.length; LIdx += One) {
+                if (Course.Lessons[LIdx].Id === LessonId) {
+                    return { CourseIndex: CIdx, Course: Course, Lesson: Course.Lessons[LIdx], LessonIndex: LIdx };
+                }
+            }
+        }
+        return null;
+    }
+
+    // Computes completion counts and percentage for a Theory Lab category.
+    GetTheoryCourseProgress(CourseIndex) {
+        const TheoryCourses = this.GetTheoryCourses();
+        const Course = TheoryCourses[CourseIndex];
+        if (!Course || !Course.Lessons) {
+            return { Completed: Zero, Total: Zero, Percent: Zero };
+        }
+        const Total = Course.Lessons.length;
+        let Completed = Zero;
+        for (let Index = Zero; Index < Total; Index += One) {
+            if (this.IsLessonCompleted(Course.Lessons[Index].Id)) {
+                Completed += One;
+            }
+        }
+        const Percent = Total > Zero ? Math.round((Completed / Total) * LessonPercentFull) : Zero;
+        return { Completed: Completed, Total: Total, Percent: Percent };
+    }
+
     // Returns the course and lesson entry matching LessonId.
     FindLessonEntry(LessonId) {
-        // Checks standalone basics and opening courses first, then searches FlatLessons for LessonId.
+        // Checks standalone basics, opening courses, and theory lab first, then searches FlatLessons for LessonId.
         if (LessonId === 'basics_piece_movement') {
             return this.GetStandaloneBasicsEntry();
         }
         if (String(LessonId || '').startsWith('op_')) {
             return this.FindOpeningLessonEntry(LessonId);
         }
+        if (String(LessonId || '').startsWith('th_')) {
+            return this.FindTheoryLessonEntry(LessonId);
+        }
         return this.FlatLessons.find((Item) => Item.Lesson.Id === LessonId) || null;
     }
 
     // Returns the next lesson entry immediately following LessonId, or null at the end.
     GetNextLessonEntry(LessonId) {
-        // Advances within opening courses for op_* lessons, otherwise uses linear curriculum order.
+        // Advances within opening courses for op_* lessons, theory lab for th_* lessons, or linear curriculum order.
         if (String(LessonId || '').startsWith('op_')) {
             const OpeningCourses = this.GetOpeningCourses();
             const FlatOpenings = [];
@@ -1046,6 +1097,18 @@ class LessonManager {
             }
             const OpIdx = FlatOpenings.findIndex((Item) => Item.Lesson.Id === LessonId);
             return (OpIdx >= Zero && OpIdx + One < FlatOpenings.length) ? FlatOpenings[OpIdx + One] : null;
+        }
+        if (String(LessonId || '').startsWith('th_')) {
+            const TheoryCourses = this.GetTheoryCourses();
+            const FlatTheory = [];
+            for (let CIdx = Zero; CIdx < TheoryCourses.length; CIdx += One) {
+                const Course = TheoryCourses[CIdx];
+                for (let LIdx = Zero; LIdx < Course.Lessons.length; LIdx += One) {
+                    FlatTheory.push({ CourseIndex: CIdx, Course: Course, Lesson: Course.Lessons[LIdx] });
+                }
+            }
+            const ThIdx = FlatTheory.findIndex((Item) => Item.Lesson.Id === LessonId);
+            return (ThIdx >= Zero && ThIdx + One < FlatTheory.length) ? FlatTheory[ThIdx + One] : null;
         }
         const FlatIndex = this.FlatLessons.findIndex((Item) => Item.Lesson.Id === LessonId);
         if (FlatIndex < Zero || FlatIndex + One >= this.FlatLessons.length) {

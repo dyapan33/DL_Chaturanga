@@ -884,6 +884,28 @@ select:focus {
     transform: translateX(var(--FullPercent));
 }
 
+.ModeTabs.ThreeTabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(var(--Zero), var(--FullFr)));
+}
+
+.ModeTabs.ThreeTabs::before {
+    width: calc((var(--FullPercent) - var(--CoordOffsetY) - var(--CoordOffsetY)) / var(--Three));
+}
+
+.ModeTabs.ThreeTabs .ModeTabButton {
+    white-space: nowrap;
+    padding: var(--SmallButtonPad) 7px;
+}
+
+.ModeTabs.ThreeTabs.SlideSecond::before {
+    transform: translateX(var(--FullPercent));
+}
+
+.ModeTabs.ThreeTabs.SlideThird::before {
+    transform: translateX(calc(var(--FullPercent) + var(--FullPercent)));
+}
+
 .ModeTabs.FourTabs::before {
     width: calc((var(--FullPercent) - var(--CoordOffsetY) - var(--CoordOffsetY)) / (var(--Three) + var(--One)));
 }

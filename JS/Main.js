@@ -211,6 +211,18 @@ class Controller {
         this.ReviewAutoPlaying = false;
         this.ReviewAutoTimerId = null;
         this.BoardReviewBarBox = document.getElementById('BoardReviewBar');
+        this.MobileTopStripBox = document.getElementById('MobileTopStrip');
+        this.MobileBottomDockBox = document.getElementById('MobileBottomDock');
+        this.MobileSheetBackdropBox = document.getElementById('MobileSheetBackdrop');
+        this.MobileSheetHeaderBox = document.getElementById('MobileSheetHeader');
+        this.MobileSheetTitleBox = document.getElementById('MobileSheetTitle');
+        this.MobileSheetCloseBtn = document.getElementById('MobileSheetCloseButton');
+        if (this.MobileSheetBackdropBox) {
+            this.MobileSheetBackdropBox.addEventListener('click', () => this.CloseMobileSheet());
+        }
+        if (this.MobileSheetCloseBtn) {
+            this.MobileSheetCloseBtn.addEventListener('click', () => this.CloseMobileSheet());
+        }
         this.StreakToastBox = document.getElementById('StreakToast');
         this.StreakToastTimerId = null;
         this.StopReviewLineReplay();
@@ -619,6 +631,8 @@ class Controller {
         this.Status.SetRoomCode('');
         this.Status.SetOpeningName('');
         this.Status.SetMessage('');
+        this.CloseMobileSheet();
+        this.SyncMobileBoardShell();
         this.OpponentName = '';
         this.TimeControlSeconds = Zero;
         this.IncrementSeconds = Zero;
@@ -5063,6 +5077,7 @@ class Controller {
         if (this.QueuedPremove && this.IsLocalPlayerTurn() && !NewState.GameOver && !this.InPuzzleMode) {
             this.TryExecuteQueuedPremove(NewState);
         }
+        this.SyncMobileBoardShell();
 
         // Configures action buttons for Sandbox mode, finished games, or active matches.
         if (NewState.IsSandbox) {
@@ -6445,10 +6460,15 @@ class Controller {
         Panel.appendChild(NextRow);
         this.PuzzleBox.appendChild(Panel);
         this.RefreshIcons();
+        this.SyncMobileBoardShell();
     }
 
     // Handles dropping a dragged piece from FromSquare onto ToSquare.
     HandlePieceDrop(FromSquare, ToSquare) {
+        // Blocks manual board moves during watch-only Lesson Board Movies.
+        if (this.LessonPhase === 'movie') {
+            return;
+        }
         // Routes drops to Retry Mistake mode when practicing a blunder from Game Review.
         if (this.RetryMistakeState && FromSquare !== ToSquare) {
             this.AttemptRetryMistakeMove(FromSquare, ToSquare);
@@ -6496,6 +6516,10 @@ class Controller {
 
     // Handles clicks on any of the 64 chess board squares.
     HandleSquareClick(SquareName) {
+        // Blocks manual board clicks during watch-only Lesson Board Movies.
+        if (this.LessonPhase === 'movie') {
+            return;
+        }
         // Routes square clicks to Retry Mistake mode when practicing a blunder from Game Review.
         if (this.RetryMistakeState) {
             this.HandleRetryMistakeClick(SquareName);
@@ -6844,6 +6868,359 @@ class Controller {
         }
         this.BoardReviewBarBox.appendChild(Summary);
         this.RefreshIcons();
+        this.SyncMobileBoardShell();
+    }
+
+    // Opens the mobile slide-up bottom sheet revealing the full SideColumn panel (Details, Ask Coach, or Moves).
+    OpenMobileSheet(TitleText) {
+        if (!this.WorkspaceLayout) {
+            return;
+        }
+        if (this.MobileSheetTitleBox) {
+            this.MobileSheetTitleBox.textContent = TitleText || 'Details';
+        }
+        if (this.MobileSheetHeaderBox) {
+            this.MobileSheetHeaderBox.classList.remove('Hidden');
+        }
+        if (this.MobileSheetBackdropBox) {
+            this.MobileSheetBackdropBox.classList.remove('Hidden');
+        }
+        this.WorkspaceLayout.classList.add('MobileSheetOpen');
+        this.RefreshIcons();
+    }
+
+    // Closes the mobile slide-up bottom sheet and returns to the zero-scroll board view.
+    CloseMobileSheet() {
+        if (this.WorkspaceLayout) {
+            this.WorkspaceLayout.classList.remove('MobileSheetOpen');
+        }
+        if (this.MobileSheetHeaderBox) {
+            this.MobileSheetHeaderBox.classList.add('Hidden');
+        }
+        if (this.MobileSheetBackdropBox) {
+            this.MobileSheetBackdropBox.classList.add('Hidden');
+        }
+    }
+
+    // Builds the compact mobile Top Strip and sticky Bottom Dock for Game Reviews, Active Lessons, Live Games, and Puzzles (leaving Tools scrolling normally).
+    SyncMobileBoardShell() {
+        if (!this.WorkspaceLayout || !this.MobileTopStripBox || !this.MobileBottomDockBox) {
+            return;
+        }
+        const BoardVisible = Boolean(this.BoardColumnBox && !this.BoardColumnBox.classList.contains('Hidden'));
+        const IsTools = Boolean(this.ToolsMode);
+        const IsReview = Boolean(this.ActiveReviewReport);
+        const IsActiveLesson = Boolean(this.LessonPhase && this.LessonPhase !== 'roadmap');
+        const IsPuzzle = Boolean(this.InPuzzleMode);
+        const IsLiveGame = Boolean(this.GameStarted && !IsTools && !IsReview && !IsActiveLesson && !IsPuzzle && !(this.State && this.State.IsSandbox));
+        const UseZeroScroll = BoardVisible && !IsTools && (IsReview || IsActiveLesson || IsPuzzle || IsLiveGame);
+
+        this.WorkspaceLayout.classList.toggle('MobileZeroScrollMode', UseZeroScroll);
+        if (!UseZeroScroll) {
+            this.MobileTopStripBox.classList.add('Hidden');
+            this.MobileBottomDockBox.classList.add('Hidden');
+            this.MobileTopStripBox.innerHTML = '';
+            this.MobileBottomDockBox.innerHTML = '';
+            this.CloseMobileSheet();
+            return;
+        }
+
+        this.MobileTopStripBox.classList.remove('Hidden');
+        this.MobileBottomDockBox.classList.remove('Hidden');
+        this.MobileTopStripBox.innerHTML = '';
+        this.MobileBottomDockBox.innerHTML = '';
+
+        const MakeDockBtn = (Label, ClassName, IconName, OnClick, IsIconOnly, IsDisabled) => {
+            const Btn = document.createElement('button');
+            Btn.type = 'button';
+            Btn.className = ClassName + (IsIconOnly ? ' MobileDockIconBtn' : '');
+            Btn.disabled = Boolean(IsDisabled);
+            if (IconName) {
+                const Ic = document.createElement('i');
+                Ic.setAttribute('data-lucide', IconName);
+                Btn.appendChild(Ic);
+            }
+            if (!IsIconOnly && Label) {
+                const Sp = document.createElement('span');
+                Sp.textContent = Label;
+                Btn.appendChild(Sp);
+            } else if (Label) {
+                Btn.setAttribute('aria-label', Label);
+                Btn.title = Label;
+            }
+            Btn.addEventListener('click', OnClick);
+            return Btn;
+        };
+
+        const MakeFlipBtn = () => MakeDockBtn('Flip Board', 'SecondaryButton', 'repeat', () => {
+            if (!this.Board) {
+                return;
+            }
+            this.Board.SetFlipped(!this.Board.Flipped);
+            this.Board.Render(this.Board.LegalMoves, this.Board.LastMove);
+            if (typeof this.Board.OnFlipBoard === 'function') {
+                this.Board.OnFlipBoard(this.Board.Flipped);
+            }
+        }, true, false);
+
+        // 1. Game Review Mobile Shell
+        if (IsReview) {
+            const SourceState = this.ReviewingGame || this.State;
+            const MaxIdx = SourceState && SourceState.Frames ? SourceState.Frames.length - One : Zero;
+            const MoveReview = this.ActiveReviewReport.MoveReviews[this.ViewedFrameIndex] || null;
+            const TopRow = document.createElement('div');
+            TopRow.className = 'MobileTopStripRow';
+            const LeftTitle = document.createElement('span');
+            LeftTitle.className = 'MobileTopStripTitle';
+            LeftTitle.textContent = MoveReview
+                ? `${MoveReview.MoveNumber}${MoveReview.IsWhiteMove ? '.' : '...'} ${MoveReview.PlayedSan}`
+                : 'Game Review';
+            TopRow.appendChild(LeftTitle);
+            if (MoveReview && MoveReview.Classification) {
+                const Pill = document.createElement('span');
+                Pill.className = `ReviewClassPill ${MoveReview.Classification.CssClass || ''}`;
+                Pill.textContent = MoveReview.Classification.Label;
+                TopRow.appendChild(Pill);
+            }
+            const Desc = document.createElement('div');
+            Desc.className = 'MobileTopStripText';
+            Desc.textContent = MoveReview
+                ? (MoveReview.AiCoachText || MoveReview.CoachText || `Best: ${MoveReview.BestMoveSan || '—'}`).replace(/\*\*/g, '')
+                : `White ${this.ActiveReviewReport.WhiteAccuracy}% · Black ${this.ActiveReviewReport.BlackAccuracy}% — tap Next to step through.`;
+            this.MobileTopStripBox.appendChild(TopRow);
+            this.MobileTopStripBox.appendChild(Desc);
+            this.MobileTopStripBox.onclick = () => this.OpenMobileSheet('Game Review Details');
+
+            const DockRow = document.createElement('div');
+            DockRow.className = 'MobileDockRow';
+            DockRow.appendChild(MakeDockBtn('Prev', 'SecondaryButton', 'chevron-left', () => this.JumpToMoveFrame(Math.max(Zero, this.ViewedFrameIndex - One)), false, this.ViewedFrameIndex <= Zero));
+            DockRow.appendChild(MakeDockBtn(this.ReviewAutoPlaying ? 'Pause' : 'Play', 'PrimaryButton', this.ReviewAutoPlaying ? 'pause' : 'play', () => this.ToggleReviewAutoPlay(), false, false));
+            DockRow.appendChild(MakeDockBtn('Next', 'SecondaryButton', 'chevron-right', () => this.JumpToMoveFrame(Math.min(MaxIdx, this.ViewedFrameIndex + One)), false, this.ViewedFrameIndex >= MaxIdx));
+            if (MoveReview && MoveReview.Classification && (MoveReview.Classification.Key === 'mistake' || MoveReview.Classification.Key === 'blunder' || MoveReview.Classification.Key === 'inaccuracy')) {
+                DockRow.appendChild(MakeDockBtn('Retry', 'SecondaryButton', 'rotate-ccw', () => this.StartRetryMistake(MoveReview), false, false));
+            }
+            DockRow.appendChild(MakeDockBtn('Details', 'SecondaryButton', 'bar-chart-2', () => this.OpenMobileSheet('Game Review Details'), false, false));
+            DockRow.appendChild(MakeFlipBtn());
+            this.MobileBottomDockBox.appendChild(DockRow);
+            this.RefreshIcons();
+            return;
+        }
+
+        // 2. Active Lessons / Openings / Theory Lab Mobile Shell
+        if (IsActiveLesson) {
+            const Entry = this.ActiveLessonEntry;
+            const CoachLabel = Entry && Entry.Course ? Entry.Course.CoachName : 'Coach';
+            const TopRow = document.createElement('div');
+            TopRow.className = 'MobileTopStripRow';
+            const LeftTitle = document.createElement('span');
+            LeftTitle.className = 'MobileTopStripTitle';
+            LeftTitle.textContent = Entry && Entry.Lesson ? Entry.Lesson.Title : 'Valex Academy';
+            const PhaseBadge = document.createElement('span');
+            PhaseBadge.className = 'Badge BadgeYourTurn';
+            let PromptCopy = this.LessonStepFeedback || '';
+            if (this.LessonPhase === 'movie' && Entry && Entry.Lesson.Movie) {
+                const Beat = Entry.Lesson.Movie[this.MovieBeatIndex] || Entry.Lesson.Movie[Zero];
+                PhaseBadge.textContent = `Movie ${this.MovieBeatIndex + One}/${Entry.Lesson.Movie.length}`;
+                PromptCopy = (Beat && Beat.Narration) || Entry.Lesson.Summary || '';
+            } else if (this.LessonPhase === 'walkthrough' && Entry) {
+                const Step = Entry.Lesson.Steps[this.LessonStepIndex] || Entry.Lesson.Steps[Zero];
+                PhaseBadge.textContent = `Step ${this.LessonStepIndex + One}/${Entry.Lesson.Steps.length}`;
+                PromptCopy = PromptCopy || (Step && Step.Prompt) || '';
+            } else if (this.LessonPhase === 'drill') {
+                const Check = this.ActiveDrillPlan && typeof this.ComputeDrillChecklist === 'function'
+                    ? this.ComputeDrillChecklist(this.ActiveDrillPlan, this.State)
+                    : null;
+                PhaseBadge.textContent = Check ? `Challenge ${Check.DoneCount}/${Check.Items.length}` : 'Skill Challenge';
+                PromptCopy = PromptCopy || (this.ActiveDrillPlan && this.ActiveDrillPlan.Summary) || 'Play accurate moves to complete the challenge.';
+            } else if (this.LessonPhase === 'complete') {
+                PhaseBadge.textContent = 'Completed!';
+                PromptCopy = PromptCopy || 'Great work! Ready for the next lesson.';
+            } else {
+                PhaseBadge.textContent = CoachLabel;
+            }
+            TopRow.appendChild(LeftTitle);
+            TopRow.appendChild(PhaseBadge);
+            const Desc = document.createElement('div');
+            Desc.className = 'MobileTopStripText';
+            Desc.textContent = String(PromptCopy || '').replace(/\*\*|`/g, '');
+            this.MobileTopStripBox.appendChild(TopRow);
+            this.MobileTopStripBox.appendChild(Desc);
+            this.MobileTopStripBox.onclick = () => this.OpenMobileSheet(Entry && Entry.Lesson ? Entry.Lesson.Title : 'Lesson Details');
+
+            const DockRow = document.createElement('div');
+            DockRow.className = 'MobileDockRow';
+            DockRow.appendChild(MakeDockBtn('Back', 'SecondaryButton', 'arrow-left', () => this.OpenLessonsRoadmap(), false, false));
+            if (this.LessonPhase === 'movie') {
+                const Beats = (Entry && Entry.Lesson.Movie) || [];
+                const IsLastBeat = this.MovieBeatIndex + One >= Beats.length;
+                DockRow.appendChild(MakeDockBtn(IsLastBeat ? 'Start Practice' : 'Next Slide', 'PrimaryButton', 'chevron-right', () => {
+                    if (IsLastBeat) {
+                        this.StopLessonBoardMovie();
+                        this.LessonPhase = 'walkthrough';
+                        this.LoadCurrentWalkthroughStep();
+                    } else {
+                        this.MovieBeatIndex += One;
+                        this.RenderCurrentMovieBeat();
+                    }
+                }, false, false));
+            } else if (this.LessonPhase === 'walkthrough') {
+                DockRow.appendChild(MakeDockBtn('Hint', 'SecondaryButton', 'lightbulb', () => this.ShowLessonHint(), false, false));
+            } else if (this.LessonPhase === 'drill') {
+                DockRow.appendChild(MakeDockBtn('Hint', 'SecondaryButton', 'lightbulb', () => this.ShowLessonHint(), false, false));
+                DockRow.appendChild(MakeDockBtn('Retry', 'SecondaryButton', 'rotate-ccw', () => this.StartLessonMasteryDrill(), false, false));
+            } else if (this.LessonPhase === 'complete' && Entry) {
+                const NextEntry = this.Lessons.GetNextLessonEntry(Entry.Lesson.Id);
+                if (NextEntry) {
+                    DockRow.appendChild(MakeDockBtn('Next Lesson', 'PrimaryButton', 'chevron-right', () => this.StartLessonWalkthrough(NextEntry.Lesson.Id), false, false));
+                }
+            }
+            DockRow.appendChild(MakeDockBtn('Coach', 'SecondaryButton', 'message-circle', () => this.OpenMobileSheet(`${CoachLabel} & Checklist`), false, false));
+            DockRow.appendChild(MakeFlipBtn());
+            this.MobileBottomDockBox.appendChild(DockRow);
+            this.RefreshIcons();
+            return;
+        }
+
+        // 3. Puzzles Mobile Shell
+        if (IsPuzzle) {
+            const TopRow = document.createElement('div');
+            TopRow.className = 'MobileTopStripRow';
+            const LeftTitle = document.createElement('span');
+            LeftTitle.className = 'MobileTopStripTitle';
+            LeftTitle.textContent = this.InPuzzleRushMode
+                ? `Puzzle Rush · Score ${this.RushScore}`
+                : (this.ActivePuzzle ? `Puzzle · ${this.ActivePuzzle.Rating || 1000} Elo` : 'Puzzles');
+            const TurnBadge = document.createElement('span');
+            TurnBadge.className = 'Badge BadgeYourTurn';
+            const PlayerIsWhite = this.State && this.State.PlayerColor === 'w';
+            TurnBadge.textContent = this.InPuzzleRushMode
+                ? `${Math.max(Zero, 3 - this.RushStrikes)} ♥`
+                : (PlayerIsWhite ? 'White to move' : 'Black to move');
+            TopRow.appendChild(LeftTitle);
+            TopRow.appendChild(TurnBadge);
+            const Desc = document.createElement('div');
+            Desc.className = 'MobileTopStripText';
+            Desc.textContent = this.PuzzleStatusMessage || (this.ActivePuzzle && this.ActivePuzzle.Theme ? `Theme: ${this.ActivePuzzle.Theme}` : 'Find the best move!');
+            this.MobileTopStripBox.appendChild(TopRow);
+            this.MobileTopStripBox.appendChild(Desc);
+            this.MobileTopStripBox.onclick = () => this.OpenMobileSheet('Puzzle Info');
+
+            const DockRow = document.createElement('div');
+            DockRow.className = 'MobileDockRow';
+            if (!this.InPuzzleRushMode) {
+                DockRow.appendChild(MakeDockBtn('Hint', 'SecondaryButton', 'lightbulb', () => this.ShowPuzzleHint(), false, this.PuzzleSolved));
+                DockRow.appendChild(MakeDockBtn('Next', 'PrimaryButton', 'chevron-right', () => {
+                    if (this.InTailoredPuzzlesMode) {
+                        const NextItem = this.TailoredQueue.shift() || null;
+                        if (NextItem) {
+                            this.LoadActivePuzzle(NextItem);
+                        } else {
+                            this.StartTailoredPuzzleSession(true);
+                        }
+                    } else {
+                        this.StartPuzzleSession(false);
+                    }
+                }, false, false));
+            }
+            DockRow.appendChild(MakeDockBtn('Info', 'SecondaryButton', 'sliders', () => this.OpenMobileSheet('Puzzle Controls'), false, false));
+            DockRow.appendChild(MakeFlipBtn());
+            this.MobileBottomDockBox.appendChild(DockRow);
+            this.RefreshIcons();
+            return;
+        }
+
+        // 4. Live Game (Vs Bot / Multiplayer) Mobile Shell
+        const St = this.State || {};
+        const OppTitle = St.IsMultiplayer
+            ? (this.OpponentName || 'Opponent')
+            : `${GetBotName(St.BotElo || DefaultBotElo)} (${St.BotElo || DefaultBotElo})`;
+        const TopRow = document.createElement('div');
+        TopRow.className = 'MobileTopStripRow';
+        const LeftGroup = document.createElement('div');
+        LeftGroup.className = 'OpponentBannerLeft';
+        if (!St.IsMultiplayer) {
+            const Av = document.createElement('img');
+            Av.className = 'MobileTopAvatar';
+            Av.src = `Assets/Bots/${GetBotName(St.BotElo || DefaultBotElo)}.svg`;
+            Av.alt = OppTitle;
+            LeftGroup.appendChild(Av);
+        }
+        const OppNameEl = document.createElement('span');
+        OppNameEl.className = 'MobileTopStripTitle';
+        OppNameEl.textContent = OppTitle;
+        LeftGroup.appendChild(OppNameEl);
+        TopRow.appendChild(LeftGroup);
+        const TurnPill = document.createElement('span');
+        TurnPill.className = St.GameOver ? 'Badge' : (this.IsLocalPlayerTurn() ? 'Badge BadgeYourTurn' : 'Badge');
+        TurnPill.textContent = St.GameOver ? (St.Result || 'Game Over') : (this.IsLocalPlayerTurn() ? 'Your Turn' : 'Thinking...');
+        TopRow.appendChild(TurnPill);
+        this.MobileTopStripBox.appendChild(TopRow);
+        if (this.BotSpeechText && !St.IsMultiplayer) {
+            const SpeechEl = document.createElement('div');
+            SpeechEl.className = 'MobileTopStripText';
+            SpeechEl.textContent = this.BotSpeechText;
+            this.MobileTopStripBox.appendChild(SpeechEl);
+        }
+        this.MobileTopStripBox.onclick = () => this.OpenMobileSheet('Match Details & Moves');
+
+        // Compact single-line horizontal move ticker inside Bottom Dock
+        const MovesArr = St.SanHistory || St.History || [];
+        if (MovesArr.length > Zero) {
+            const Ticker = document.createElement('div');
+            Ticker.className = 'MobileMoveTicker';
+            for (let MIdx = Zero; MIdx < MovesArr.length; MIdx += One) {
+                const Chip = document.createElement('button');
+                Chip.type = 'button';
+                Chip.className = 'MobileMoveChip' + ((MIdx + One) === this.ViewedFrameIndex ? ' Active' : '');
+                const MoveNum = Math.floor(MIdx / Two) + One;
+                Chip.textContent = (MIdx % Two === Zero) ? `${MoveNum}.${MovesArr[MIdx]}` : MovesArr[MIdx];
+                const TargetIdx = MIdx + One;
+                Chip.addEventListener('click', () => this.JumpToMoveFrame(TargetIdx));
+                Ticker.appendChild(Chip);
+            }
+            this.MobileBottomDockBox.appendChild(Ticker);
+            Ticker.scrollLeft = Ticker.scrollWidth;
+        }
+
+        const DockRow = document.createElement('div');
+        DockRow.className = 'MobileDockRow';
+        if (St.GameOver) {
+            DockRow.appendChild(MakeDockBtn('Review', 'PrimaryButton', 'sparkles', () => {
+                if (this.ReviewGameBtn) {
+                    this.ReviewGameBtn.click();
+                }
+            }, false, false));
+            DockRow.appendChild(MakeDockBtn('Rematch', 'SecondaryButton', 'repeat', () => {
+                if (this.RematchBtn) {
+                    this.RematchBtn.click();
+                }
+            }, false, false));
+            DockRow.appendChild(MakeDockBtn('New', 'SecondaryButton', 'refresh-cw', () => {
+                if (this.NewGameBtn) {
+                    this.NewGameBtn.click();
+                }
+            }, false, false));
+        } else {
+            DockRow.appendChild(MakeDockBtn('Undo', 'SecondaryButton', 'rotate-ccw', () => {
+                if (this.UndoBtn) {
+                    this.UndoBtn.click();
+                }
+            }, false, Boolean(this.UndoBtn && this.UndoBtn.disabled)));
+            DockRow.appendChild(MakeDockBtn('Draw', 'SecondaryButton', 'handshake', () => {
+                if (this.DrawBtn) {
+                    this.DrawBtn.click();
+                }
+            }, false, Boolean(this.DrawBtn && this.DrawBtn.disabled)));
+            DockRow.appendChild(MakeDockBtn('Resign', 'DangerButton', 'flag', () => {
+                if (this.ResignBtn) {
+                    this.ResignBtn.click();
+                }
+            }, false, Boolean(this.ResignBtn && this.ResignBtn.disabled)));
+            DockRow.appendChild(MakeDockBtn('Moves', 'SecondaryButton', 'list', () => this.OpenMobileSheet('Move List & Status'), false, false));
+        }
+        DockRow.appendChild(MakeFlipBtn());
+        this.MobileBottomDockBox.appendChild(DockRow);
+        this.RefreshIcons();
     }
 
     // Synchronizes the live eval bar, coach explanation card, spoken TTS narration, and best-move arrow.
@@ -6907,6 +7284,7 @@ class Controller {
         const LabelText = this.ReviewEngine.FormatEvalLabel(FrameEval.WhiteCp, FrameEval.WhiteMatePlies);
         const IsFlipped = Boolean(this.Board && this.Board.Flipped);
         this.EvalBarBox.classList.toggle('EvalBarFlipped', IsFlipped);
+        this.EvalBarBox.style.setProperty('--EvalWhitePct', `${WhitePct}%`);
         this.EvalBarFill.style.height = `${WhitePct}%`;
 
         // Places the score readout at White's end when White is ahead, or Black's end otherwise.
@@ -7769,6 +8147,7 @@ class Controller {
         const LabelText = this.ReviewEngine.FormatEvalLabel(WhiteCp, WhiteMatePlies);
         const IsFlipped = Boolean(this.Board && this.Board.Flipped);
         this.EvalBarBox.classList.toggle('EvalBarFlipped', IsFlipped);
+        this.EvalBarBox.style.setProperty('--EvalWhitePct', `${WhitePct}%`);
         this.EvalBarFill.style.height = `${WhitePct}%`;
         const WhiteAhead = WhiteCp >= Zero;
         const LabelAtTop = IsFlipped ? WhiteAhead : !WhiteAhead;
@@ -7846,6 +8225,7 @@ class Controller {
         }
         this.ToolsBox.classList.remove('Hidden');
         this.ToolsBox.innerHTML = '';
+        this.SyncMobileBoardShell();
         const Panel = document.createElement('div');
         Panel.className = 'Panel';
 
@@ -8903,6 +9283,9 @@ class Controller {
         this.Status.SetOpeningName('');
         this.Status.SetMessage(`${this.ActiveLessonEntry.Course.CoachName}: Step ${this.LessonStepIndex + One} of ${Steps.length}`);
         this.ApplyState(this.Game.GetState());
+        if (Step && Step.Prompt && this.Feedback) {
+            this.Feedback.SpeakBotLine(Step.Prompt, this.ActiveLessonEntry.Course.CoachElo);
+        }
         this.GameControlsBox.classList.add('Hidden');
         this.MoveListBox.classList.add('Hidden');
         this.PostGameControlsBox.classList.add('Hidden');
@@ -9423,9 +9806,11 @@ class Controller {
         }
         this.LessonsBox.classList.remove('Hidden');
 
-        // Renders the two-column Academy Roadmap with a persistent animated Lessons / Openings slider at the top.
+        // Renders the two-column Academy Roadmap with a persistent animated Lessons / Openings / Theory Lab slider at the top.
         if (this.LessonPhase === 'roadmap') {
-            this.AcademyTrackMode = this.AcademyTrackMode === 'openings' ? 'openings' : 'lessons';
+            if (this.AcademyTrackMode !== 'openings' && this.AcademyTrackMode !== 'theory') {
+                this.AcademyTrackMode = 'lessons';
+            }
             let Panel = this.LessonsBox.querySelector('.Panel[data-academy-shell="roadmap"]');
             let BodyWrap = Panel ? Panel.querySelector('.AcademyRoadmapBodyWrap') : null;
             if (!Panel || !BodyWrap) {
@@ -9445,43 +9830,33 @@ class Controller {
                 Title.appendChild(Label);
 
                 const ModeTabs = document.createElement('div');
-                ModeTabs.className = 'ModeTabs AcademyModeTabs';
-                const LessonsTabBtn = document.createElement('button');
-                LessonsTabBtn.type = 'button';
-                LessonsTabBtn.className = 'ModeTabButton';
-                LessonsTabBtn.dataset.trackMode = 'lessons';
-                const LesTabIcon = document.createElement('i');
-                LesTabIcon.setAttribute('data-lucide', 'book-open');
-                const LesTabTxt = document.createElement('span');
-                LesTabTxt.textContent = 'Lessons';
-                LessonsTabBtn.appendChild(LesTabIcon);
-                LessonsTabBtn.appendChild(LesTabTxt);
-                LessonsTabBtn.addEventListener('click', () => {
-                    if (this.AcademyTrackMode !== 'lessons') {
-                        this.AcademyTrackMode = 'lessons';
-                        this.RenderLessonsPanel();
-                    }
-                });
+                ModeTabs.className = 'ModeTabs ThreeTabs AcademyModeTabs';
+                const TrackDefs = [
+                    { Mode: 'lessons', Icon: 'book-open', Label: 'Lessons' },
+                    { Mode: 'openings', Icon: 'compass', Label: 'Openings' },
+                    { Mode: 'theory', Icon: 'flask-conical', Label: 'Theory Lab' }
+                ];
+                for (let TdIdx = Zero; TdIdx < TrackDefs.length; TdIdx += One) {
+                    const Def = TrackDefs[TdIdx];
+                    const TabBtn = document.createElement('button');
+                    TabBtn.type = 'button';
+                    TabBtn.className = 'ModeTabButton';
+                    TabBtn.dataset.trackMode = Def.Mode;
+                    const TabIcon = document.createElement('i');
+                    TabIcon.setAttribute('data-lucide', Def.Icon);
+                    const TabTxt = document.createElement('span');
+                    TabTxt.textContent = Def.Label;
+                    TabBtn.appendChild(TabIcon);
+                    TabBtn.appendChild(TabTxt);
+                    TabBtn.addEventListener('click', () => {
+                        if (this.AcademyTrackMode !== Def.Mode) {
+                            this.AcademyTrackMode = Def.Mode;
+                            this.RenderLessonsPanel();
+                        }
+                    });
+                    ModeTabs.appendChild(TabBtn);
+                }
 
-                const OpeningsTabBtn = document.createElement('button');
-                OpeningsTabBtn.type = 'button';
-                OpeningsTabBtn.className = 'ModeTabButton';
-                OpeningsTabBtn.dataset.trackMode = 'openings';
-                const OpTabIcon = document.createElement('i');
-                OpTabIcon.setAttribute('data-lucide', 'compass');
-                const OpTabTxt = document.createElement('span');
-                OpTabTxt.textContent = 'Openings';
-                OpeningsTabBtn.appendChild(OpTabIcon);
-                OpeningsTabBtn.appendChild(OpTabTxt);
-                OpeningsTabBtn.addEventListener('click', () => {
-                    if (this.AcademyTrackMode !== 'openings') {
-                        this.AcademyTrackMode = 'openings';
-                        this.RenderLessonsPanel();
-                    }
-                });
-
-                ModeTabs.appendChild(LessonsTabBtn);
-                ModeTabs.appendChild(OpeningsTabBtn);
                 HeaderBar.appendChild(Title);
                 HeaderBar.appendChild(ModeTabs);
                 BodyWrap = document.createElement('div');
@@ -9491,10 +9866,11 @@ class Controller {
                 this.LessonsBox.appendChild(Panel);
             }
 
-            // Updates the persistent slider pill position and active button state so the CSS transition always animates.
+            // Updates the persistent 3-tab slider pill position and active button state so the CSS transition always animates.
             const TabsBar = Panel.querySelector('.AcademyModeTabs');
             if (TabsBar) {
-                TabsBar.classList.toggle('SlideRight', this.AcademyTrackMode === 'openings');
+                TabsBar.classList.toggle('SlideSecond', this.AcademyTrackMode === 'openings');
+                TabsBar.classList.toggle('SlideThird', this.AcademyTrackMode === 'theory');
                 const TabBtns = TabsBar.querySelectorAll('.ModeTabButton');
                 for (let TIdx = Zero; TIdx < TabBtns.length; TIdx += One) {
                     const Btn = TabBtns[TIdx];
@@ -9811,12 +10187,15 @@ class Controller {
             }
             LeftCol.appendChild(MasteryBox);
 
-            // Renders all 4 collapsible Academy Elo Band cards on the right column (Lessons or 3 Openings per band).
+            // Renders collapsible Academy cards on the right column (Lessons, Openings, or 3 Theory Lab categories).
             const CurrentElo = ComputedStats.MergedElo;
             const IsOpeningsMode = this.AcademyTrackMode === 'openings';
-            const AllCourses = IsOpeningsMode && typeof this.Lessons.GetOpeningCourses === 'function'
-                ? this.Lessons.GetOpeningCourses()
-                : this.Lessons.GetAllCourses();
+            const IsTheoryMode = this.AcademyTrackMode === 'theory';
+            const AllCourses = IsTheoryMode && typeof this.Lessons.GetTheoryCourses === 'function'
+                ? this.Lessons.GetTheoryCourses()
+                : (IsOpeningsMode && typeof this.Lessons.GetOpeningCourses === 'function'
+                    ? this.Lessons.GetOpeningCourses()
+                    : this.Lessons.GetAllCourses());
             if (!this.ExpandedBandMap || typeof this.ExpandedBandMap !== 'object') {
                 const ActiveBandIdx = typeof this.Lessons.ResolveBandIndexForElo === 'function'
                     ? this.Lessons.ResolveBandIndexForElo(CurrentElo)
@@ -9824,13 +10203,19 @@ class Controller {
                 this.ExpandedBandMap = {};
                 this.ExpandedBandMap[ActiveBandIdx] = true;
             }
+            if (!this.ExpandedTheoryMap || typeof this.ExpandedTheoryMap !== 'object') {
+                this.ExpandedTheoryMap = { 0: true };
+            }
+            const ActiveExpandMap = IsTheoryMode ? this.ExpandedTheoryMap : this.ExpandedBandMap;
             for (let CIdx = Zero; CIdx < AllCourses.length; CIdx += One) {
                 const Course = AllCourses[CIdx];
-                const Prog = IsOpeningsMode && typeof this.Lessons.GetOpeningCourseProgress === 'function'
-                    ? this.Lessons.GetOpeningCourseProgress(CIdx)
-                    : this.Lessons.GetCourseProgress(CIdx);
-                const BandUnlocked = this.Lessons.IsCourseUnlocked(CIdx, CurrentElo);
-                const IsExpanded = Boolean(this.ExpandedBandMap[CIdx]);
+                const Prog = IsTheoryMode && typeof this.Lessons.GetTheoryCourseProgress === 'function'
+                    ? this.Lessons.GetTheoryCourseProgress(CIdx)
+                    : (IsOpeningsMode && typeof this.Lessons.GetOpeningCourseProgress === 'function'
+                        ? this.Lessons.GetOpeningCourseProgress(CIdx)
+                        : this.Lessons.GetCourseProgress(CIdx));
+                const BandUnlocked = IsTheoryMode ? true : this.Lessons.IsCourseUnlocked(CIdx, CurrentElo);
+                const IsExpanded = Boolean(ActiveExpandMap[CIdx]);
                 const CourseCard = document.createElement('div');
                 CourseCard.className = IsExpanded ? 'LessonCourseCard' : 'LessonCourseCard AcademyBandCardCollapsed';
 
@@ -9855,7 +10240,7 @@ class Controller {
                 ToggleBtn.appendChild(BandChevron);
                 const BandToggleIdx = CIdx;
                 ToggleBtn.addEventListener('click', () => {
-                    this.ExpandedBandMap[BandToggleIdx] = !this.ExpandedBandMap[BandToggleIdx];
+                    ActiveExpandMap[BandToggleIdx] = !ActiveExpandMap[BandToggleIdx];
                     this.RenderLessonsPanel();
                 });
                 HeaderRow.appendChild(ToggleBtn);
@@ -9887,14 +10272,16 @@ class Controller {
                 if (IsExpanded) {
                     const BandBody = document.createElement('div');
                     BandBody.className = 'AcademyBandBody';
-                    const BandImg = document.createElement('img');
-                    BandImg.className = 'AcademyBandArt';
-                    BandImg.alt = Course.Title;
-                    BandImg.src = `Assets/EloArt/Band${CIdx + One}.svg`;
-                    BandImg.addEventListener('error', () => {
-                        BandImg.style.display = 'none';
-                    });
-                    BandBody.appendChild(BandImg);
+                    if (!IsTheoryMode) {
+                        const BandImg = document.createElement('img');
+                        BandImg.className = 'AcademyBandArt';
+                        BandImg.alt = Course.Title;
+                        BandImg.src = `Assets/EloArt/Band${CIdx + One}.svg`;
+                        BandImg.addEventListener('error', () => {
+                            BandImg.style.display = 'none';
+                        });
+                        BandBody.appendChild(BandImg);
+                    }
                     if (Course.Goal) {
                         const GoalEl = document.createElement('div');
                         GoalEl.className = 'ReviewCoachText';
@@ -9921,11 +10308,14 @@ class Controller {
                         const IsAiLesson = String(Lesson.Id || '').startsWith('ai_');
                         const IsBasicsLesson = Lesson.Id === 'basics_piece_movement';
                         const IsOpeningLesson = String(Lesson.Id || '').startsWith('op_');
-                        const BaseTag = IsOpeningLesson
-                            ? `${Lesson.Eco ? `${Lesson.Eco} · ` : ''}${Lesson.Side || 'Opening'}`
-                            : (IsBasicsLesson
-                                ? 'Basics · Optional (Skippable)'
-                                : (IsAiLesson ? `${Lesson.Category} · AI` : Lesson.Category));
+                        const IsTheoryLesson = String(Lesson.Id || '').startsWith('th_');
+                        const BaseTag = IsTheoryLesson
+                            ? (Lesson.Tag || Lesson.Category)
+                            : (IsOpeningLesson
+                                ? `${Lesson.Eco ? `${Lesson.Eco} · ` : ''}${Lesson.Side || 'Opening'}`
+                                : (IsBasicsLesson
+                                    ? 'Basics · Optional (Skippable)'
+                                    : (IsAiLesson ? `${Lesson.Category} · AI` : Lesson.Category)));
                         LCat.textContent = Stars > Zero ? `${BaseTag} · ${'★'.repeat(Stars)}` : BaseTag;
                         Left.appendChild(LName);
                         Left.appendChild(LCat);
@@ -9945,6 +10335,8 @@ class Controller {
             RoadmapGrid.appendChild(RightCol);
             BodyWrap.appendChild(RoadmapGrid);
             this.RefreshIcons();
+            this.CloseMobileSheet();
+            this.SyncMobileBoardShell();
             return;
         }
 
@@ -10222,6 +10614,7 @@ class Controller {
         Panel.appendChild(Stack);
         this.LessonsBox.appendChild(Panel);
         this.RefreshIcons();
+        this.SyncMobileBoardShell();
     }
 
     // Requests a DeepSeek v4.1 Flash AI Coach explanation for a Game Review move.
@@ -10428,22 +10821,67 @@ class Controller {
         this.Status.Render({ Turn: SideWhite ? 'w' : 'b', GameOver: false, Result: '' });
         this.Feedback.SpeakBotLine(Beat.Narration, this.ActiveLessonEntry.Course.CoachElo);
         this.RenderLessonsPanel();
-        if (Beat.MoveUci && Beat.MoveUci.length >= Four) {
+
+        // Loops the beat's demo move continuously like a video while this Board Movie slide is active.
+        const DemoMoveUci = (Beat.MoveUci && Beat.MoveUci.length >= Four)
+            ? Beat.MoveUci
+            : ((Beat.ArrowFrom && Beat.ArrowTo) ? `${Beat.ArrowFrom}${Beat.ArrowTo}` : '');
+        if (DemoMoveUci && DemoMoveUci.length >= Four) {
+            const MovieStartDelayMs = 950;
+            const MovieHoldAfterMs = 1750;
+            const RunMovieLoop = () => {
+                if (this.LessonPhase !== 'movie') {
+                    return;
+                }
+                const LoopScratch = new ChessGame();
+                LoopScratch.Initialize();
+                LoopScratch.Start(DefaultBotElo, '', One, 'w', false, true);
+                LoopScratch.LoadFen(Beat.Fen);
+                this.Board.SetHintSquare(Beat.HighlightSquare || null);
+                this.Board.SetReviewArrow(Beat.ArrowFrom || null, Beat.ArrowTo || null);
+                this.Board.ApplyHistoricalFrame({
+                    Fen: Beat.Fen,
+                    LastMove: null,
+                    CheckedKingSquare: null,
+                    CheckmatedKingSquare: null
+                });
+                this.MovieTimerId = setTimeout(() => {
+                    if (this.LessonPhase !== 'movie') {
+                        return;
+                    }
+                    if (LoopScratch.PlayerMove(DemoMoveUci)) {
+                        const NextSnap = LoopScratch.GetState();
+                        this.Board.ApplyHistoricalFrame({
+                            Fen: NextSnap.Fen,
+                            LastMove: DemoMoveUci,
+                            CheckedKingSquare: NextSnap.CheckedKingSquare,
+                            CheckmatedKingSquare: NextSnap.CheckmatedKingSquare
+                        });
+                        this.Feedback.PlayMove();
+                    }
+                    this.MovieTimerId = setTimeout(() => {
+                        RunMovieLoop();
+                    }, MovieHoldAfterMs);
+                }, MovieStartDelayMs);
+            };
             this.MovieTimerId = setTimeout(() => {
                 if (this.LessonPhase !== 'movie') {
                     return;
                 }
-                if (Scratch.PlayerMove(Beat.MoveUci)) {
+                if (Scratch.PlayerMove(DemoMoveUci)) {
                     const NextSnap = Scratch.GetState();
                     this.Board.ApplyHistoricalFrame({
                         Fen: NextSnap.Fen,
-                        LastMove: Beat.MoveUci,
+                        LastMove: DemoMoveUci,
                         CheckedKingSquare: NextSnap.CheckedKingSquare,
                         CheckmatedKingSquare: NextSnap.CheckmatedKingSquare
                     });
                     this.Feedback.PlayMove();
                 }
-            }, ReplayStepDelayMs);
+                this.MovieTimerId = setTimeout(() => {
+                    RunMovieLoop();
+                }, MovieHoldAfterMs);
+            }, MovieStartDelayMs);
         }
     }
 

@@ -1,5 +1,5 @@
 // Defines cache name and minimal shell assets for fast offline PWA support without saturating initial page load.
-const ValexCacheName = 'ValexChessPwa_v335';
+const ValexCacheName = 'ValexChessPwa_v343';
 const ValexCoreAssets = [
     '/',
     '/Index.html',
@@ -48,8 +48,12 @@ self.addEventListener('fetch', (Event) => {
     if (RequestUrl.pathname.startsWith('/api/') || RequestUrl.search.length > 0) {
         return;
     }
-    const IsHtml = RequestUrl.pathname === '/' || RequestUrl.pathname.endsWith('.html') || !RequestUrl.pathname.includes('.');
-    if (IsHtml) {
+    const IsAppCode = RequestUrl.pathname === '/'
+        || RequestUrl.pathname.endsWith('.html')
+        || RequestUrl.pathname.endsWith('.css')
+        || RequestUrl.pathname.endsWith('.js')
+        || !RequestUrl.pathname.includes('.');
+    if (IsAppCode) {
         Event.respondWith(
             fetch(Event.request)
                 .then((NetworkResponse) => {
