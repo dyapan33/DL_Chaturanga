@@ -473,7 +473,7 @@ class BoardView {
         };
     }
 
-    // Updates selection and target highlights in-place without destroying DOM nodes during drag.
+    // Updates selection, legal target dots, and premove highlights in-place without rebuilding DOM nodes.
     UpdateSelectionInPlace(SquareName) {
         // Sets the active Selected square and exits if the grid is not mounted.
         this.Selected = SquareName;
@@ -483,12 +483,15 @@ class BoardView {
 
         // Updates CSS classes on each of the 64 square elements in-place.
         const Cells = this.GridElement.children;
+        const PremoveFrom = this.Premove ? this.Premove.slice(Zero, Two) : '';
+        const PremoveTo = this.Premove ? this.Premove.slice(Two, Four) : '';
         for (let Index = Zero; Index < Cells.length; Index += One) {
             const Cell = Cells[Index];
             const CellSquare = Cell.dataset.square;
             Cell.classList.remove('Selected');
             Cell.classList.remove('Dot');
             Cell.classList.remove('CaptureHint');
+            Cell.classList.toggle('PremoveSquare', Boolean(this.Premove && (CellSquare === PremoveFrom || CellSquare === PremoveTo)));
             if (CellSquare === SquareName) {
                 Cell.classList.add('Selected');
             }

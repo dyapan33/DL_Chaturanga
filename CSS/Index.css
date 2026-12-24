@@ -4930,6 +4930,65 @@ a.DangerButton {
         grid-template-columns: repeat(3, minmax(var(--Zero), var(--FullFr)));
     }
 
+    /* Mobile Academy Header, Slider, Collapsible Bands & Opening Explorer */
+    .AcademyHeaderBar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 9px;
+    }
+
+    .ModeTabs.AcademyModeTabs {
+        width: var(--FullPercent);
+    }
+
+    .AcademyRoadmapGrid {
+        display: grid;
+        grid-template-columns: var(--FullFr);
+        gap: 11px;
+    }
+
+    .AcademyBandHeaderRow {
+        flex-wrap: wrap;
+        gap: 7px;
+    }
+
+    .AcademyAccordionToggle,
+    .AcademyBandToggleBtn {
+        min-height: 39px;
+    }
+
+    .StatsEloDuoGrid {
+        display: grid;
+        grid-template-columns: var(--FullFr);
+        gap: 9px;
+    }
+
+    .StatsTimeControlGrid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(var(--Zero), var(--FullFr)));
+        gap: 7px;
+    }
+
+    .StatsActivityRow {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(var(--Zero), var(--FullFr)));
+        gap: 7px;
+    }
+
+    .ReviewAskRow.ExplorerSearchWrap {
+        margin-top: 11px;
+        margin-bottom: 13px;
+    }
+
+    .AnalysisLineList.ExplorerResultsList {
+        max-height: 295px;
+    }
+
+    .DrillChecklistBox {
+        width: var(--FullPercent);
+        box-sizing: border-box;
+    }
+
     /* Mobile Toasts & Full-Screen Celebrations */
     .GamifyToast {
         top: 57px;
@@ -4941,5 +5000,64 @@ a.DangerButton {
     .StreakCelebrationCard,
     .ChestModalCard {
         padding: 23px 15px;
+    }
+}
+
+/* Eliminates sticky hover transforms & active-hover flicker loops on touchscreens */
+@media (hover: none), (pointer: coarse) {
+
+    .Square,
+    .PieceImage,
+    .LessonRow,
+    .ExplorerMoveRow,
+    .AcademyAccordionToggle,
+    .AcademyBandToggleBtn,
+    .BoardFlipButton,
+    .SidebarIconButton,
+    .MobileMenuButton,
+    .SettingsDrawerRow,
+    .SavedGameCard,
+    .GameArchiveCard,
+    .MoveToken {
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .SidebarIconButton:hover,
+    .MobileMenuButton:hover,
+    .SidebarLogo:hover,
+    .SavedGameCard:hover,
+    .SavedGameDeleteBtn:hover,
+    .GameArchiveCard:hover,
+    .SettingsTabBtn:hover,
+    .SettingsDrawerRow:hover,
+    .SettingsDrawerRow:hover .SettingsDrawerChevron,
+    .BadgePickerBtn:hover,
+    .SignatureThemeCard:hover:not(:disabled),
+    .SettingsSwatchBtn:hover,
+    .SettingsBoardPresetBtn:hover,
+    .SettingsPieceCard:hover,
+    .PieceImage:hover,
+    .BoardFlipButton:hover,
+    .SandboxPieceButton:hover,
+    .PromotionButton:hover,
+    .PromotionButton:hover img,
+    .MoveToken:hover,
+    .LessonRow:hover,
+    .ExplorerMoveRow:hover,
+    .AcademyAccordionToggle:hover,
+    .AcademyBandToggleBtn:hover {
+        transform: none;
+        box-shadow: none;
+    }
+
+    .AcademyAccordionToggle:hover,
+    .AcademyBandToggleBtn:hover {
+        color: var(--PanelText);
+    }
+
+    .SidebarActionBtn.ActiveSidebarNav:hover:not(:disabled) {
+        transform: none;
+        box-shadow: none;
     }
 }

@@ -6512,14 +6512,13 @@ class Controller {
                     this.Board.UpdateSelectionInPlace(SquareName);
                 } else if (this.QueuedPremove) {
                     this.ClearPremove();
-                    this.Board.Render([], this.State.LastMove);
+                    this.Board.UpdateSelectionInPlace(null);
                 }
                 return;
             }
             if (SquareName === this.PremoveOrigin) {
                 this.ClearPremove();
-                this.Board.ApplySelection(null);
-                this.Board.Render([], this.State.LastMove);
+                this.Board.UpdateSelectionInPlace(null);
                 return;
             }
             const ValidTargets = this.Board.ComputePremoveTargets(this.PremoveOrigin);
@@ -6533,8 +6532,7 @@ class Controller {
                 return;
             }
             this.ClearPremove();
-            this.Board.ApplySelection(null);
-            this.Board.Render([], this.State.LastMove);
+            this.Board.UpdateSelectionInPlace(null);
             return;
         }
 
@@ -6583,7 +6581,7 @@ class Controller {
         this.TrySelect(SquareName);
     }
 
-    // Selects SquareName if it has at least one legal move, or clears selection otherwise.
+    // Selects SquareName if it has at least one legal move, or clears selection in-place without rebuilding the board DOM.
     TrySelect(SquareName) {
         // Checks whether any legal move originates from SquareName.
         const HasPieceHere = this.State.LegalMoves.some(
@@ -6591,15 +6589,14 @@ class Controller {
         );
         if (!HasPieceHere) {
             this.Selected = null;
-            this.Board.ApplySelection(null);
-            this.Board.Render(this.State.LegalMoves, this.State.LastMove);
+            this.Board.UpdateSelectionInPlace(null);
             return;
         }
 
-        // Highlights SquareName and renders its legal destination indicators.
+        // Highlights SquareName and updates its legal destination dots in-place.
         this.Selected = SquareName;
-        this.Board.ApplySelection(SquareName);
-        this.Board.Render(this.State.LegalMoves, this.State.LastMove);
+        this.Board.LegalMoves = this.State.LegalMoves;
+        this.Board.UpdateSelectionInPlace(SquareName);
     }
 
     // Cancels any active Stockfish game review and hides the eval bar and coach panel.
@@ -7628,15 +7625,14 @@ class Controller {
             const HasMove = Retry.LegalMoves.some((Item) => Item.slice(Zero, Two) === SquareName);
             if (HasMove) {
                 Retry.SelectedSquare = SquareName;
-                this.Board.ApplySelection(SquareName);
-                this.Board.Render(Retry.LegalMoves, null);
+                this.Board.LegalMoves = Retry.LegalMoves;
+                this.Board.UpdateSelectionInPlace(SquareName);
             }
             return;
         }
         if (Retry.SelectedSquare === SquareName) {
             Retry.SelectedSquare = null;
-            this.Board.ApplySelection(null);
-            this.Board.Render(Retry.LegalMoves, null);
+            this.Board.UpdateSelectionInPlace(null);
             return;
         }
         const FromSq = Retry.SelectedSquare;
@@ -7656,8 +7652,7 @@ class Controller {
             Candidate = `${Candidate}q`;
         }
         if (!Retry.LegalMoves.includes(Candidate)) {
-            this.Board.ApplySelection(null);
-            this.Board.Render(Retry.LegalMoves, null);
+            this.Board.UpdateSelectionInPlace(null);
             return;
         }
         const PlayedSan = this.ReviewEngine.UciToSan(Retry.BeforeFen, Candidate);

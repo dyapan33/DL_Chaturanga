@@ -1082,6 +1082,59 @@ select:focus {
     height: var(--IconSize);
 }
 
+button,
+.PrimaryButton,
+.SecondaryButton,
+.DangerButton,
+.HistoryButton,
+.ModeTabButton {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Prevents sticky hover / transform flicker loops on touchscreens after tapping buttons */
+@media (hover: none), (pointer: coarse) {
+
+    .PrimaryButton:hover:not(:disabled) {
+        background: var(--Accent);
+        transform: none;
+        box-shadow: none;
+    }
+
+    .SecondaryButton:hover:not(:disabled) {
+        background: var(--SecondaryAccent);
+        transform: none;
+        box-shadow: none;
+    }
+
+    .DangerButton:hover:not(:disabled) {
+        background: var(--DangerAccent);
+        transform: none;
+        box-shadow: none;
+    }
+
+    .HistoryButton:hover:not(:disabled) {
+        background: var(--SurfaceElevated);
+        border-color: var(--PanelBorder);
+        transform: none;
+    }
+
+    .ModeTabButton:hover:not(.ActiveModeTab) {
+        color: var(--MutedText);
+    }
+
+    .Panel:hover {
+        transform: none;
+    }
+
+    .PrimaryButton:active:not(:disabled),
+    .SecondaryButton:active:not(:disabled),
+    .DangerButton:active:not(:disabled),
+    .HistoryButton:active:not(:disabled) {
+        transform: scale(var(--ScaleActiveBtn));
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
 
     *,
