@@ -1,5 +1,5 @@
 // Defines cache name and minimal shell assets for fast offline PWA support without saturating initial page load.
-const ValexCacheName = 'ValexChessPwa_v331';
+const ValexCacheName = 'ValexChessPwa_v335';
 const ValexCoreAssets = [
     '/',
     '/Index.html',

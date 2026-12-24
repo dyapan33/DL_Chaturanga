@@ -134,7 +134,7 @@ class Controller {
         this.Openings.Initialize();
         this.Openings.OnBankLoaded = () => {
             if (this.State && this.State.SanHistory && this.State.SanHistory.length > Zero) {
-                const Detected = this.Openings.DetectOpening(this.State.SanHistory);
+                const Detected = this.Openings.DetectOpening(this.State.SanHistory, this.State.Fen || '');
                 if (Detected) {
                     this.Status.SetOpeningName(Detected);
                     this.Status.Render(this.State);
@@ -2117,7 +2117,7 @@ class Controller {
             AiTitle: (ExistingRecord && ExistingRecord.AiTitle) ? ExistingRecord.AiTitle : '',
             AiTitleFinal: Boolean(ExistingRecord && ExistingRecord.AiTitleFinal),
             OpponentLabel: OpponentLabel,
-            OpeningName: this.Openings.DetectOpening(State.SanHistory || []),
+            OpeningName: this.Openings.DetectOpening(State.SanHistory || [], State.Fen || ''),
             PlayerColor: State.PlayerColor || 'w',
             BotElo: State.BotElo || DefaultBotElo,
             Variant: State.Variant || 'standard',
@@ -5029,7 +5029,7 @@ class Controller {
         this.Board.SetPremoveState(this.QueuedPremove, PremoveColor);
         const DisplayMoves = NewState.SanHistory || NewState.History;
         const DetectedOpening = (!this.InPuzzleMode && !this.Game.IsChess960)
-            ? this.Openings.DetectOpening(NewState.SanHistory || [])
+            ? this.Openings.DetectOpening(NewState.SanHistory || [], NewState.Fen || '')
             : '';
         this.Status.SetOpeningName(DetectedOpening);
         this.Board.ApplyState(NewState, AllowBoardMoves);
@@ -7943,7 +7943,7 @@ class Controller {
             const Icon = document.createElement('i');
             Icon.setAttribute('data-lucide', 'book-open');
             const Label = document.createElement('span');
-            const CurrentOpening = this.Openings.DetectOpening(SanHist);
+            const CurrentOpening = this.Openings.DetectOpening(SanHist, (this.State && this.State.Fen) || '');
             Label.textContent = CurrentOpening || `Opening Explorer (${this.Openings.GetOpeningCount()} openings)`;
             Title.appendChild(Icon);
             Title.appendChild(Label);

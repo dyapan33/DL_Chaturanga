@@ -3609,10 +3609,21 @@ a.DangerButton {
 
 .ExplorerMoveTop {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: var(--RowGap);
+    width: var(--FullPercent);
+    min-width: var(--Zero);
     font-size: var(--ControlFontSize);
+}
+
+.ExplorerMoveTop strong {
+    min-width: var(--Zero);
+    flex: var(--One) var(--One) auto;
+    overflow-wrap: break-word;
+    word-break: normal;
+    line-height: 1.35;
 }
 
 .ExplorerWdlBar {
@@ -3926,11 +3937,13 @@ a.DangerButton {
 }
 
 .AnalysisLineList.ExplorerResultsList .ExplorerMoveRow {
+    flex-shrink: var(--Zero);
     width: var(--FullPercent);
     max-width: var(--FullPercent);
     min-width: var(--Zero);
+    height: auto;
     box-sizing: border-box;
-    overflow: hidden;
+    overflow: visible;
     text-align: left;
 }
 
@@ -3938,7 +3951,8 @@ a.DangerButton {
     font-size: var(--SmallFontSize);
     color: var(--Accent);
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    word-break: normal;
     line-height: 1.35;
     text-align: left;
     width: var(--FullPercent);

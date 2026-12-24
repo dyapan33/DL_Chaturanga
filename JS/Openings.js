@@ -145,26 +145,143 @@ class OpeningDetector {
         return this.BookMap ? this.BookMap.size : OpeningBookEntries.length;
     }
 
-    // Returns the deepest matching { Eco, Name, Moves } object for SanHistory, or null if out of book.
-    DetectOpeningEntry(SanHistory) {
+    // Parses the board placement field of a FEN string into a square-to-piece map for transposition/system detection.
+    ParseFenBoard(Fen) {
+        const BoardMap = Object.create(null);
+        if (!Fen || typeof Fen !== 'string') {
+            return BoardMap;
+        }
+        const Placement = Fen.trim().split(/\s+/)[Zero] || '';
+        const Ranks = Placement.split('/');
+        const Files = 'abcdefgh';
+        const RankCount = 8;
+        if (Ranks.length !== RankCount) {
+            return BoardMap;
+        }
+        for (let RIdx = Zero; RIdx < RankCount; RIdx += One) {
+            const RankNum = RankCount - RIdx;
+            let FileIdx = Zero;
+            const RowStr = Ranks[RIdx];
+            for (let CIdx = Zero; CIdx < RowStr.length; CIdx += One) {
+                const Ch = RowStr[CIdx];
+                if (Ch >= '1' && Ch <= '8') {
+                    FileIdx += Number(Ch);
+                } else if (FileIdx < RankCount) {
+                    BoardMap[`${Files[FileIdx]}${RankNum}`] = Ch;
+                    FileIdx += One;
+                }
+            }
+        }
+        return BoardMap;
+    }
+
+    // Detects transposed or off-book opening systems (Catalan, London, KID, Nimzo-Indian, QG, Italian, Ruy Lopez, etc.) from the board FEN.
+    DetectSystemFromFen(Fen, PlyCount) {
+        if (!Fen || PlyCount < 3) {
+            return null;
+        }
+        const B = this.ParseFenBoard(Fen);
+        const Has = (Sq, Piece) => B[Sq] === Piece;
+
+        // Catalan Opening (any transposition or off-book reply where White builds d4 + c4 + g3 + Bg2/Nf3).
+        if (Has('d4', 'P') && Has('c4', 'P') && Has('g3', 'P') && (Has('g2', 'B') || Has('f3', 'N'))) {
+            if (Has('d5', 'p') && Has('e6', 'p') && Has('f6', 'n') && Has('e7', 'b')) {
+                return { Eco: 'E06', Name: 'Catalan Opening: Closed Variation', Moves: '' };
+            }
+            return { Eco: 'E00', Name: 'Catalan Opening', Moves: '' };
+        }
+        if (Has('d4', 'P') && Has('g3', 'P') && Has('g2', 'B') && !Has('c4', 'P') && Has('d5', 'p')) {
+            return { Eco: 'E00', Name: 'Catalan Opening', Moves: '' };
+        }
+
+        // London System (d4 + Bf4 + e3/c3/Nf3 without c4).
+        if (Has('d4', 'P') && Has('f4', 'B') && !Has('c4', 'P') && (Has('e3', 'P') || Has('f3', 'N') || Has('c3', 'P'))) {
+            return { Eco: 'D00', Name: 'London System', Moves: '' };
+        }
+
+        // Nimzo-Indian & King's Indian transpositions.
+        if (Has('d4', 'P') && Has('c4', 'P') && Has('c3', 'N') && Has('f6', 'n') && Has('e6', 'p') && Has('b4', 'b')) {
+            return { Eco: 'E20', Name: 'Nimzo-Indian Defense', Moves: '' };
+        }
+        if (Has('d4', 'P') && Has('c4', 'P') && Has('f6', 'n') && Has('g6', 'p') && Has('g7', 'b')) {
+            return { Eco: 'E60', Name: 'King\'s Indian Defense', Moves: '' };
+        }
+
+        // Queen's Gambit transpositions (QGD, Slav, QG).
+        if (Has('d4', 'P') && Has('c4', 'P') && Has('d5', 'p')) {
+            if (Has('e6', 'p')) {
+                return { Eco: 'D30', Name: 'Queen\'s Gambit Declined', Moves: '' };
+            }
+            if (Has('c6', 'p')) {
+                return { Eco: 'D10', Name: 'Slav Defense', Moves: '' };
+            }
+            return { Eco: 'D06', Name: 'Queen\'s Gambit', Moves: '' };
+        }
+
+        // Italian Game & Ruy Lopez transpositions.
+        if (Has('e4', 'P') && Has('f3', 'N') && Has('c4', 'B')) {
+            if (Has('e5', 'p') && Has('c6', 'n') && Has('c5', 'b')) {
+                return { Eco: 'C53', Name: 'Italian Game: Giuoco Piano', Moves: '' };
+            }
+            if (Has('e5', 'p')) {
+                return { Eco: 'C50', Name: 'Italian Game', Moves: '' };
+            }
+        }
+        if (Has('e4', 'P') && Has('f3', 'N') && Has('b5', 'B') && Has('e5', 'p') && Has('c6', 'n')) {
+            return { Eco: 'C60', Name: 'Ruy Lopez', Moves: '' };
+        }
+
+        // French & Caro-Kann transpositions.
+        if ((Has('e4', 'P') || Has('e5', 'P')) && Has('d4', 'P') && Has('e6', 'p') && Has('d5', 'p')) {
+            return { Eco: 'C00', Name: 'French Defense', Moves: '' };
+        }
+        if ((Has('e4', 'P') || Has('e5', 'P')) && Has('d4', 'P') && Has('c6', 'p') && Has('d5', 'p')) {
+            return { Eco: 'B12', Name: 'Caro-Kann Defense', Moves: '' };
+        }
+
+        // English Opening fianchetto setup.
+        if (Has('c4', 'P') && !Has('d4', 'P') && Has('g3', 'P') && Has('g2', 'B')) {
+            return { Eco: 'A20', Name: 'English Opening', Moves: '' };
+        }
+
+        return null;
+    }
+
+    // Returns the deepest matching { Eco, Name, Moves } object for SanHistory (with FEN transposition/system upgrade), or null if out of book.
+    DetectOpeningEntry(SanHistory, Fen) {
         if (!Array.isArray(SanHistory) || SanHistory.length === Zero || !this.BookMap) {
             return null;
         }
         const CleanTokens = SanHistory
             .map((Token) => String(Token || '').replace(/[+#!?]+$/g, '').trim())
             .filter((Token) => Token.length > Zero);
+        let BestExact = null;
+        let BestLen = Zero;
         for (let Len = CleanTokens.length; Len >= One; Len -= One) {
             const Key = CleanTokens.slice(Zero, Len).join(' ');
             if (this.BookMap.has(Key)) {
-                return this.BookMap.get(Key);
+                BestExact = this.BookMap.get(Key);
+                BestLen = Len;
+                break;
             }
         }
-        return null;
+        if (Fen) {
+            const IsGenericOrShallow = !BestExact
+                || BestLen <= 3
+                || /Queen's Pawn|King's Pawn|Indian Defense|Indian Game|Zukertort|Queen's Gambit$/i.test(BestExact.Name);
+            if (IsGenericOrShallow) {
+                const SysMatch = this.DetectSystemFromFen(Fen, CleanTokens.length);
+                if (SysMatch) {
+                    return SysMatch;
+                }
+            }
+        }
+        return BestExact;
     }
 
-    // Returns the formatted opening name (including ECO code when available) matching SanHistory, or empty string.
-    DetectOpening(SanHistory) {
-        const Entry = this.DetectOpeningEntry(SanHistory);
+    // Returns the formatted opening name (including ECO code when available) matching SanHistory and optional Fen, or empty string.
+    DetectOpening(SanHistory, Fen) {
+        const Entry = this.DetectOpeningEntry(SanHistory, Fen);
         if (!Entry) {
             return '';
         }
