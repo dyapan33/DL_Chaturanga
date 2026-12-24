@@ -1754,6 +1754,9 @@ class Controller {
                 this.DrawButtonText.textContent = DrawLabel;
             }
         }
+        if (this.WorkspaceLayout && this.WorkspaceLayout.classList.contains('MobileZeroScrollMode')) {
+            this.SyncMobileBoardShell();
+        }
     }
 
     // Displays the promotion piece selector for a pawn reaching the promotion rank.
@@ -7185,37 +7188,25 @@ class Controller {
         const DockRow = document.createElement('div');
         DockRow.className = 'MobileDockRow';
         if (St.GameOver) {
-            DockRow.appendChild(MakeDockBtn('Review', 'PrimaryButton', 'sparkles', () => {
-                if (this.ReviewGameBtn) {
-                    this.ReviewGameBtn.click();
-                }
-            }, false, false));
-            DockRow.appendChild(MakeDockBtn('Rematch', 'SecondaryButton', 'repeat', () => {
-                if (this.RematchBtn) {
-                    this.RematchBtn.click();
-                }
-            }, false, false));
+            const CanReview = !this.InPuzzleMode && St.Frames && St.Frames.length > One;
+            if (CanReview) {
+                DockRow.appendChild(MakeDockBtn('Review', 'PrimaryButton', 'sparkles', () => this.StartGameReview(), false, false));
+            }
+            if (St.IsMultiplayer) {
+                DockRow.appendChild(MakeDockBtn('Rematch', 'SecondaryButton', 'repeat', () => this.HandleRematchClick(), false, false));
+            }
             DockRow.appendChild(MakeDockBtn('New', 'SecondaryButton', 'refresh-cw', () => {
-                if (this.NewGameBtn) {
-                    this.NewGameBtn.click();
+                const NewBtn = document.getElementById('NewGameButton');
+                if (NewBtn) {
+                    NewBtn.click();
+                } else {
+                    this.ShowPreGameSetup();
                 }
             }, false, false));
         } else {
-            DockRow.appendChild(MakeDockBtn('Undo', 'SecondaryButton', 'rotate-ccw', () => {
-                if (this.UndoBtn) {
-                    this.UndoBtn.click();
-                }
-            }, false, Boolean(this.UndoBtn && this.UndoBtn.disabled)));
-            DockRow.appendChild(MakeDockBtn('Draw', 'SecondaryButton', 'handshake', () => {
-                if (this.DrawBtn) {
-                    this.DrawBtn.click();
-                }
-            }, false, Boolean(this.DrawBtn && this.DrawBtn.disabled)));
-            DockRow.appendChild(MakeDockBtn('Resign', 'DangerButton', 'flag', () => {
-                if (this.ResignBtn) {
-                    this.ResignBtn.click();
-                }
-            }, false, Boolean(this.ResignBtn && this.ResignBtn.disabled)));
+            DockRow.appendChild(MakeDockBtn('Undo', 'SecondaryButton', 'rotate-ccw', () => this.Undo(), false, Boolean(this.UndoButton && this.UndoButton.disabled)));
+            DockRow.appendChild(MakeDockBtn('Draw', 'SecondaryButton', 'handshake', () => this.HandleAskForDraw(), false, Boolean(this.DrawButton && this.DrawButton.disabled)));
+            DockRow.appendChild(MakeDockBtn('Resign', 'DangerButton', 'flag', () => this.HandleResign(), false, Boolean(this.ResignButton && this.ResignButton.disabled)));
             DockRow.appendChild(MakeDockBtn('Moves', 'SecondaryButton', 'list', () => this.OpenMobileSheet('Move List & Status'), false, false));
         }
         DockRow.appendChild(MakeFlipBtn());
