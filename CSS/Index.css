@@ -5193,6 +5193,8 @@ a.DangerButton {
     }
 
     .MobileBottomDock {
+        position: relative;
+        z-index: 15;
         width: var(--FullPercent);
         background: var(--PanelBg);
         border: var(--ControlBorderWidth) solid var(--PanelBorder);
@@ -5261,7 +5263,7 @@ a.DangerButton {
         padding: 5px !important;
     }
 
-    .Layout.MobileZeroScrollMode .SideColumn {
+    .Layout.MobileZeroScrollMode:not(.PreGameLayout):not(.AcademyWideLayout) .SideColumn {
         display: none;
     }
 

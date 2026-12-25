@@ -631,8 +631,6 @@ class Controller {
         this.Status.SetRoomCode('');
         this.Status.SetOpeningName('');
         this.Status.SetMessage('');
-        this.CloseMobileSheet();
-        this.SyncMobileBoardShell();
         this.OpponentName = '';
         this.TimeControlSeconds = Zero;
         this.IncrementSeconds = Zero;
@@ -719,6 +717,8 @@ class Controller {
         this.UpdateSidebarNavActive('home');
         this.UpdateSidebarLockState();
         this.RenderSavedGamesSidebar();
+        this.CloseMobileSheet();
+        this.SyncMobileBoardShell();
         this.RefreshIcons();
     }
 
@@ -5080,7 +5080,6 @@ class Controller {
         if (this.QueuedPremove && this.IsLocalPlayerTurn() && !NewState.GameOver && !this.InPuzzleMode) {
             this.TryExecuteQueuedPremove(NewState);
         }
-        this.SyncMobileBoardShell();
 
         // Configures action buttons for Sandbox mode, finished games, or active matches.
         if (NewState.IsSandbox) {
@@ -5132,6 +5131,7 @@ class Controller {
             this.ResignButton.classList.remove('Hidden');
             this.UpdateRequestButtons();
         }
+        this.SyncMobileBoardShell();
         this.RefreshIcons();
     }
 
@@ -5351,7 +5351,7 @@ class Controller {
                 LeaveBtn.addEventListener('click', () => {
                     this.ReportSubmittedNote = '';
                     this.LastSubmittedReport = null;
-                    this.ResetGame();
+                    this.ShowPreGameSetup();
                 });
                 PostRow.appendChild(LeaveBtn);
                 ReportWrap.appendChild(PostRow);
@@ -6996,9 +6996,15 @@ class Controller {
 
             const DockRow = document.createElement('div');
             DockRow.className = 'MobileDockRow';
-            DockRow.appendChild(MakeDockBtn('Prev', 'SecondaryButton', 'chevron-left', () => this.JumpToMoveFrame(Math.max(Zero, this.ViewedFrameIndex - One)), false, this.ViewedFrameIndex <= Zero));
+            DockRow.appendChild(MakeDockBtn('Prev', 'SecondaryButton', 'chevron-left', () => {
+                this.StopReviewAutoPlay();
+                this.SelectHistoryFrame(Math.max(Zero, this.ViewedFrameIndex - One));
+            }, false, this.ViewedFrameIndex <= Zero));
             DockRow.appendChild(MakeDockBtn(this.ReviewAutoPlaying ? 'Pause' : 'Play', 'PrimaryButton', this.ReviewAutoPlaying ? 'pause' : 'play', () => this.ToggleReviewAutoPlay(), false, false));
-            DockRow.appendChild(MakeDockBtn('Next', 'SecondaryButton', 'chevron-right', () => this.JumpToMoveFrame(Math.min(MaxIdx, this.ViewedFrameIndex + One)), false, this.ViewedFrameIndex >= MaxIdx));
+            DockRow.appendChild(MakeDockBtn('Next', 'SecondaryButton', 'chevron-right', () => {
+                this.StopReviewAutoPlay();
+                this.SelectHistoryFrame(Math.min(MaxIdx, this.ViewedFrameIndex + One));
+            }, false, this.ViewedFrameIndex >= MaxIdx));
             if (MoveReview && MoveReview.Classification && (MoveReview.Classification.Key === 'mistake' || MoveReview.Classification.Key === 'blunder' || MoveReview.Classification.Key === 'inaccuracy')) {
                 DockRow.appendChild(MakeDockBtn('Retry', 'SecondaryButton', 'rotate-ccw', () => this.StartRetryMistake(MoveReview), false, false));
             }
@@ -7178,7 +7184,7 @@ class Controller {
                 const MoveNum = Math.floor(MIdx / Two) + One;
                 Chip.textContent = (MIdx % Two === Zero) ? `${MoveNum}.${MovesArr[MIdx]}` : MovesArr[MIdx];
                 const TargetIdx = MIdx + One;
-                Chip.addEventListener('click', () => this.JumpToMoveFrame(TargetIdx));
+                Chip.addEventListener('click', () => this.SelectHistoryFrame(TargetIdx));
                 Ticker.appendChild(Chip);
             }
             this.MobileBottomDockBox.appendChild(Ticker);
