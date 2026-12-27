@@ -48,7 +48,7 @@
     --SandboxIconSize: 30px;
     --SideIconSize: 25px;
     --CapturedIconSize: 17px;
-    --MobileInputFontSize: 13px;
+    --MobileInputFontSize: 17px;
     --MobileFontSize: 11px;
     --MobileSmallSize: 10px;
     --MobileTitleSize: 13px;
@@ -1361,4 +1361,244 @@ button,
 [data-emotive="off"] .EmotiveTactileRipple,
 [data-emotive="off"] .EmotiveBoardCallout {
     display: none !important;
+}
+
+/* Shared MarkdownBody, Legal Card & Consent Modal Styles (Global) */
+.GamesArchivePanelCard {
+    min-height: calc(var(--FullHeight) - var(--MobileMenuTopPad));
+    display: flex;
+    flex-direction: column;
+}
+
+.SettingsCategoryCard {
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--PanelRadius);
+    padding: var(--PanelPadding);
+    display: flex;
+    flex-direction: column;
+    gap: var(--ColumnGap);
+}
+
+.SettingsCategoryTitleWrap {
+    display: flex;
+    flex-direction: column;
+    gap: var(--CoordOffsetX);
+}
+
+.SettingsCategoryTitle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--RowGap);
+    font-size: var(--SectionTitleSize);
+    font-weight: var(--CoordWeight);
+    color: var(--PanelText);
+}
+
+.SettingsSectionSubtitle {
+    font-size: var(--SmallFontSize);
+    color: var(--MutedText);
+}
+
+.SettingsSection {
+    background: var(--CanvasBg);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--ControlRadius);
+    padding: var(--PanelPadding);
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowMarginBottom);
+}
+.MarkdownBody p {
+    margin: var(--Zero) var(--Zero) var(--RowGap) var(--Zero);
+}
+
+.MarkdownBody p:last-child {
+    margin-bottom: var(--Zero);
+}
+
+.MarkdownBody ul,
+.MarkdownBody ol {
+    margin: var(--Zero) var(--Zero) var(--RowGap) var(--Zero);
+    padding-left: var(--PanelPadding);
+}
+
+.MarkdownBody li {
+    margin-bottom: var(--ActivePressY);
+}
+
+.MarkdownBody strong {
+    color: var(--PanelText);
+    font-weight: var(--CoordWeight);
+}
+
+.MarkdownBody code {
+    background: var(--SurfaceElevated);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--CoordOffsetX);
+    padding: 1px 7px;
+    font-size: var(--SmallFontSize);
+    color: var(--AccentHover);
+}
+
+.SettingsSection.MarkdownBody {
+    display: block;
+    padding: var(--TopBarPadX) var(--PanelPadding);
+    line-height: 1.65;
+}
+
+.MarkdownBody p {
+    margin: var(--Zero) var(--Zero) var(--RowMarginBottom) var(--Zero);
+}
+
+.MarkdownBody p:last-child,
+.MarkdownBody ul:last-child,
+.MarkdownBody ol:last-child,
+.MarkdownBody details:last-child {
+    margin-bottom: var(--Zero);
+}
+
+.MarkdownBody ul,
+.MarkdownBody ol {
+    margin: var(--Zero) var(--Zero) var(--ColumnGap) var(--Zero);
+    padding-left: var(--TopBarPadX);
+}
+
+.MarkdownBody li {
+    margin-bottom: var(--RowGap);
+}
+
+.MarkdownBody h1 {
+    color: var(--PanelText);
+    font-size: var(--LogoFontSize);
+    margin: var(--Zero) var(--Zero) var(--RowMarginBottom) var(--Zero);
+}
+
+.MarkdownBody h2 {
+    color: var(--PanelText);
+    font-size: var(--SectionTitleSize);
+    margin: var(--LayoutGap) var(--Zero) var(--RowGap) var(--Zero);
+    padding-top: var(--RowGap);
+    border-top: var(--ControlBorderWidth) solid var(--PanelBorder);
+}
+
+.MarkdownBody h3 {
+    color: var(--PanelText);
+    font-size: var(--ControlFontSize);
+    margin: var(--ColumnGap) var(--Zero) var(--RowGap) var(--Zero);
+}
+
+.MarkdownBody hr {
+    border: none;
+    border-top: var(--ControlBorderWidth) solid var(--PanelBorder);
+    margin: var(--ColumnGap) var(--Zero);
+}
+
+.MarkdownBody table {
+    width: var(--FullPercent);
+    border-collapse: collapse;
+    margin: var(--ColumnGap) var(--Zero);
+    font-size: var(--SmallFontSize);
+    display: block;
+    overflow-x: auto;
+}
+
+.MarkdownBody th,
+.MarkdownBody td {
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    padding: var(--ControlPadding) var(--RowMarginBottom);
+    text-align: left;
+    vertical-align: top;
+    line-height: 1.5;
+}
+
+.MarkdownBody th {
+    background: var(--SurfaceElevated);
+    color: var(--PanelText);
+    font-weight: var(--CoordWeight);
+}
+
+.MarkdownBody details {
+    background: var(--PanelBack);
+    border: var(--ControlBorderWidth) solid var(--PanelBorder);
+    border-radius: var(--ControlRadius);
+    padding: var(--ColumnGap) var(--PanelPadding);
+    margin: var(--ColumnGap) var(--Zero);
+}
+
+.MarkdownBody summary {
+    cursor: pointer;
+    color: var(--PanelText);
+    font-weight: var(--CoordWeight);
+    outline: none;
+    padding: var(--CoordOffsetY) var(--Zero);
+}
+
+.MarkdownBody details[open] > summary {
+    margin-bottom: var(--ControlPadding);
+    padding-bottom: var(--RowGap);
+    border-bottom: var(--ControlBorderWidth) solid var(--PanelBorder);
+}
+
+.MarkdownBody summary:focus-visible {
+    outline: var(--ControlBorderWidth) solid var(--Accent);
+    border-radius: var(--CoordOffsetX);
+}
+
+.MarkdownBody a {
+    color: var(--AccentHover);
+    text-decoration: underline;
+}
+
+.ConsentBanner {
+    position: fixed;
+    inset: var(--Zero);
+    z-index: var(--ConsentGateZIndex);
+    background: var(--ModalBackdropBg);
+    backdrop-filter: blur(var(--GlassBlur));
+    -webkit-backdrop-filter: blur(var(--GlassBlur));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--PanelPadding);
+    animation: ModalBackdropFade var(--MediumTransition) ease forwards;
+}
+
+.ConsentModalCard {
+    width: var(--FullPercent);
+    max-width: var(--PreGameMaxWidth);
+    background: var(--PanelBack);
+    border: var(--ControlBorderWidth) solid var(--Accent);
+    border-radius: var(--PanelRadius);
+    padding: var(--TopBarPadX) var(--PanelPadding);
+    box-shadow: var(--Zero) var(--ShadowOffsetY) var(--BoardGlowSpread) var(--ShadowDark);
+    display: flex;
+    flex-direction: column;
+    gap: var(--ColumnGap);
+    animation: ModalCardPop var(--MediumTransition) var(--SpringCurve) forwards;
+}
+
+.ConsentBannerTitle {
+    font-size: var(--SectionTitleSize);
+    font-weight: var(--CoordWeight);
+    color: var(--PanelText);
+}
+
+.ConsentBannerText {
+    font-size: var(--ControlFontSize);
+    color: var(--MutedText);
+    line-height: 1.5;
+}
+
+.ConsentBannerActions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--RowGap);
+}
+
+.ConsentBannerActions .PrimaryButton,
+.ConsentBannerActions .SecondaryButton,
+.ConsentBannerActions .DangerButton {
+    width: var(--FullPercent);
+    text-decoration: none;
 }

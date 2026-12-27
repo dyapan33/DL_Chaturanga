@@ -7,7 +7,6 @@
     <title>Legal Drawer — Valex Chess</title>
     <link rel="icon" type="image/svg+xml" href="Assets/Logo/ValexLogo.svg">
     <link rel="stylesheet" href="CSS/Style.css">
-    <link rel="stylesheet" href="CSS/Index.css">
     <link rel="stylesheet" href="CSS/Site.css">
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/markdown-it@14.1.0/dist/markdown-it.min.js"></script>
@@ -67,7 +66,7 @@
                 { Title: 'Marketing Claims & Fair Trading Record', Path: 'Legal/Marketing.md', Icon: 'megaphone', PlainText: false },
                 { Title: 'Project Licence (BSD 3-Clause)', Path: 'LICENSE', Icon: 'award', PlainText: true },
                 { Title: 'Crawler & Scraping Rules (robots.txt)', Path: 'robots.txt', Icon: 'bot', PlainText: true },
-                { Title: 'Project Documentation (README.md)', Path: 'README.md', Icon: 'book-open', PlainText: false }
+                { Title: 'Project Documentation (README.md)', Path: 'Legal/Readme.md', FallbackPath: 'README.md', Icon: 'book-open', PlainText: false }
             ];
 
             const ListSection = document.getElementById('LegalDrawerListSection');
@@ -102,7 +101,10 @@
                 window.scrollTo(0, 0);
 
                 try {
-                    const Res = await fetch(DocEntry.Path, { cache: 'no-store' });
+                    let Res = await fetch(DocEntry.Path, { cache: 'no-store' });
+                    if (!Res.ok && DocEntry.FallbackPath) {
+                        Res = await fetch(DocEntry.FallbackPath, { cache: 'no-store' });
+                    }
                     if (!Res.ok) {
                         DocBody.textContent = `Could not load ${DocEntry.Path}.`;
                         return;

@@ -14,6 +14,12 @@ const StatusTooMany = 429;
 const StatusUnavailable = 503;
 const TtsRateBuckets = new Map();
 
+const AllowedKokoroVoices = new Set([
+    'af_heart', 'af_alloy', 'af_aoede', 'af_bella', 'af_jessica', 'af_kore', 'af_nicole', 'af_nova', 'af_river', 'af_sarah', 'af_sky',
+    'am_adam', 'am_echo', 'am_eric', 'am_fenrir', 'am_liam', 'am_michael', 'am_onyx', 'am_puck',
+    'bf_alice', 'bf_emma', 'bf_isabella', 'bf_lily',
+    'bm_daniel', 'bm_fable', 'bm_george', 'bm_lewis'
+]);
 const AllowedSpeakers = new Set([
     'Ryan', 'Aiden', 'Vivian', 'Serena', 'Uncle_Fu', 'Dylan', 'Eric', 'Ono_Anna', 'Sohee'
 ]);
@@ -46,24 +52,30 @@ function CheckTtsRateLimit(Req) {
     return true;
 }
 
-// Resolves the Gradio fn_index for the /synthesize API endpoint from Space /config.
-async function ResolveSynthesizeFnIndex(SpaceUrl, AuthHeaders) {
+// Resolves the Gradio fn_index for the requested API endpoint name from Space /config.
+async function ResolveSynthesizeFnIndex(SpaceUrl, AuthHeaders, TargetApiName) {
+    const Wanted = String(TargetApiName || 'synthesize');
     try {
         const Res = await fetch(`${SpaceUrl}/config`, { headers: AuthHeaders });
         if (!Res.ok) {
-            return Zero;
+            return { FnIndex: Zero, Matched: false };
         }
         const Config = await Res.json();
         const Deps = Array.isArray(Config && Config.dependencies) ? Config.dependencies : [];
+        let FallbackIndex = Zero;
         for (let Idx = Zero; Idx < Deps.length; Idx += One) {
             if (Deps[Idx] && Deps[Idx].api_name === 'synthesize') {
-                return typeof Deps[Idx].id === 'number' ? Deps[Idx].id : Idx;
+                FallbackIndex = typeof Deps[Idx].id === 'number' ? Deps[Idx].id : Idx;
+            }
+            if (Deps[Idx] && Deps[Idx].api_name === Wanted) {
+                return { FnIndex: typeof Deps[Idx].id === 'number' ? Deps[Idx].id : Idx, Matched: true };
             }
         }
+        return { FnIndex: FallbackIndex, Matched: Wanted === 'synthesize' };
     } catch (Error) {
         // Falls back to fn_index 0 when /config is unavailable.
     }
-    return Zero;
+    return { FnIndex: Zero, Matched: false };
 }
 
 // Parses a Gradio SSE stream for process_completed and returns the generated audio URL.
@@ -123,13 +135,25 @@ module.exports = async function Handler(Req, Res) {
     }
     const Speaker = AllowedSpeakers.has(Body.Speaker) ? Body.Speaker : 'Ryan';
     const StylePreset = AllowedStyles.has(Body.StylePreset) ? Body.StylePreset : 'Natural';
+    const KokoroVoice = AllowedKokoroVoices.has(Body.Voice) ? Body.Voice : 'af_heart';
+    const RawSpeed = Number(Body.Speed);
+    const KokoroSpeed = Number.isFinite(RawSpeed) ? Math.max(0.7, Math.min(1.5, RawSpeed)) : One;
+    const QueryEngine = Req && Req.query && typeof Req.query.engine === 'string' ? Req.query.engine.toLowerCase() : '';
+    const BodyEngine = typeof Body.Engine === 'string' ? Body.Engine.toLowerCase() : '';
+    const EnvEngine = String(process.env.HF_TTS_ENGINE || '').toLowerCase();
+    const WantsKokoro = QueryEngine === 'kokoro' || BodyEngine === 'kokoro' || EnvEngine === 'kokoro' || SpaceUrl.toLowerCase().includes('kokoro');
 
     const AuthHeaders = HfToken ? { 'X-HF-Authorization': `Bearer ${HfToken}` } : {};
     const Controller = new AbortController();
     const TimeoutId = setTimeout(() => Controller.abort(), TtsTimeoutMs);
 
     try {
-        const FnIndex = await ResolveSynthesizeFnIndex(SpaceUrl, AuthHeaders);
+        const Resolved = await ResolveSynthesizeFnIndex(SpaceUrl, AuthHeaders, WantsKokoro ? 'synthesize_kokoro' : 'synthesize');
+        const FnIndex = Resolved.FnIndex;
+        const UseKokoroPayload = WantsKokoro && (Resolved.Matched || EnvEngine === 'kokoro' || SpaceUrl.toLowerCase().includes('kokoro'));
+        const RequestData = UseKokoroPayload
+            ? [CleanText, KokoroVoice, KokoroSpeed]
+            : [CleanText, Speaker, 'English', StylePreset, ''];
         const SessionHash = `vc${Date.now().toString(36)}${Math.random().toString(36).slice(2, 9)}`;
 
         const JoinHeaders = Object.assign({ 'Content-Type': 'application/json' }, AuthHeaders);
@@ -137,7 +161,7 @@ module.exports = async function Handler(Req, Res) {
             method: 'POST',
             headers: JoinHeaders,
             body: JSON.stringify({
-                data: [CleanText, Speaker, 'English', StylePreset, ''],
+                data: RequestData,
                 fn_index: FnIndex,
                 session_hash: SessionHash
             }),

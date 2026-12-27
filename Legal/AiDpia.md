@@ -1,7 +1,7 @@
 # AI Coach Data Protection Impact Assessment (DPIA) & Transfer Risk Assessment
 
 **Service:** Valex Chess (`https://valexchess.dletten.com/`) · **Scope:** UK-Only Service · **Document Version:** `1.0`  
-**Named Approver:** D Letten (Publisher & Security Owner) · **Last Reviewed:** 23rd December, 2026 · **Next Scheduled Review:** 23rd December, 2027 · **Contact:** `support@dletten.com`
+**Named Approver:** D Letten (Publisher & Security Owner) · **Last Reviewed:** 27th December, 2026 · **Next Scheduled Review:** 27th December, 2027 · **Contact:** `support@dletten.com`
 
 ---
 

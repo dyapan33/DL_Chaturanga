@@ -7063,21 +7063,54 @@ class Controller {
             this.MobileTopStripBox.onclick = () => this.OpenMobileSheet('Game Review Details');
 
             const DockRow = document.createElement('div');
-            DockRow.className = 'MobileDockRow';
-            DockRow.appendChild(MakeDockBtn('Prev', 'SecondaryButton', 'chevron-left', () => {
+            DockRow.className = 'MobileDockRow MobileReviewDockRow';
+            DockRow.appendChild(MakeDockBtn('Previous move', 'SecondaryButton', 'chevron-left', () => {
                 this.StopReviewAutoPlay();
                 this.SelectHistoryFrame(Math.max(Zero, this.ViewedFrameIndex - One));
-            }, false, this.ViewedFrameIndex <= Zero));
-            DockRow.appendChild(MakeDockBtn(this.ReviewAutoPlaying ? 'Pause' : 'Play', 'PrimaryButton', this.ReviewAutoPlaying ? 'pause' : 'play', () => this.ToggleReviewAutoPlay(), false, false));
-            DockRow.appendChild(MakeDockBtn('Next', 'SecondaryButton', 'chevron-right', () => {
+            }, true, this.ViewedFrameIndex <= Zero));
+            DockRow.appendChild(MakeDockBtn(this.ReviewAutoPlaying ? 'Pause' : 'Play', 'PrimaryButton', this.ReviewAutoPlaying ? 'pause' : 'play', () => this.ToggleReviewAutoPlay(), true, false));
+            DockRow.appendChild(MakeDockBtn('Next move', 'SecondaryButton', 'chevron-right', () => {
                 this.StopReviewAutoPlay();
                 this.SelectHistoryFrame(Math.min(MaxIdx, this.ViewedFrameIndex + One));
-            }, false, this.ViewedFrameIndex >= MaxIdx));
+            }, true, this.ViewedFrameIndex >= MaxIdx));
+
+            // Compact three-dots overflow menu holding Retry, Details, and Flip Board.
+            const MoreWrap = document.createElement('div');
+            MoreWrap.className = 'MobileDockMoreWrap';
+            const MoreMenu = document.createElement('div');
+            MoreMenu.className = 'MobileDockMoreMenu Hidden';
             if (MoveReview && MoveReview.Classification && (MoveReview.Classification.Key === 'mistake' || MoveReview.Classification.Key === 'blunder' || MoveReview.Classification.Key === 'inaccuracy')) {
-                DockRow.appendChild(MakeDockBtn('Retry', 'SecondaryButton', 'rotate-ccw', () => this.StartRetryMistake(MoveReview), false, false));
+                MoreMenu.appendChild(MakeDockBtn('Retry Mistake', 'SecondaryButton', 'rotate-ccw', () => {
+                    MoreMenu.classList.add('Hidden');
+                    this.StartRetryMistake(MoveReview);
+                }, false, false));
             }
-            DockRow.appendChild(MakeDockBtn('Details', 'SecondaryButton', 'bar-chart-2', () => this.OpenMobileSheet('Game Review Details'), false, false));
-            DockRow.appendChild(MakeFlipBtn());
+            MoreMenu.appendChild(MakeDockBtn('Review Details', 'SecondaryButton', 'bar-chart-2', () => {
+                MoreMenu.classList.add('Hidden');
+                this.OpenMobileSheet('Game Review Details');
+            }, false, false));
+            MoreMenu.appendChild(MakeDockBtn('Flip Board', 'SecondaryButton', 'repeat', () => {
+                MoreMenu.classList.add('Hidden');
+                if (!this.Board) {
+                    return;
+                }
+                this.Board.SetFlipped(!this.Board.Flipped);
+                this.Board.Render(this.Board.LegalMoves, this.Board.LastMove);
+                if (typeof this.Board.OnFlipBoard === 'function') {
+                    this.Board.OnFlipBoard(this.Board.Flipped);
+                }
+            }, false, false));
+
+            const MoreBtn = MakeDockBtn('More options', 'SecondaryButton', 'more-horizontal', (Ev) => {
+                if (Ev && typeof Ev.stopPropagation === 'function') {
+                    Ev.stopPropagation();
+                }
+                MoreMenu.classList.toggle('Hidden');
+            }, true, false);
+            MoreWrap.appendChild(MoreMenu);
+            MoreWrap.appendChild(MoreBtn);
+            DockRow.appendChild(MoreWrap);
+
             this.MobileBottomDockBox.appendChild(DockRow);
             this.RefreshIcons();
             return;
@@ -7216,10 +7249,18 @@ class Controller {
         const LeftGroup = document.createElement('div');
         LeftGroup.className = 'OpponentBannerLeft';
         if (!St.IsMultiplayer) {
-            const Av = document.createElement('img');
+            const BotRating = St.BotElo || DefaultBotElo;
+            const Av = document.createElement('div');
             Av.className = 'MobileTopAvatar';
-            Av.src = `Assets/Bots/${GetBotName(St.BotElo || DefaultBotElo)}.svg`;
-            Av.alt = OppTitle;
+            Av.setAttribute('aria-label', OppTitle);
+            if (typeof window !== 'undefined' && window.ValexBotAvatarAnimator && typeof window.ValexBotAvatarAnimator.Mount === 'function') {
+                window.ValexBotAvatarAnimator.Mount(Av, BotRating, true);
+            } else {
+                const StaticImg = document.createElement('img');
+                StaticImg.src = `Assets/Bots/${GetBotName(BotRating)}.svg`;
+                StaticImg.alt = OppTitle;
+                Av.appendChild(StaticImg);
+            }
             LeftGroup.appendChild(Av);
         }
         const OppNameEl = document.createElement('span');
@@ -11237,8 +11278,14 @@ class Controller {
 
         this.ChestOverlayBox.innerHTML = '';
         this.ChestOverlayBox.classList.remove('Hidden');
+        if (this.Feedback && typeof this.Feedback.PlayChestAnticipation === 'function') {
+            this.Feedback.PlayChestAnticipation();
+        }
 
         const CloseChest = () => {
+            if (this.Feedback && typeof this.Feedback.StopChestAnticipation === 'function') {
+                this.Feedback.StopChestAnticipation();
+            }
             if (this.ChestOverlayBox) {
                 this.ChestOverlayBox.classList.add('Hidden');
                 this.ChestOverlayBox.innerHTML = '';
@@ -11280,10 +11327,15 @@ class Controller {
                 return;
             }
             Opened = true;
+            if (this.Feedback && typeof this.Feedback.StopChestAnticipation === 'function') {
+                this.Feedback.StopChestAnticipation();
+            }
             ChestImg.src = 'Assets/Icons/XpChestOpen.svg';
             ChestImg.classList.remove('ChestArtClosed');
             ChestImg.classList.add('ChestArtOpened');
-            if (this.Feedback && typeof this.Feedback.PlayVictory === 'function') {
+            if (this.Feedback && typeof this.Feedback.PlayChestOpen === 'function') {
+                this.Feedback.PlayChestOpen();
+            } else if (this.Feedback && typeof this.Feedback.PlayVictory === 'function') {
                 this.Feedback.PlayVictory();
             }
             if (typeof window !== 'undefined' && window.ValexEmotive) {

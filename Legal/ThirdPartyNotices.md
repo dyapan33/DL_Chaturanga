@@ -1,6 +1,6 @@
 # Third-Party Open-Source Notices & Asset Licences
 
-**Service:** Valex Chess (`https://valexchess.dletten.com/`) · **Last Updated:** 24th December, 2026 · **Contact:** `support@dletten.com`
+**Service:** Valex Chess (`https://valexchess.dletten.com/`) · **Last Updated:** 27th December, 2026 · **Contact:** `support@dletten.com`
 
 Valex Chess is licensed under the **BSD 3-Clause License** (see [LICENSE](../LICENSE)). In addition, Valex Chess uses the third-party open-source libraries, engines, fonts, sounds, and assets enumerated below.
 
@@ -150,7 +150,8 @@ THE SOFTWARE.
 | Asset Category | Source / Implementation | Licence / Attribution |
 | --- | --- | --- |
 | **Fonts** | System UI font stack (`system-ui`, `-apple-system`, `Segoe UI`, `Roboto`, `sans-serif`) via `CSS/Style.css` | No third-party web font files or external font CDNs loaded; relies exclusively on the user's operating system fonts. |
-| **Sound Effects & Voice** | Synthesised procedurally on-device via the browser's native **Web Audio API** (`JS/Feedback.js`) and **Web Speech API** | Zero third-party `.mp3` / `.wav` audio files bundled; 100% original procedural synthesis under BSD 3-Clause. |
+| **Sound Effects (`Assets/Sounds/*.wav`)** | Pre-generated static `.wav` sound effects created with **ElevenLabs** (`https://elevenlabs.io`; zero runtime calls to ElevenLabs), with on-device **Web Audio API** fallback (`JS/Feedback.js`) | Sound effects generated with [ElevenLabs](https://elevenlabs.io) (attributed per ElevenLabs Free Plan Terms for non-commercial use); fallback synthesis code under BSD 3-Clause. |
+| **Bot Voice Synthesis (`JS/KokoroTts.js`, `JS/Feedback.js`)** | Local in-browser neural TTS powered by **hexgrad/Kokoro-82M** (`onnx-community/Kokoro-82M-v1.0-ONNX` via `kokoro-js`), with optional `/api/Tts` and browser **Web Speech API** fallback | **Kokoro-82M** & `kokoro-js` under the **Apache License 2.0** (`https://www.apache.org/licenses/LICENSE-2.0`). |
 | **Board Pieces, Emblems, Kingdom Flags, Trophies, Elo Banners & Icons** | Original SVG assets in `Assets/Logo/`, `Assets/ChessFigures/`, `Assets/AcademyRankEmblems/`, `Assets/EloArt/`, `Assets/Icons/`, `Assets/Kingdoms/`, `Assets/StatArt/`, and `Assets/Trophies/` | Original project artwork distributed under Valex Chess's BSD 3-Clause License (`LICENSE`). |
 | **Bot Portraits (`Assets/Bots/*.svg`)** | Pre-generated static SVGs built with **Personas by Draftbit** via DiceBear (`https://personas.draftbit.com/`; zero runtime calls to DiceBear) | Creative Commons Attribution 4.0 International ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) — modified remix of "Personas by Draftbit" by Draftbit (`draftbit.com`), customised with original oval eyes and SVG animation layers. |
 | **ECO Chess Openings Database (`Data/OpeningsBank.json`)** | Bundled static dataset of 3,865 standard ECO chess openings and variations (`JS/Openings.js`, `JS/DrillsAndExplorer.js`) | Creative Commons Zero v1.0 Universal ([CC0 1.0 Public Domain](https://creativecommons.org/publicdomain/zero/1.0/)); loaded statically with zero external runtime requests. |

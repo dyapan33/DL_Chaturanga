@@ -22,6 +22,7 @@ const MinBotDelayMs = 450;
 const MaxBotDelayMs = 1150;
 const StockfishCdnUrl = 'https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js';
 const StockfishTimeoutMs = 5500;
+const StockfishRebootCooldownMs = 3500;
 const MaxStockfishSkill = 20;
 const StockfishBaseDepth = 3;
 const StockfishDepthScale = 230;
@@ -61,6 +62,27 @@ class ChessBot {
         this.LastSearchMatePlies = null;
         this.LastSearchPv = [];
         this.LastMultiPvMap = {};
+        this.LastWorkerBootMs = Zero;
+        this.InitStockfishWorker();
+        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                    this.EnsureStockfishWorker();
+                }
+            });
+        }
+    }
+
+    // Reboots the Stockfish Web Worker if a mobile OS suspended or terminated it in the background.
+    EnsureStockfishWorker() {
+        // Applies a cooldown so offline devices do not spin-loop worker creation.
+        if (this.EngineWorker) {
+            return;
+        }
+        const NowMs = Date.now();
+        if (this.LastWorkerBootMs && (NowMs - this.LastWorkerBootMs) < StockfishRebootCooldownMs) {
+            return;
+        }
         this.InitStockfishWorker();
     }
 
@@ -70,10 +92,12 @@ class ChessBot {
         if (typeof Worker !== 'function' || typeof Blob !== 'function' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
             return;
         }
+        this.LastWorkerBootMs = Date.now();
+        let WorkerUrl = '';
         try {
             const Bootstrap = `importScripts('${StockfishCdnUrl}');`;
             const WorkerBlob = new Blob([Bootstrap], { type: 'application/javascript' });
-            const WorkerUrl = URL.createObjectURL(WorkerBlob);
+            WorkerUrl = URL.createObjectURL(WorkerBlob);
             const WorkerObj = new Worker(WorkerUrl);
             this.EngineWorker = WorkerObj;
             WorkerObj.onmessage = (Event) => {
@@ -88,6 +112,10 @@ class ChessBot {
         } catch (Error) {
             this.EngineWorker = null;
             this.EngineReady = false;
+        } finally {
+            if (WorkerUrl && typeof URL.revokeObjectURL === 'function') {
+                URL.revokeObjectURL(WorkerUrl);
+            }
         }
     }
 
@@ -175,6 +203,9 @@ class ChessBot {
             return;
         }
         const LineLimit = Math.min(MultiPvLineCount, LegalMoves.length);
+        if (!this.EngineWorker) {
+            this.EnsureStockfishWorker();
+        }
         if (!this.EngineWorker || !this.EngineReady) {
             const Scored = LegalMoves.map((MoveUci) => {
                 const NextBoard = Scratch.SimulateMoveOnBoard(Scratch.Board, MoveUci);

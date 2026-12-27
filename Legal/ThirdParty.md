@@ -1,6 +1,6 @@
 # Third-Party Services, Libraries & CDNs
 
-**Last Updated:** 24th December, 2026 · **Contact:** `support@dletten.com`
+**Last Updated:** 27th December, 2026 · **Contact:** `support@dletten.com`
 
 Valex Chess (`Index.html`, `Play.html`, and `Legal.html`) is designed to be local-first, zero-signup, and ad-free. Below is the complete list of third-party services, Content Delivery Networks (CDNs), and open-source libraries used by the application, what data they receive, and how to disable or self-host them.
 
@@ -41,7 +41,8 @@ Both the AI Coach and external expressive voice generation are **disabled by def
 | Service | Endpoint | Purpose | Data Sent |
 | --- | --- | --- | --- |
 | **OpenRouter** *(default, configurable)* | `https://openrouter.ai/api/v1/chat/completions` (proxied via `/api/Coach`) | Optional natural-language coaching, custom lesson generation, game naming, archive search, and multiplayer name sanitisation | Chess positions (FEN), move lists, engine evaluation facts, and redacted user coaching questions (users are warned never to enter personal data) |
-| **Hugging Face Spaces** (`Dyapan7/dyausgpt-qwen3-tts`, US region) | `https://dyapan7-dyausgpt-qwen3-tts.hf.space` (proxied via `/api/Tts`) | Optional expressive text-to-speech voice synthesis for bot and coach dialogue (falls back automatically to local browser Web Speech API) | PII-redacted chess dialogue text (max 350 chars), speaker name, and style preset; authenticated server-side via `HF_TOKEN` |
+| **Hugging Face Spaces** (`Dyapan7/dyausgpt-qwen3-tts` or configurable Kokoro-82M Space, US region) | `https://dyapan7-dyausgpt-qwen3-tts.hf.space` (proxied via `/api/Tts`; supports `HF_TTS_ENGINE=kokoro`) | Optional expressive text-to-speech voice synthesis for bot and coach dialogue (falls back automatically to local browser Web Speech API) | PII-redacted chess dialogue text (max 350 chars), voice/speaker ID, and speed/style preset; authenticated server-side via `HF_TOKEN` |
+| **Hugging Face Hub / jsDelivr / esm.sh** *(Opt-in local neural TTS only)* | `https://huggingface.co`, `https://*.hf.co`, `https://cdn.jsdelivr.net`, `https://esm.sh` | Optional local in-browser **hexgrad/Kokoro-82M** (`onnx-community/Kokoro-82M-v1.0-ONNX` via `kokoro-js`) when explicitly triggered via `JS/KokoroTts.js` (not auto-loaded on page load) | Standard CDN/model-download HTTP request metadata only; synthesis runs 100% locally in-browser once cached |
 
 - **No Prompt or Voice Logging:** `/api/Coach` and `/api/Tts` are stateless, send `Cache-Control: no-store`, and never log prompts, text, or responses. `/api/Tts` is rate-limited (`35 req / 60s`).
 - **Device-to-Device Sync (`JS/DeviceSync.js`):** Uses **PeerJS Cloud** signaling solely to connect two of your own devices directly over WebRTC for permanent two-way backup sync (live session only; zero server storage). Your private local profile (`ValexChessProfile_v1`: bio, profile picture, and banner) is automatically stripped before transfer and reset to default on both devices.
@@ -58,8 +59,8 @@ Both the AI Coach and external expressive voice generation are **disabled by def
 
 ## 6. Browser-Native APIs (No Third-Party Servers)
 The following features run entirely inside your browser without contacting any external service:
-- **localStorage & IndexedDB:** Stores saved games, stats, Elo history, streaks, trophies, lessons & openings progress, themes, custom pieces, private local-only profile (bio, profile picture, banner — reset on device sync), uploaded background media, and on-device consent records (centralised in `JS/StorageKeys.js`).
+- **localStorage & IndexedDB:** Stores saved games, stats, Elo history, streaks, trophies, lessons & openings progress, themes, Emotive UI intensity (`full` / `subtle` / `off`), custom pieces, private local-only profile (bio, profile picture, banner — reset on device sync), uploaded background media, and on-device consent records (centralised in `JS/StorageKeys.js`).
 - **Local Static ECO Openings Database (`Data/OpeningsBank.json`):** Bundled CC0 Public Domain database of 3,865 ECO chess openings loaded statically for offline Opening Explorer search and live opening detection (zero external runtime calls).
-- **Web Audio API & Web Speech API:** Synthesises board sound effects and optional spoken coach narration locally on your device.
+- **Static Sound Effects (`Assets/Sounds/*.wav`), Web Audio API & Web Speech API:** Plays pre-generated static `.wav` sound effects (created offline with ElevenLabs; zero runtime calls to ElevenLabs) with procedural Web Audio API fallback and optional spoken coach narration locally on your device.
 - **BroadcastChannel API:** Coordinates local multi-tab Fair Play match locks strictly between tabs in your own browser.
 - **Service Worker (`ServiceWorker.js`):** Caches static app assets for offline PWA use; never caches `/api/*` responses or free-text user input.

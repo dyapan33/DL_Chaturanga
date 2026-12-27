@@ -1,6 +1,6 @@
 # Terms and Conditions (EULA)
 
-**Last updated 24th December, 2026**
+**Last updated 27th December, 2026**
 
 ---
 

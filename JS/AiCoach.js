@@ -1,6 +1,7 @@
 // Defines client endpoint and cache limit for the OpenRouter AI Coach proxy.
 const AiCoachApiPath = '/api/Coach';
 const AiCoachMaxCacheEntries = 95;
+const AiCoachRequestTimeoutMs = 15500;
 const AiGuidanceDisclaimerText = 'Automated AI guidance only — may be inaccurate and is not professional advice or a definitive ruling.';
 
 // Communicates with the serverless /api/Coach endpoint with response caching and offline fallback.
@@ -297,12 +298,18 @@ class AiCoachClient {
             return '';
         }
         const SafeBody = AiCoachClient.RedactRequestPayload(Body);
+        const Controller = typeof AbortController === 'function' ? new AbortController() : null;
+        const TimeoutId = Controller ? setTimeout(() => Controller.abort(), AiCoachRequestTimeoutMs) : null;
         try {
-            const Response = await fetch(AiCoachApiPath, {
+            const FetchOpts = {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(SafeBody)
-            });
+            };
+            if (Controller) {
+                FetchOpts.signal = Controller.signal;
+            }
+            const Response = await fetch(AiCoachApiPath, FetchOpts);
             if (!Response.ok) {
                 return '';
             }
@@ -310,6 +317,10 @@ class AiCoachClient {
             return (Data && Data.Ok && typeof Data.Text === 'string') ? Data.Text.trim() : '';
         } catch (Error) {
             return '';
+        } finally {
+            if (TimeoutId !== null) {
+                clearTimeout(TimeoutId);
+            }
         }
     }
 

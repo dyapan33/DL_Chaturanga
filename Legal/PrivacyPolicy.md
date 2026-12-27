@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated 24th December, 2026**
+**Last updated 27th December, 2026**
 
 ---
 
@@ -36,7 +36,7 @@ Valex Chess is accessible only to users in the United Kingdom. If you have any c
 
 | Data Category | Purpose | Lawful Basis (UK GDPR) | Retention | Recipients |
 | --- | --- | --- | --- | --- |
-| **Saved Games, Theme & Local Settings** (`localStorage` / `IndexedDB`) | Resume games, keep your chosen theme/pieces, and save optional progress (XP, streaks, trophies, lessons) | Strictly necessary (games, theme, session integrity) / Consent (optional progress & media) | Kept locally on your device until you clear it via **Delete All My Data** | None (stays on your device) |
+| **Saved Games, Theme & Local Settings** (`localStorage` / `IndexedDB`) | Resume games, keep your chosen theme/pieces/Emotive UI intensity, and save optional progress (XP, streaks, trophies, lessons) | Strictly necessary (games, theme, accessibility, session integrity) / Consent (optional progress & media) | Kept locally on your device until you clear it via **Delete All My Data** | None (stays on your device) |
 | **AI Coach Prompts, Chess Positions & Optional Voice Synthesis** *(Optional, Off by Default)* | Generate move explanations, custom lessons, smart search, name sanitisation, and optional expressive voice synthesis | Consent (explicit opt-in) | **Zero retention on our servers** (no prompt/voice logging; Zero Data Retention on OpenRouter) | OpenRouter Inc. (via `/api/Coach`) and Hugging Face Spaces (`Dyapan7/dyausgpt-qwen3-tts`, US region, via `/api/Tts`) |
 | **Multiplayer Signaling & Relay Metadata** *(Live Match Only)* | Connect two players or sync tournament brackets (room code, sanitised display name, moves) | Performance of requested feature | **Live session only** (ephemeral; not stored by us) | PeerJS Cloud, ntfy.sh, and your match opponent |
 | **Local Fair Play Telemetry** *(Live Match Only)* | Flag suspected multi-tab engine use or abnormal timing locally in your browser | Legitimate interests / Match integrity | **Live session only** (summary attached locally to saved game if storage is enabled) | None (runs 100% on your device) |

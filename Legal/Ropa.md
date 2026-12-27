@@ -2,7 +2,7 @@
 
 **Service:** Valex Chess (`https://valexchess.dletten.com/`) · **Scope:** UK-Only Service · **Document Version:** `1.0`  
 **Organisation / Data Controller:** Valex Chess (operated by DLetten) · **Contact:** `support@dletten.com`  
-**Named Approver:** D Letten (Publisher & Security Owner) · **Last Reviewed:** 24th December, 2026 · **Next Scheduled Review:** 24th December, 2027 (or prior to any release touching AI, multiplayer, or storage)
+**Named Approver:** D Letten (Publisher & Security Owner) · **Last Reviewed:** 27th December, 2026 · **Next Scheduled Review:** 27th December, 2027 (or prior to any release touching AI, multiplayer, or storage)
 
 ---
 
