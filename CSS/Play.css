@@ -5131,7 +5131,7 @@ a.DangerButton {
         justify-content: flex-start;
     }
 
-    .Layout.MobileZeroScrollMode:not(.PreGameLayout):not(.AcademyWideLayout) .SideColumn {
+    .Layout.MobileZeroScrollMode:not(.PreGameLayout):not(.AcademyWideLayout):not(.MobileSheetOpen) .SideColumn {
         display: none;
     }
 
@@ -5145,7 +5145,7 @@ a.DangerButton {
     }
 
     .Layout.MobileZeroScrollMode.MobileSheetOpen .SideColumn {
-        display: flex;
+        display: flex !important;
         position: fixed;
         left: var(--Zero);
         right: var(--Zero);

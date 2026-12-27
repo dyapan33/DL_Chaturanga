@@ -870,15 +870,14 @@ class FeedbackManager {
                 PlayNeuralBlob(this.TtsBlobCache.get(CacheKey));
                 return true;
             }
-            const IsMobileDevice = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobi/i.test(String(navigator.userAgent || ''));
-            const TtsEndpoint = IsMobileDevice ? '/api/Tts?engine=kokoro' : '/api/Tts';
+            const TtsEndpoint = '/api/Tts?engine=kokoro';
             const FallbackToRemoteOrBrowser = () => {
                 fetch(TtsEndpoint, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         Text: CleanSpeech,
-                        Engine: IsMobileDevice ? 'kokoro' : 'qwen',
+                        Engine: 'kokoro',
                         Voice: Profile.KokoroVoice || 'af_heart',
                         Speed: Profile.Rate || One,
                         Speaker: Profile.Speaker,
