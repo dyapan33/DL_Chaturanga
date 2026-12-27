@@ -68,6 +68,70 @@
         const MouthCavityEl = HostEl.querySelector('.BotMouthCavity');
         const MouthTeethEl = HostEl.querySelector('.BotMouthTeeth');
         const MouthTongueEl = HostEl.querySelector('.BotMouthTongue');
+        const SvgRootEl = HostEl.querySelector('svg');
+        const SvgNs = 'http://www.w3.org/2000/svg';
+        const MoodGlowClasses = [
+            'BotMoodGlow_happy',
+            'BotMoodGlow_shocked',
+            'BotMoodGlow_smug',
+            'BotMoodGlow_sweating',
+            'BotMoodGlow_impressed',
+            'BotMoodGlow_defeated'
+        ];
+        let OverlayGroupEl = null;
+
+        // Creates or returns a reusable SVG overlay group for procedural sweat drops and sparkles.
+        function EnsureOverlayGroup() {
+            if (OverlayGroupEl && OverlayGroupEl.isConnected) {
+                return OverlayGroupEl;
+            }
+            if (!SvgRootEl || typeof document === 'undefined' || typeof document.createElementNS !== 'function') {
+                return null;
+            }
+            const Group = document.createElementNS(SvgNs, 'g');
+            Group.setAttribute('class', 'BotEmotiveOverlay');
+            SvgRootEl.appendChild(Group);
+            OverlayGroupEl = Group;
+            return OverlayGroupEl;
+        }
+
+        // Clears procedural SVG mood overlays (sweat drop, sparkles) from the avatar.
+        function ClearOverlays() {
+            if (OverlayGroupEl) {
+                OverlayGroupEl.innerHTML = '';
+            }
+        }
+
+        // Injects a tiny animated SVG sweat drop onto the bot's temple for nervous moments.
+        function ShowSweatOverlay() {
+            const Group = EnsureOverlayGroup();
+            if (!Group) {
+                return;
+            }
+            Group.innerHTML = '<path class="BotSvgSweatDrop" d="M47 17 C49 21 51 23 51 25 C51 27.5 49.2 29 47 29 C44.8 29 43 27.5 43 25 C43 23 45 21 47 17 Z" fill="#38BDF8" stroke="#0284C7" stroke-width="0.9"/>';
+        }
+
+        // Injects twinkling star glints near the bot's head for impressed reactions.
+        function ShowSparkleOverlay() {
+            const Group = EnsureOverlayGroup();
+            if (!Group) {
+                return;
+            }
+            Group.innerHTML = '<path class="BotSvgSparkle" d="M13 13 L14.5 16.5 L18 18 L14.5 19.5 L13 23 L11.5 19.5 L8 18 L11.5 16.5 Z" fill="#FACC15"/><path class="BotSvgSparkle" d="M51 11 L52 13.5 L54.5 14.5 L52 15.5 L51 18 L50 15.5 L47.5 14.5 L50 13.5 Z" fill="#38BDF8"/>';
+        }
+
+        // Updates the optional glow class on HostEl to match the active bot mood.
+        function ApplyHostMoodGlow(MoodName) {
+            if (!HostEl || !HostEl.classList) {
+                return;
+            }
+            for (let Idx = Zero; Idx < MoodGlowClasses.length; Idx += One) {
+                HostEl.classList.remove(MoodGlowClasses[Idx]);
+            }
+            if (MoodName && MoodName !== 'idle' && MoodName !== 'thinking') {
+                HostEl.classList.add(`BotMoodGlow_${MoodName}`);
+            }
+        }
 
         let BlinkTimerId = null;
         let TalkTimerId = null;
@@ -124,10 +188,20 @@
             }
         }
 
-        // Applies the current meaningful facial expression (idle, thinking, happy, or shocked).
+        // Applies the current meaningful facial expression (idle, thinking, happy, shocked, smug, sweating, impressed, or defeated).
         function ApplyMoodPose(MoodName) {
             StopThinkScan();
+            ClearOverlays();
+            ApplyHostMoodGlow(MoodName);
+            const EmotiveOff = typeof window !== 'undefined' && window.ValexEmotive && !window.ValexEmotive.IsActive();
             if (LocalTalking) {
+                return;
+            }
+            if (EmotiveOff) {
+                ShowMouth(MoodName === 'happy' || MoodName === 'impressed' ? 'happy' : (MoodName === 'shocked' ? 'shock' : 'idle'));
+                SetGaze(Zero, Zero);
+                SetBrows('', '');
+                SetHeadPose(Zero, Zero);
                 return;
             }
             if (MoodName === 'thinking') {
@@ -150,6 +224,36 @@
                 SetGaze(Zero, -0.3);
                 SetBrows('translate(0 -0.9) rotate(-5 6.2 0)', 'translate(0 -0.9) rotate(5 17.8 0)');
                 SetHeadPose(-0.9, 1.5);
+                return;
+            }
+            if (MoodName === 'smug') {
+                ShowMouth('happy');
+                SetGaze(0.9, -0.3);
+                SetBrows('translate(0 0.3) rotate(5 6.2 0)', 'translate(0 -1.3) rotate(9 17.8 0)');
+                SetHeadPose(-0.7, 3);
+                return;
+            }
+            if (MoodName === 'impressed') {
+                ShowMouth('happy');
+                SetGaze(Zero, -0.5);
+                SetBrows('translate(0 -1.5) rotate(-7 6.2 0)', 'translate(0 -1.5) rotate(7 17.8 0)');
+                SetHeadPose(-1.1, 1.5);
+                ShowSparkleOverlay();
+                return;
+            }
+            if (MoodName === 'sweating') {
+                ShowMouth('shock');
+                SetGaze(-0.7, 0.5);
+                SetBrows('translate(0 -0.5) rotate(-11 6.2 0)', 'translate(0 -0.5) rotate(11 17.8 0)');
+                SetHeadPose(0.7, -1.5);
+                ShowSweatOverlay();
+                return;
+            }
+            if (MoodName === 'defeated') {
+                ShowMouth('idle');
+                SetGaze(Zero, 1.3);
+                SetBrows('translate(0 0.7) rotate(-9 6.2 0)', 'translate(0 0.7) rotate(9 17.8 0)');
+                SetHeadPose(1.5, -3);
                 return;
             }
             if (MoodName === 'shocked') {
@@ -312,10 +416,11 @@
                 Target.ApplyMoodPose(GlobalMood);
             }
         });
-        if (HoldTransient && (GlobalMood === 'happy' || GlobalMood === 'shocked')) {
+        const TransientMoods = ['happy', 'shocked', 'smug', 'sweating', 'impressed'];
+        if (HoldTransient && TransientMoods.includes(GlobalMood)) {
             MoodResetTimerId = setTimeout(() => {
                 MoodResetTimerId = null;
-                if (GlobalMood === 'happy' || GlobalMood === 'shocked') {
+                if (TransientMoods.includes(GlobalMood)) {
                     SetGlobalMood('idle', false);
                 }
             }, MoodHoldMs);

@@ -4585,11 +4585,11 @@ a.DangerButton {
     .DangerButton,
     .HistoryButton {
         min-height: var(--ButtonMinHeight);
-        padding: 7px 11px;
+        padding: 9px 13px;
         font-size: 13px;
         min-width: var(--Zero);
         max-width: var(--FullPercent);
-        gap: 5px;
+        gap: 7px;
     }
 
     .Controls,
@@ -5389,4 +5389,139 @@ a.DangerButton {
         transform: none;
         box-shadow: none;
     }
+}
+
+/* Emotive Play App Enhancements: drag lift/tilt, impact rings, bot mood auras, and SVG overlays */
+@keyframes SquareImpactRing {
+    0% {
+        opacity: 0.85;
+        transform: scale(0.55);
+    }
+
+    100% {
+        opacity: 0;
+        transform: scale(1.25);
+    }
+}
+
+@keyframes CoachBubbleBounce {
+    0% {
+        opacity: 0;
+        transform: translateY(7px) scale(0.95);
+    }
+
+    65% {
+        opacity: 1;
+        transform: translateY(-1px) scale(1.03);
+    }
+
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes EmotiveSweatDrop {
+    0% {
+        opacity: 0;
+        transform: translateY(-3px) scale(0.75);
+    }
+
+    35% {
+        opacity: 0.95;
+        transform: translateY(1px) scale(1);
+    }
+
+    100% {
+        opacity: 0;
+        transform: translateY(7px) scale(0.85);
+    }
+}
+
+@keyframes EmotiveSparkleTwinkle {
+    0%,
+    100% {
+        opacity: 0.35;
+        transform: scale(0.75) rotate(0deg);
+    }
+
+    50% {
+        opacity: 1;
+        transform: scale(1.15) rotate(15deg);
+    }
+}
+
+.PieceDraggingLift {
+    transform: scale(1.13) rotate(var(--DragTiltDeg, 0deg)) !important;
+    filter: drop-shadow(0 13px 15px rgba(0, 0, 0, 0.45));
+    transition: transform 95ms var(--SmoothCurve), filter 95ms ease;
+    pointer-events: none;
+}
+
+.Square.SquareImpactPulse::after {
+    content: '';
+    position: absolute;
+    inset: 7%;
+    border-radius: 50%;
+    border: 3px solid var(--AccentHover);
+    pointer-events: none;
+    z-index: 9;
+    animation: SquareImpactRing 450ms var(--SmoothCurve) forwards;
+}
+
+.Square.SquareImpactCapture::after {
+    border-color: var(--CaptureColor);
+}
+
+.Square.SquareImpactCheck::after {
+    border-color: var(--CheckPulseColor);
+}
+
+.CoachBubble.CoachBubblePop {
+    animation: CoachBubbleBounce 350ms var(--EmotiveSpringPop) both;
+}
+
+.Panel.PanelRevealEmotive {
+    animation: PanelEnter 290ms var(--EmotiveSpringBounce) both;
+}
+
+.BotSvgSweatDrop {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: EmotiveSweatDrop 1150ms ease-in-out infinite;
+}
+
+.BotSvgSparkle {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: EmotiveSparkleTwinkle 950ms ease-in-out infinite;
+}
+
+.BotAvatarWrap.BotMoodGlow_happy,
+.BotAvatarWrap.BotMoodGlow_impressed {
+    box-shadow: 0 0 15px var(--VictoryGlowColor);
+}
+
+.BotAvatarWrap.BotMoodGlow_smug {
+    box-shadow: 0 0 15px var(--AccentGlowColor);
+}
+
+.BotAvatarWrap.BotMoodGlow_shocked,
+.BotAvatarWrap.BotMoodGlow_sweating {
+    box-shadow: 0 0 15px var(--DangerGlowColor);
+}
+
+.BotAvatarWrap.BotMoodGlow_defeated {
+    filter: saturate(0.65);
+}
+
+[data-emotive="subtle"] .BotSvgSweatDrop,
+[data-emotive="subtle"] .BotSvgSparkle {
+    animation: none;
+    opacity: 0.75;
+}
+
+[data-emotive="off"] .BotSvgSweatDrop,
+[data-emotive="off"] .BotSvgSparkle {
+    display: none !important;
 }

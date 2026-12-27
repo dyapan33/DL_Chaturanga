@@ -128,8 +128,14 @@ class BoardView {
 
     // Spawns celebratory floating golden particles over the board upon victory.
     SpawnVictorySparks() {
-        // Launches a physics confetti fountain and a temporary CSS spark overlay.
-        if (this.Physics) {
+        // Respects Emotive UI intensity before launching physics confetti and spark overlays.
+        const EmotiveLevel = (typeof window !== 'undefined' && window.ValexEmotive && typeof window.ValexEmotive.GetEffectiveLevel === 'function')
+            ? window.ValexEmotive.GetEffectiveLevel()
+            : 'full';
+        if (EmotiveLevel === 'off') {
+            return;
+        }
+        if (this.Physics && EmotiveLevel === 'full') {
             this.Physics.BurstVictory();
         }
         if (!this.PanelElement) {
@@ -139,9 +145,10 @@ class BoardView {
             clearTimeout(this.SparkTimerId);
             this.SparkTimerId = null;
         }
+        const SparkTotal = EmotiveLevel === 'subtle' ? Seven : VictorySparkCount;
         const Layer = document.createElement('div');
         Layer.className = 'VictorySparkLayer';
-        for (let Index = Zero; Index < VictorySparkCount; Index += One) {
+        for (let Index = Zero; Index < SparkTotal; Index += One) {
             const Spark = document.createElement('span');
             Spark.className = 'VictorySpark';
             const LeftPos = SparkMinPercent + Math.floor(Math.random() * SparkRangePercent);
@@ -830,6 +837,18 @@ class BoardView {
             } else {
                 ImageElement.classList.add('PieceLanded');
             }
+            if (this.LastMoveWasCapture || this.CheckedKingSquare) {
+                const ImpactClass = this.CheckedKingSquare ? 'SquareImpactCheck' : 'SquareImpactCapture';
+                Cell.classList.remove('SquareImpactPulse', 'SquareImpactCapture', 'SquareImpactCheck');
+                void Cell.offsetWidth;
+                Cell.classList.add('SquareImpactPulse', ImpactClass);
+                if (typeof window !== 'undefined' && window.ValexEmotive && typeof window.ValexEmotive.SpawnSquareBurst === 'function') {
+                    window.ValexEmotive.SpawnSquareBurst(Cell, this.CheckedKingSquare ? 'check' : 'blunder');
+                }
+                setTimeout(() => {
+                    Cell.classList.remove('SquareImpactPulse', 'SquareImpactCapture', 'SquareImpactCheck');
+                }, BoardShakeMs);
+            }
         }
         if (this.CheckmatedKingSquare === SquareName) {
             ImageElement.classList.add('CheckmatedKing');
@@ -870,14 +889,14 @@ class BoardView {
                 return;
             }
             this.DraggedFromSquare = SquareName;
-            ImageElement.classList.add('Dragging');
+            ImageElement.classList.add('Dragging', 'PieceDraggingLift');
             this.UpdateSelectionInPlace(SquareName);
             if (Event.dataTransfer) {
                 Event.dataTransfer.setData('text/plain', SquareName);
             }
         });
         ImageElement.addEventListener('dragend', () => {
-            ImageElement.classList.remove('Dragging');
+            ImageElement.classList.remove('Dragging', 'PieceDraggingLift');
         });
         this.BindPieceTouchEvents(ImageElement, SquareName);
         Cell.appendChild(ImageElement);

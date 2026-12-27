@@ -116,6 +116,7 @@
     --MoveItemPadY: 3px;
     --MoveItemPadX: 9px;
     --ButtonPad: 11px;
+    --ButtonPadX: 15px;
     --SmallButtonPad: 7px;
     --ButtonRadius: 13px;
     --IconSize: 15px;
@@ -262,7 +263,7 @@
     --SidebarFlyoutWidth: 225px;
     --SidebarFlyoutGap: 9px;
     --SidebarFlyoutZIndex: 135;
-    --ButtonMinHeight: calc(var(--BaseFontSize) * 3.1);
+    --ButtonMinHeight: calc(var(--BaseFontSize) * 3.5);
     --RarityCommon: rgb(145, 163, 185);
     --RarityRare: rgb(45, 155, 250);
     --RarityEpic: rgb(165, 95, 245);
@@ -278,6 +279,13 @@
     --CelebrationMaxWidth: 410px;
     --XpBarHeight: 9px;
     --PieceUploadPreviewSize: 41px;
+    --EmotiveSpringPop: cubic-bezier(0.35, 1.55, 0.55, 1);
+    --EmotiveSpringBounce: cubic-bezier(0.25, 1.35, 0.45, 1);
+    --AmbientBrilliantGlow: rgba(35, 195, 185, 0.25);
+    --AmbientBlunderGlow: rgba(215, 55, 65, 0.23);
+    --AmbientDefeatGlow: rgba(95, 105, 125, 0.15);
+    --EmotiveCalloutZIndex: 145;
+    --EmotiveBurstZIndex: 141;
 }
 
 [data-theme="light"] {
@@ -537,6 +545,28 @@ body.MoodUrgent {
 
 body.MoodDraw {
     background-image: radial-gradient(circle at top center, var(--AmbientDrawGlow), transparent var(--StepSeventyPercent));
+}
+
+body.MoodBrilliant {
+    background-image: radial-gradient(circle at top center, var(--AmbientBrilliantGlow), transparent var(--StepSeventyPercent));
+}
+
+body.MoodBlunderFlash {
+    background-image: radial-gradient(circle at top center, var(--AmbientBlunderGlow), transparent var(--StepSeventyPercent));
+}
+
+body.MoodDefeat {
+    background-image: radial-gradient(circle at top center, var(--AmbientDefeatGlow), transparent var(--StepSeventyPercent));
+}
+
+body.MoodUrgent::after {
+    content: '';
+    position: fixed;
+    inset: var(--Zero);
+    pointer-events: none;
+    z-index: 35;
+    box-shadow: inset var(--Zero) var(--Zero) 65px var(--UrgentGlowColor);
+    animation: EmotiveHeartbeatVignette 1350ms ease-in-out infinite;
 }
 
 .Hidden {
@@ -973,7 +1003,7 @@ select:focus {
 .DangerButton {
     flex: var(--Zero) var(--Zero) auto;
     min-height: var(--ButtonMinHeight);
-    padding: var(--SmallButtonPad) var(--ButtonPad);
+    padding: var(--ButtonPad) var(--ButtonPadX);
     border: var(--ControlBorderWidth) solid var(--PanelBorder);
     border-radius: var(--ButtonRadius);
     color: var(--PureWhite);
@@ -1000,7 +1030,7 @@ select:focus {
 .Controls .PrimaryButton,
 .Controls .SecondaryButton,
 .Controls .DangerButton {
-    flex: var(--One);
+    flex: var(--One) var(--Zero) auto;
 }
 
 .PrimaryButton {
@@ -1165,4 +1195,170 @@ button,
         animation-duration: var(--Zero) !important;
         transition-duration: var(--Zero) !important;
     }
+}
+
+/* Unified Emotive UI primitives (tactile ripples, particle bursts, floating callouts, and intensity modes) */
+@keyframes EmotiveRippleExpand {
+    0% {
+        opacity: 0.35;
+        transform: translate(-50%, -50%) scale(0);
+    }
+
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(3.5);
+    }
+}
+
+@keyframes EmotiveBurstFly {
+    0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) translate(0, 0) scale(1);
+    }
+
+    75% {
+        opacity: 0.95;
+    }
+
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) translate(var(--BurstDx, 0px), var(--BurstDy, -45px)) scale(0.15);
+    }
+}
+
+@keyframes EmotiveCalloutFloat {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, 11px) scale(0.75);
+    }
+
+    19% {
+        opacity: 1;
+        transform: translate(-50%, -5px) scale(1.07);
+    }
+
+    35% {
+        opacity: 1;
+        transform: translate(-50%, -9px) scale(1);
+    }
+
+    79% {
+        opacity: 1;
+        transform: translate(-50%, -15px) scale(1);
+    }
+
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -29px) scale(0.91);
+    }
+}
+
+@keyframes EmotiveHeartbeatVignette {
+    0%,
+    100% {
+        opacity: 0.25;
+    }
+
+    50% {
+        opacity: 0.75;
+    }
+}
+
+.EmotiveRippleHost {
+    overflow: hidden;
+}
+
+.EmotiveTactileRipple {
+    position: absolute;
+    width: 45px;
+    height: 45px;
+    border-radius: 999px;
+    background: currentColor;
+    pointer-events: none;
+    z-index: 1;
+    animation: EmotiveRippleExpand 550ms var(--SmoothCurve) forwards;
+}
+
+.EmotiveBurstLayer {
+    position: absolute;
+    inset: var(--Zero);
+    pointer-events: none;
+    overflow: visible;
+    z-index: var(--EmotiveBurstZIndex);
+}
+
+.EmotiveBurstParticle {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    border-radius: 999px;
+    box-shadow: 0 0 9px currentColor;
+    animation: EmotiveBurstFly 950ms var(--SmoothCurve) forwards;
+}
+
+.EmotiveBoardCallout {
+    position: absolute;
+    left: 50%;
+    top: 15%;
+    z-index: var(--EmotiveCalloutZIndex);
+    pointer-events: none;
+    padding: 7px 15px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    color: var(--PureWhite);
+    background: var(--Accent);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    box-shadow: 0 9px 25px var(--ShadowDark), 0 0 19px var(--AccentGlowColor);
+    white-space: nowrap;
+    animation: EmotiveCalloutFloat 1550ms var(--EmotiveSpringBounce) forwards;
+}
+
+.EmotiveCallout_brilliant {
+    background: var(--ClassBrilliantColor);
+    box-shadow: 0 9px 25px var(--ShadowDark), 0 0 21px var(--AmbientBrilliantGlow);
+}
+
+.EmotiveCallout_great {
+    background: var(--ClassGreatColor);
+}
+
+.EmotiveCallout_blunder {
+    background: var(--ClassBlunderColor);
+    box-shadow: 0 9px 25px var(--ShadowDark), 0 0 19px var(--DangerGlowColor);
+}
+
+.EmotiveCallout_check {
+    background: var(--CheckPulseColor);
+    box-shadow: 0 9px 25px var(--ShadowDark), 0 0 21px var(--DangerGlowColor);
+}
+
+.EmotiveCallout_victory {
+    background: var(--VictoryColor);
+    color: rgb(19, 23, 29);
+    box-shadow: 0 9px 25px var(--ShadowDark), 0 0 25px var(--VictoryGlowColor);
+}
+
+[data-emotive="subtle"] .EmotiveTactileRipple {
+    opacity: 0.15;
+}
+
+[data-emotive="subtle"] body.MoodUrgent::after {
+    animation: none;
+    opacity: 0.35;
+}
+
+[data-emotive="off"] *,
+[data-emotive="off"] *::before,
+[data-emotive="off"] *::after {
+    animation-duration: var(--Zero) !important;
+    transition-duration: var(--Zero) !important;
+}
+
+[data-emotive="off"] body.MoodUrgent::after,
+[data-emotive="off"] .EmotiveBurstLayer,
+[data-emotive="off"] .EmotiveTactileRipple,
+[data-emotive="off"] .EmotiveBoardCallout {
+    display: none !important;
 }

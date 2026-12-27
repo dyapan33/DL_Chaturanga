@@ -6,6 +6,7 @@
     const EvenDivisor = One + One;
     const PercentScale = 100;
     const RevealThreshold = 0.15;
+    const SwatchBurstCount = 7;
 
     const AccentPresets = [
         { Name: 'Valex Blue', Color: 'rgb(5, 155, 250)', Hover: 'rgb(45, 175, 255)' },
@@ -60,6 +61,9 @@
                 }
                 Btn.classList.add('ActivePigmentSwatch');
                 ActiveSwatchBtn = Btn;
+                if (typeof window !== 'undefined' && window.ValexEmotive) {
+                    window.ValexEmotive.SpawnCelebrationBurst(Btn, 'accent', SwatchBurstCount);
+                }
             });
             SwatchHost.appendChild(Btn);
         }
@@ -160,6 +164,7 @@
             Solved = false;
             StatusEl.textContent = 'White to move — tap the White Rook, then deliver back-rank checkmate!';
             StatusEl.classList.remove('MiniPuzzleSolvedText');
+            BoardHost.classList.remove('MiniPuzzleCelebration');
             if (ResetBtn) {
                 ResetBtn.classList.add('Hidden');
             }
@@ -237,6 +242,10 @@
                 }
                 StatusEl.textContent = 'Checkmate! Ready for 2,000+ real puzzles in Play?';
                 StatusEl.classList.add('MiniPuzzleSolvedText');
+                BoardHost.classList.add('MiniPuzzleCelebration');
+                if (typeof window !== 'undefined' && window.ValexEmotive) {
+                    window.ValexEmotive.TriggerMoment('mini_puzzle_solved', { AnchorEl: BoardHost, Label: 'Checkmate!' });
+                }
                 if (ResetBtn) {
                     ResetBtn.classList.remove('Hidden');
                 }

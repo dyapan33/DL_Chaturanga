@@ -1345,3 +1345,88 @@ a.DangerButton {
         gap: 13px 19px;
     }
 }
+
+/* Homepage & Public Site Emotive Hover, Celebration & Reduced-Motion Harmony */
+@keyframes MiniPuzzleHaloPulse {
+    0% {
+        box-shadow: 0 0 0 0 var(--VictoryGlowColor);
+    }
+
+    50% {
+        box-shadow: 0 0 29px 5px var(--VictoryGlowColor);
+    }
+
+    100% {
+        box-shadow: 0 0 15px 1px var(--VictoryGlowColor);
+    }
+}
+
+.HomeFeatureCard,
+.HomeBotTier,
+.HomeSafetyPillar,
+.HomeCapabilityPill,
+.ShowcaseEmblem {
+    transition: transform 270ms var(--EmotiveSpringPop), box-shadow 250ms ease, border-color 250ms ease;
+}
+
+.HomeFeatureCard:hover .HomeFeatureIconCircle {
+    transform: translateY(-3px) scale(1.09) rotate(-3deg);
+    box-shadow: 0 9px 21px var(--AccentGlowColor);
+    transition: transform 270ms var(--EmotiveSpringPop), box-shadow 250ms ease;
+}
+
+.HomeBotTier:hover,
+.HomeSafetyPillar:hover {
+    transform: translateY(-3px);
+    border-color: var(--AccentHover);
+    box-shadow: 0 11px 25px var(--ShadowDark), 0 0 15px var(--AccentGlowColor);
+}
+
+.HomeCapabilityPill:hover {
+    transform: translateY(-3px) scale(1.03);
+    border-color: var(--AccentHover);
+}
+
+.ShowcaseEmblem:hover {
+    transform: translateY(-5px) scale(1.11) rotate(3deg);
+    filter: drop-shadow(0 9px 15px var(--AccentGlowColor));
+}
+
+.PigmentSwatchBtn,
+.BoardPalettePill {
+    transition: transform 230ms var(--EmotiveSpringPop), box-shadow 210ms ease, border-color 210ms ease;
+}
+
+.PigmentSwatchBtn:hover,
+.BoardPalettePill:hover {
+    transform: translateY(-1px) scale(1.09);
+}
+
+.PigmentSwatchBtn:active,
+.BoardPalettePill:active {
+    transform: scale(0.93);
+}
+
+.MiniPuzzleFrame.MiniPuzzleCelebration {
+    border-color: var(--VictoryColor);
+    animation: MiniPuzzleHaloPulse 950ms var(--SmoothCurve) forwards;
+}
+
+[data-emotive="off"] .ScrollReveal {
+    opacity: 1 !important;
+    transform: none !important;
+}
+
+@media (hover: none), (pointer: coarse) {
+
+    .HomeFeatureCard:hover .HomeFeatureIconCircle,
+    .HomeBotTier:hover,
+    .HomeSafetyPillar:hover,
+    .HomeCapabilityPill:hover,
+    .ShowcaseEmblem:hover,
+    .PigmentSwatchBtn:hover,
+    .BoardPalettePill:hover {
+        transform: none;
+        box-shadow: none;
+    }
+}

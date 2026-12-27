@@ -138,6 +138,7 @@ class SettingsManager {
             CustomBgType: '',
             CustomBgName: '',
             RatingSystem: 'elo',
+            EmotiveLevel: 'full',
             CustomPigments: {}
         };
     }
@@ -161,6 +162,9 @@ class SettingsManager {
             }
             if (Merged.RatingSystem !== 'elo' && Merged.RatingSystem !== 'glicko1' && Merged.RatingSystem !== 'glicko2') {
                 Merged.RatingSystem = 'elo';
+            }
+            if (Merged.EmotiveLevel !== 'full' && Merged.EmotiveLevel !== 'subtle' && Merged.EmotiveLevel !== 'off') {
+                Merged.EmotiveLevel = 'full';
             }
             return Merged;
         } catch (Error) {
@@ -502,6 +506,22 @@ class SettingsManager {
                 Root.style.setProperty(VarName, CustomMap[VarName]);
             }
         }
+
+        // Applies Emotive UI intensity level and synchronizes ValexEmotive when loaded.
+        const EmotiveLevel = (this.State.EmotiveLevel === 'subtle' || this.State.EmotiveLevel === 'off') ? this.State.EmotiveLevel : 'full';
+        if (typeof window !== 'undefined' && window.ValexEmotive && typeof window.ValexEmotive.SyncLevel === 'function') {
+            window.ValexEmotive.SyncLevel(EmotiveLevel);
+        } else {
+            Root.setAttribute('data-emotive', EmotiveLevel);
+        }
+    }
+
+    // Updates the Emotive UI intensity ('full', 'subtle', or 'off') and persists immediately.
+    SetEmotiveLevel(Level) {
+        // Validates Level, saves settings, and updates the live document attribute.
+        this.State.EmotiveLevel = (Level === 'subtle' || Level === 'off') ? Level : 'full';
+        this.SaveSettings();
+        this.ApplyToDocument();
     }
 
     // Switches between Dark and Light modes and persists the choice.

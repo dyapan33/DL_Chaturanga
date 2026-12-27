@@ -2687,6 +2687,65 @@ class Controller {
             RatingCard.appendChild(RatingTabs);
             Panel.appendChild(RatingCard);
 
+            // Emotive UI Intensity Selector (Full, Subtle, or Off) with smooth in-place sliding pill.
+            const EmotiveCard = document.createElement('div');
+            EmotiveCard.className = 'SettingsCategoryCard';
+            EmotiveCard.style.marginBottom = '13px';
+            EmotiveCard.style.gap = '13px';
+            const EmotiveTitleWrap = document.createElement('div');
+            EmotiveTitleWrap.className = 'SettingsCategoryTitleWrap';
+            const EmotiveTitle = document.createElement('div');
+            EmotiveTitle.className = 'SettingsCategoryTitle';
+            EmotiveTitle.textContent = 'Emotive UI';
+            const EmotiveSub = document.createElement('div');
+            EmotiveSub.className = 'SettingsSectionSubtitle';
+            EmotiveSub.textContent = 'Controls spring physics, board atmosphere, bot facial reactions, and celebration bursts (auto-respects Reduced Motion).';
+            EmotiveTitleWrap.appendChild(EmotiveTitle);
+            EmotiveTitleWrap.appendChild(EmotiveSub);
+            EmotiveCard.appendChild(EmotiveTitleWrap);
+
+            const CurrentEmotive = (this.Settings && this.Settings.State && this.Settings.State.EmotiveLevel) || 'full';
+            const EmotiveTabs = document.createElement('div');
+            EmotiveTabs.className = 'SettingsTabsBar';
+            if (CurrentEmotive === 'subtle') {
+                EmotiveTabs.classList.add('SlideSecond');
+            } else if (CurrentEmotive === 'off') {
+                EmotiveTabs.classList.add('SlideThird');
+            }
+            const EmotiveOptions = [
+                { Value: 'full', Label: 'Full', SlideClass: '' },
+                { Value: 'subtle', Label: 'Subtle', SlideClass: 'SlideSecond' },
+                { Value: 'off', Label: 'Off', SlideClass: 'SlideThird' }
+            ];
+            const EmotiveButtons = [];
+            for (let Idx = Zero; Idx < EmotiveOptions.length; Idx += One) {
+                const Opt = EmotiveOptions[Idx];
+                const EBtn = document.createElement('button');
+                EBtn.type = 'button';
+                EBtn.className = CurrentEmotive === Opt.Value ? 'SettingsTabBtn ActiveSettingsTab' : 'SettingsTabBtn';
+                EBtn.textContent = Opt.Label;
+                EBtn.addEventListener('click', () => {
+                    if (!this.Settings || typeof this.Settings.SetEmotiveLevel !== 'function') {
+                        return;
+                    }
+                    this.Settings.SetEmotiveLevel(Opt.Value);
+                    EmotiveTabs.classList.remove('SlideSecond', 'SlideThird');
+                    if (Opt.SlideClass) {
+                        EmotiveTabs.classList.add(Opt.SlideClass);
+                    }
+                    for (let BIdx = Zero; BIdx < EmotiveButtons.length; BIdx += One) {
+                        EmotiveButtons[BIdx].classList.toggle('ActiveSettingsTab', EmotiveButtons[BIdx] === EBtn);
+                    }
+                    if (Opt.Value !== 'off' && typeof window !== 'undefined' && window.ValexEmotive) {
+                        window.ValexEmotive.SpawnCelebrationBurst(EmotiveCard, 'accent', Opt.Value === 'subtle' ? Five : Eleven);
+                    }
+                });
+                EmotiveButtons.push(EBtn);
+                EmotiveTabs.appendChild(EBtn);
+            }
+            EmotiveCard.appendChild(EmotiveTabs);
+            Panel.appendChild(EmotiveCard);
+
             const DrawerList = document.createElement('div');
             DrawerList.className = this.SettingsSlideDir === 'back' ? 'SettingsDrawerList SettingsPageBack' : 'SettingsDrawerList';
             this.SettingsSlideDir = '';
@@ -5503,6 +5562,9 @@ class Controller {
                     if (!this.CelebratedVictory) {
                         this.CelebratedVictory = true;
                         this.Board.SpawnVictorySparks();
+                        if (typeof window !== 'undefined' && window.ValexEmotive) {
+                            window.ValexEmotive.TriggerMoment('checkmate_win', { AnchorEl: this.Board.PanelElement });
+                        }
                     }
                     if (!this.PlayedEndFeedback) {
                         this.PlayedEndFeedback = true;
@@ -5527,11 +5589,17 @@ class Controller {
                 if (CheckKey !== this.LastCheckMoveKey) {
                     this.LastCheckMoveKey = CheckKey;
                     this.Board.TriggerBoardShake();
+                    if (typeof window !== 'undefined' && window.ValexEmotive) {
+                        window.ValexEmotive.TriggerMoment('check', { AnchorEl: this.Board.PanelElement });
+                    }
                 }
             } else if (this.TimeControlSeconds > Zero) {
                 const ActiveClock = State.Turn === 'w' ? this.WhiteClockSeconds : this.BlackClockSeconds;
                 if (ActiveClock <= LowClockWarningSeconds) {
                     NextMood = 'MoodUrgent';
+                    if (this.Feedback && typeof this.Feedback.PlayUrgentTick === 'function') {
+                        this.Feedback.PlayUrgentTick();
+                    }
                 } else if (!State.IsSandbox && State.Turn === State.PlayerColor) {
                     NextMood = 'MoodYourTurn';
                 }
@@ -5544,8 +5612,8 @@ class Controller {
         this.Board.SetMood(NextMood);
         if (NextMood !== this.LastBodyMood && typeof document !== 'undefined' && document.body && document.body.classList) {
             this.LastBodyMood = NextMood;
-            document.body.classList.remove('MoodCheck', 'MoodVictory', 'MoodUrgent', 'MoodDraw');
-            if (NextMood === 'MoodCheck' || NextMood === 'MoodVictory' || NextMood === 'MoodUrgent' || NextMood === 'MoodDraw') {
+            document.body.classList.remove('MoodCheck', 'MoodVictory', 'MoodUrgent', 'MoodDraw', 'MoodDefeat');
+            if (NextMood === 'MoodCheck' || NextMood === 'MoodVictory' || NextMood === 'MoodUrgent' || NextMood === 'MoodDraw' || NextMood === 'MoodDefeat') {
                 document.body.classList.add(NextMood);
             }
         }
@@ -7865,7 +7933,7 @@ class Controller {
         if (NewState.GameOver) {
             const Outcome = this.StatsView.ClassifyRecordOutcome(NewState);
             const Trigger = Outcome === 'win' ? 'PlayerWin' : (Outcome === 'draw' ? 'Draw' : 'BotWin');
-            SetBotExpression(Outcome === 'win' ? 'shocked' : (Outcome === 'loss' ? 'happy' : 'idle'), false);
+            SetBotExpression(Outcome === 'win' ? 'defeated' : (Outcome === 'loss' ? 'smug' : 'idle'), false);
             this.BotSpeechText = PickBotDialogue(Elo, Trigger);
             this.Feedback.SpeakBotLine(this.BotSpeechText, Elo);
             return;
@@ -7875,11 +7943,12 @@ class Controller {
             ? NewState.SanHistory[NewState.SanHistory.length - One]
             : '';
         if (NewState.InCheck) {
-            SetBotExpression(BotJustMoved ? 'happy' : 'shocked', true);
+            SetBotExpression(BotJustMoved ? 'smug' : 'sweating', true);
             this.BotSpeechText = PickBotDialogue(Elo, BotJustMoved ? 'BotCheck' : 'PlayerCheck');
             this.Feedback.SpeakBotLine(this.BotSpeechText, Elo);
         } else if (LastSan.includes('x')) {
-            SetBotExpression(BotJustMoved ? 'happy' : 'shocked', true);
+            const HeavyCapture = LastSan.startsWith('Q') || LastSan.startsWith('R');
+            SetBotExpression(BotJustMoved ? (HeavyCapture ? 'smug' : 'happy') : (HeavyCapture ? 'sweating' : 'shocked'), true);
             this.BotSpeechText = PickBotDialogue(Elo, BotJustMoved ? 'BotCapture' : 'PlayerCapture');
             this.Feedback.SpeakBotLine(this.BotSpeechText, Elo);
         } else {
@@ -11216,6 +11285,9 @@ class Controller {
             ChestImg.classList.add('ChestArtOpened');
             if (this.Feedback && typeof this.Feedback.PlayVictory === 'function') {
                 this.Feedback.PlayVictory();
+            }
+            if (typeof window !== 'undefined' && window.ValexEmotive) {
+                window.ValexEmotive.TriggerMoment('trophy_unlock', { AnchorEl: ChestBtn });
             }
             const AwardRes = this.Gamify ? this.Gamify.AwardXp(SafeXp) : { Delta: SafeXp, LeveledUp: false, NewLevel: One };
             const Info = this.Gamify ? this.Gamify.GetLevelInfo() : { TotalXp: SafeXp, Level: One, Rank: 'Novice', CurrentLevelXp: SafeXp, NextLevelXp: 150, ProgressPct: 35 };

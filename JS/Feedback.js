@@ -44,6 +44,16 @@ const VibrateIllegalPattern = [35, 35, 35];
 const VibrateVictoryPattern = [55, 55, 55, 55, 110];
 const VibrateDefeatMs = 115;
 const VibrateDrawMs = 55;
+const BrilliantNotes = [665, 835, 995, 1335];
+const BlunderNotes = [245, 185];
+const CelebrationNotes = [585, 735, 885, 1175];
+const UrgentTickFreq = 315;
+const UrgentTickDurationSec = 0.05;
+const UrgentTickGain = 0.07;
+const UrgentTickMinGapMs = 950;
+const VibrateBrilliantPattern = [35, 35, 55];
+const VibrateBlunderMs = 85;
+const VibrateCelebrationPattern = [45, 35, 45, 35, 95];
 const IosHapticOffscreenPx = -9999;
 
 // Synthesizes tactile Web Audio sound effects and triggers Android + iOS mobile haptics.
@@ -240,6 +250,47 @@ class FeedbackManager {
         // Triggers a soft high-frequency tick and light 10ms mobile pulse.
         this.PlayTone(UiTapFreq, MoveBaseFreq, Zero, UiTapDurationSec, UiTapGain, 'sine');
         this.Vibrate(VibrateTapMs);
+    }
+
+    // Plays a shimmering ascending chord and crisp double-tap haptic for a brilliant move.
+    PlayBrilliant() {
+        // Steps through BrilliantNotes with bright triangle harmonics.
+        for (let Index = Zero; Index < BrilliantNotes.length; Index += One) {
+            const Freq = BrilliantNotes[Index];
+            this.PlayTone(Freq, Freq, Index * CheckStepSec, ChordDurationSec, ChordGain, 'triangle');
+        }
+        this.Vibrate(VibrateBrilliantPattern);
+    }
+
+    // Plays a gentle muted downward interval for a blunder or missed tactic.
+    PlayBlunder() {
+        // Steps through BlunderNotes with soft sine tones.
+        for (let Index = Zero; Index < BlunderNotes.length; Index += One) {
+            const Freq = BlunderNotes[Index];
+            this.PlayTone(Freq, Freq, Index * ChordStepSec, CheckDurationSec, IllegalGain, 'sine');
+        }
+        this.Vibrate(VibrateBlunderMs);
+    }
+
+    // Plays a warm sparkly arpeggio for puzzle solves, streaks, and celebrations.
+    PlayCelebrationChime() {
+        // Steps through CelebrationNotes with lively staggered chimes.
+        for (let Index = Zero; Index < CelebrationNotes.length; Index += One) {
+            const Freq = CelebrationNotes[Index];
+            this.PlayTone(Freq, Freq, Index * CheckStepSec, ChordDurationSec, ChordGain, 'triangle');
+        }
+        this.Vibrate(VibrateCelebrationPattern);
+    }
+
+    // Plays a soft rate-limited heartbeat tick during low-clock urgency.
+    PlayUrgentTick() {
+        // Enforces UrgentTickMinGapMs so low-clock ticks stay calm and rhythmic.
+        const NowMs = Date.now();
+        if (this.LastUrgentTickMs && (NowMs - this.LastUrgentTickMs) < UrgentTickMinGapMs) {
+            return;
+        }
+        this.LastUrgentTickMs = NowMs;
+        this.PlayTone(UrgentTickFreq, MoveEndFreq, Zero, UrgentTickDurationSec, UrgentTickGain, 'sine');
     }
 
     // Broadcasts bot talking state so live SVG portraits animate mouth and eyes in sync with speech.
