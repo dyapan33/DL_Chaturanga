@@ -401,10 +401,6 @@
 
         // Triggers a natural periodic blink without moving the eyes randomly.
         function ScheduleNextBlink() {
-            if (!HostEl.isConnected) {
-                Cleanup();
-                return;
-            }
             const WaitMs = MinBlinkDelayMs + Math.floor(Math.random() * BlinkJitterMs);
             BlinkTimerId = setTimeout(() => {
                 if (!HostEl.isConnected) {
@@ -496,15 +492,25 @@
         ScheduleNextBlink();
     }
 
-    // Mounts an animated inline SVG portrait for BotElo inside HostEl.
+    // Mounts an animated inline SVG portrait for BotElo inside HostEl (safe even before HostEl is appended to DOM).
     async function MountBotAvatar(HostEl, BotElo, EnableTalkSync) {
         if (!HostEl) {
             return;
         }
         const Src = typeof GetBotAvatarPath === 'function' ? GetBotAvatarPath(BotElo) : 'Assets/Bots/Ella.svg';
         HostEl.dataset.botAvatarSrc = Src;
+
+        // Shows an immediate <img> placeholder while fetching SVG markup so portraits never appear blank.
+        if (!SvgTextCache.has(Src) && !HostEl.querySelector('svg')) {
+            const Placeholder = document.createElement('img');
+            Placeholder.src = Src;
+            Placeholder.alt = '';
+            HostEl.innerHTML = '';
+            HostEl.appendChild(Placeholder);
+        }
+
         const Markup = await LoadBotSvgMarkup(BotElo);
-        if (!HostEl.isConnected || HostEl.dataset.botAvatarSrc !== Src) {
+        if (HostEl.dataset.botAvatarSrc !== Src) {
             return;
         }
         if (Markup && Markup.indexOf('<svg') >= Zero) {
