@@ -1,0 +1,12 @@
+# Default repository owner for all pull requests
+* @dyapan33
+
+# Explicit review ownership for security, legal, API, and governance paths
+/Legal/ @dyapan33
+/api/ @dyapan33
+/vercel.json @dyapan33
+/ServiceWorker.js @dyapan33
+/.github/ @dyapan33
+/CONTRIBUTING.md @dyapan33
+/AI_POLICY.md @dyapan33
+/SECURITY.md @dyapan33

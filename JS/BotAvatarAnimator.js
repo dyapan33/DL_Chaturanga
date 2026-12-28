@@ -31,6 +31,25 @@
     let GlobalMood = 'idle';
     let FallbackTalkTimerId = null;
     let MoodResetTimerId = null;
+    let MountIdCounter = Zero;
+
+    // Rewrites every id="..." and url(#...) inside RawSvg with a unique suffix so hidden duplicate SVGs never blank visible ones.
+    function ScopeSvgIds(RawSvg, Suffix) {
+        const FoundIds = new Set();
+        RawSvg.replace(/\bid="([^"]+)"/g, (Match, IdVal) => {
+            FoundIds.add(IdVal);
+            return Match;
+        });
+        let ScopedSvg = RawSvg;
+        FoundIds.forEach((IdVal) => {
+            const UniqueId = `${IdVal}_${Suffix}`;
+            const Safe = IdVal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            ScopedSvg = ScopedSvg.replace(new RegExp(`\\bid="${Safe}"`, 'g'), `id="${UniqueId}"`);
+            ScopedSvg = ScopedSvg.replace(new RegExp(`url\\(#${Safe}\\)`, 'g'), `url(#${UniqueId})`);
+            ScopedSvg = ScopedSvg.replace(new RegExp(`href="#${Safe}"`, 'g'), `href="#${UniqueId}"`);
+        });
+        return ScopedSvg;
+    }
 
     // Fetches and caches an inline SVG string for BotElo.
     async function LoadBotSvgMarkup(BotElo) {
@@ -514,7 +533,8 @@
             return;
         }
         if (Markup && Markup.indexOf('<svg') >= Zero) {
-            HostEl.innerHTML = Markup;
+            MountIdCounter += One;
+            HostEl.innerHTML = ScopeSvgIds(Markup, `m${MountIdCounter}`);
             AttachAvatarLoop(HostEl, Boolean(EnableTalkSync));
         } else {
             const Img = document.createElement('img');

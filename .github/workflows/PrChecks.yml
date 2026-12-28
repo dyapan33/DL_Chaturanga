@@ -1,0 +1,67 @@
+name: PR Checks
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Syntax, JSON, Secrets & AI Disclosure
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Check JavaScript syntax
+        run: |
+          for file in JS/*.js api/*.js ServiceWorker.js; do
+            if [ -f "$file" ]; then
+              node --check "$file"
+            fi
+          done
+          echo "All JS files passed syntax checks."
+
+      - name: Validate JSON config files
+        run: |
+          node -e "
+            const fs = require('fs');
+            for (const f of ['vercel.json', 'Manifest.json']) {
+              JSON.parse(fs.readFileSync(f, 'utf8'));
+              console.log('Valid JSON:', f);
+            }
+          "
+
+      - name: Check for committed .env files or leaked API key patterns
+        run: |
+          if git ls-files | grep -E '(^|/)\.env(\.|$)'; then
+            echo "::error::An .env file is tracked in git. Remove it immediately."
+            exit 1
+          fi
+          if git grep -nE '(sk-or-v1-[A-Za-z0-9]{20,}|sk_[A-Za-z0-9]{24,}|hf_[A-Za-z0-9]{20,})' -- ':!.github/*' ':!Legal/*' ':!JS/AiCoach.js'; then
+            echo "::error::Potential hardcoded API key detected."
+            exit 1
+          fi
+          echo "Secret and .env guard passed."
+
+      - name: Verify AI Usage Disclosure in PR description
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          node -e "
+            const body = String(process.env.PR_BODY || '');
+            const hasSection = /AI Usage Disclosure/i.test(body);
+            const hasCheckedBox = /-\s*\[[xX]\]\s*\*\*(?:No AI tools were used|AI tools were used)\*\*/i.test(body);
+            if (!hasSection || !hasCheckedBox) {
+              console.error('::error::Please complete the AI Usage Disclosure checkbox in the PR template (see AI_POLICY.md).');
+              process.exit(1);
+            }
+            console.log('AI Usage Disclosure verified.');
+          "

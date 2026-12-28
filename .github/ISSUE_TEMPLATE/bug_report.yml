@@ -1,0 +1,61 @@
+name: Bug Report
+description: Report a reproducible bug in Valex Chess
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please make sure you have personally reproduced it before submitting (see `AI_POLICY.md`).
+        **For security vulnerabilities, do NOT open a public issue — see `SECURITY.md`.**
+  - type: dropdown
+    id: page
+    attributes:
+      label: Affected Page / Feature
+      options:
+        - Play.html (Live Game / Bots)
+        - Play.html (Multiplayer / Tournaments)
+        - Play.html (Puzzles / Lessons / Tools)
+        - Play.html (Settings / Stats / Review)
+        - Index.html (Homepage)
+        - Legal.html / Privacy.html / Terms.html
+        - Serverless API (/api/Coach, /api/Tts, /api/puzzles)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Device & Browser
+      placeholder: "e.g., iPhone 15 / iOS Safari, Windows 11 / Chrome 131"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Go to '...'
+        2. Click on '...'
+        3. See error
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Behaviour
+      placeholder: Describe what you expected to happen and what actually happened.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console / Network Errors (Optional)
+      render: text
+  - type: checkboxes
+    id: human_verified
+    attributes:
+      label: Verification
+      options:
+        - label: I personally reproduced this bug (this is not an unverified AI-generated report).
+          required: true

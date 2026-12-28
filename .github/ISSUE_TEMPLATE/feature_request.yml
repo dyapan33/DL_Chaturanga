@@ -1,0 +1,32 @@
+name: Feature Request
+description: Propose a new feature or improvement for Valex Chess
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing an idea! Please keep Valex Chess's core principles in mind: **zero sign-up, zero ads, local-first privacy, and zero player-to-player chat**.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Motivation
+      placeholder: What problem does this solve or what player experience would it improve?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      placeholder: Describe how you envision this working.
+    validations:
+      required: true
+  - type: checkboxes
+    id: principles
+    attributes:
+      label: Core Principles Alignment
+      options:
+        - label: This feature preserves zero sign-up, local-first privacy, and zero player-to-player chat.
+          required: true
+        - label: I have checked existing issues and read CONTRIBUTING.md / AI_POLICY.md.
+          required: true

@@ -46,6 +46,13 @@ DEFAULT_MODEL=llama3.2
 
 ---
 
+## Contributing, AI Policy & Security
+- **Contributing Guide:** See [CONTRIBUTING.md](CONTRIBUTING.md) for coding standards ([StylingGuide/StylingGuide.md](StylingGuide/StylingGuide.md)), local verification steps, and BSD 3-Clause (Inbound = Outbound) licensing terms.
+- **AI Contribution Policy:** AI-assisted contributions are allowed with **mandatory PR disclosure and full human accountability** — see [AI_POLICY.md](AI_POLICY.md).
+- **Community & Security:** Please follow our [Code of Conduct](CODE_OF_CONDUCT.md) and report security issues privately per [SECURITY.md](SECURITY.md).
+
+---
+
 ## Pre-Release Legal & Privacy Checklist
 
 Before shipping any release that adds or changes an **SDK, CDN, AI provider/model, storage key, or multiplayer/tournament feature**, the Security Owner (`support@dletten.com`) must complete and record:
